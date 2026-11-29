@@ -126,9 +126,10 @@ Each step is its own commit and leaves `scripts/check.sh` passing.
 
 ## Done when
 
-- `git grep -i -I -E 'foo[ _.-]?calendar'` finds only ADR 0021, this spec and the
-  changelog's Changed line.
-- `git grep -i 'calendar mark'` finds nothing.
+- `git grep -i -I -E 'foo([ _.+-]|%20)?calendar'` finds only ADR 0021, this spec, the
+  changelog's Changed line and the review's entry in `docs/agentic-development.md`.
+- `git grep -i 'calendar mark' -- . ':!docs/decisions/0021-*' ':!docs/specs/0007-*'` finds
+  nothing.
 - The footer, the tab title and the API reference's title say Vacas, and the favicon and
   footer show the cow (checked by the owner).
 - `scripts/check.sh` passes, and CI is green on `master`.

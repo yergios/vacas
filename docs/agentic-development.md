@@ -126,6 +126,18 @@ caught it because none was asked for: the spec named how to verify a helper, not
 requirement, and the builder verified what it was told. The fix tests the notices as members
 read them and a Production start on only what ships (`fc52621`, `88213df`).
 
+### A rename checked by a grep that could not see everything
+
+Change spec 0007 renamed Foo Calendar to Vacas, and its "done" was a grep finding the old
+name nowhere but the records of the rename. The grep held, yet the independent review found
+`subject=Foo%20Calendar` in a test case: URL-encoded, so the pattern never matched it. Its
+probes found more that a rename could quietly undo. Putting `FooCalendarDb` back in the
+shipped `appsettings.json` left every test green, because each test host sets the connection
+string itself, the same blind spot as 0006's shipped contact. Renaming the telemetry source
+or an attribute back passed too, because the tests read those names from the constants they
+were meant to check. The fix reads the shipped file and writes the operator-facing names out
+in the tests (`bab4b63`), and the spec's grep now matches encoded forms.
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

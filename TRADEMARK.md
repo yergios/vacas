@@ -52,7 +52,8 @@ They are constants, not configuration, in exactly two places:
 
 with the mark itself in [`src/Web/src/components/BrandMark.vue`](src/Web/src/components/BrandMark.vue)
 (monochrome, for the footer) and the favicon in
-[`src/Web/index.html`](src/Web/index.html) (full color).
+[`src/Web/index.html`](src/Web/index.html) and
+[`src/Web/public/favicon.svg`](src/Web/public/favicon.svg) (full color).
 
 ## Asking
 

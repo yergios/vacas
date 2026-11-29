@@ -1,6 +1,6 @@
 # Data protection
 
-This document is for whoever **deploys** Foo Calendar. It lists every piece of personal
+This document is for whoever **deploys** Vacas. It lists every piece of personal
 data the app stores, where data leaves the system, what the app does on your behalf, and
 what remains yours to decide.
 
@@ -75,7 +75,7 @@ Absence notes are never written to the audit log.
 
 The SPA keeps copies in each member's browser so a repeat visit paints before any request
 completes ([0011](decisions/0011-client-side-stale-while-revalidate.md)). In `localStorage`,
-under the `foo-calendar:` key prefix:
+under the `vacas:` key prefix:
 
 - the people list and the year's absences and bank holidays, as the API served them to
   that member (so with their own notes only);
@@ -85,7 +85,7 @@ under the `foo-calendar:` key prefix:
 In `sessionStorage`, under the same prefix, the page to return to after signing in. The
 OIDC library (`oidc-client-ts`) keeps the sign-in session, tokens included, in
 `sessionStorage`, and the state of a sign-in in progress in `localStorage`, both under the
-app's prefix too (`foo-calendar:oidc.`).
+app's prefix too (`vacas:oidc.`).
 
 **Signing out** removes all of it: the app stops writing to either storage, deletes every
 key under its prefix in both, the library's session and sign-in state with them, and when

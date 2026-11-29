@@ -4,7 +4,7 @@
  * remove all of it (see clearAppStorage) without touching anything another app on the same
  * origin stored.
  */
-export const STORAGE_PREFIX = "foo-calendar:";
+export const STORAGE_PREFIX = "vacas:";
 
 // Set when sign-out starts and never unset, since sign-out ends by leaving the page.
 let writesStopped = false;

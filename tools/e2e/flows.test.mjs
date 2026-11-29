@@ -41,7 +41,7 @@ const OIDC_STUB_TOKEN_PORT = Number(process.env.OIDC_STUB_TOKEN_PORT ?? 9001);
 const OUT = process.env.E2E_OUT ?? path.join(tmpdir(), "foo-calendar-e2e");
 
 /** The prefix everything the app stores in the browser lives under (lib/browserCache.ts). */
-const STORAGE_PREFIX = "foo-calendar:";
+const STORAGE_PREFIX = "vacas:";
 
 let browser;
 let page;

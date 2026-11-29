@@ -28,6 +28,11 @@ namespace IntegrationTests;
 /// </summary>
 public sealed class TelemetryTests
 {
+    // Written out, as the metric and attribute names below are, rather than read from
+    // AppTelemetry: they are what an operator's collector selects and filters on
+    // (docs/deployment.md), so renaming one has to fail a test, not follow along.
+    private const string AppName = "Vacas";
+
     private const string TestSourceName = "Vacas.TelemetryTests";
 
     private static readonly ActivitySource TestSource = new(TestSourceName);
@@ -111,11 +116,11 @@ public sealed class TelemetryTests
         {
             // By name: TestSource may be created after the listener, and it is offered to the
             // listener from inside its own constructor, before the field holds it.
-            ShouldListenTo = source => source.Name is AppTelemetry.Name or TestSourceName,
+            ShouldListenTo = source => source.Name is AppName or TestSourceName,
             Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
-                if (activity.TraceId == trace && activity.Source.Name == AppTelemetry.Name)
+                if (activity.TraceId == trace && activity.Source.Name == AppName)
                     lock (spans) spans.Add(activity);
             },
         };
@@ -125,7 +130,7 @@ public sealed class TelemetryTests
         {
             InstrumentPublished = (instrument, listener) =>
             {
-                if (instrument.Meter.Name == AppTelemetry.Name) listener.EnableMeasurementEvents(instrument);
+                if (instrument.Meter.Name == AppName) listener.EnableMeasurementEvents(instrument);
             },
         };
         void Record<T>(Instrument instrument, T value, ReadOnlySpan<KeyValuePair<string, object?>> tags, object? state)
@@ -178,9 +183,9 @@ public sealed class TelemetryTests
         var run = spans.Single(s => s.OperationName == AppTelemetry.HolidaySyncSpan);
         Tags(run).ShouldBe(new Dictionary<string, object?>
         {
-            [AppTelemetry.YearAttribute] = 2026,
-            [AppTelemetry.RegionCountAttribute] = 3,
-            [AppTelemetry.FailedCountryCountAttribute] = 0,
+            ["vacas.holiday_sync.year"] = 2026,
+            ["vacas.holiday_sync.region_count"] = 3,
+            ["vacas.holiday_sync.failed_country_count"] = 0,
         }, ignoreOrder: true);
 
         var countries = spans.Where(s => s.OperationName == AppTelemetry.HolidaySyncCountrySpan).ToList();
@@ -189,8 +194,8 @@ public sealed class TelemetryTests
         countries.Select(s => string.Join(", ", Tags(s).OrderBy(t => t.Key, StringComparer.Ordinal)))
             .ShouldBe(
             [
-                $"[{AppTelemetry.CountryAttribute}, CH], [{AppTelemetry.OutcomeAttribute}, {AppTelemetry.OutcomeSynced}]",
-                $"[{AppTelemetry.CountryAttribute}, DE], [{AppTelemetry.OutcomeAttribute}, {AppTelemetry.OutcomeSynced}]",
+                $"[vacas.holiday_sync.country, CH], [vacas.holiday_sync.outcome, {AppTelemetry.OutcomeSynced}]",
+                $"[vacas.holiday_sync.country, DE], [vacas.holiday_sync.outcome, {AppTelemetry.OutcomeSynced}]",
             ], ignoreOrder: true);
         countries.ShouldAllBe(s => s.Status == ActivityStatusCode.Unset);
 
@@ -210,23 +215,23 @@ public sealed class TelemetryTests
         var (spans, measurements) = await RecordAsync(() => SyncAsync(app, ["CH-ZH", "ES-MD", "ES-CT"], 2027));
 
         var run = spans.Single(s => s.OperationName == AppTelemetry.HolidaySyncSpan);
-        Tags(run)[AppTelemetry.FailedCountryCountAttribute].ShouldBe(1);
+        Tags(run)["vacas.holiday_sync.failed_country_count"].ShouldBe(1);
 
         var spain = spans.Single(s => s.OperationName == AppTelemetry.HolidaySyncCountrySpan
-            && Equals(s.GetTagItem(AppTelemetry.CountryAttribute), "ES"));
+            && Equals(s.GetTagItem("vacas.holiday_sync.country"), "ES"));
         spain.Status.ShouldBe(ActivityStatusCode.Error);
         // The exception's type, never its message.
         Tags(spain).ShouldBe(new Dictionary<string, object?>
         {
-            [AppTelemetry.CountryAttribute] = "ES",
-            [AppTelemetry.OutcomeAttribute] = AppTelemetry.OutcomeFailed,
+            ["vacas.holiday_sync.country"] = "ES",
+            ["vacas.holiday_sync.outcome"] = AppTelemetry.OutcomeFailed,
             ["error.type"] = typeof(HttpRequestException).FullName,
         }, ignoreOrder: true);
         spain.StatusDescription.ShouldBeNull();
 
         var failed = measurements.Single(m => m.Instrument == "vacas.holiday_sync.failed_countries");
         failed.Value.ShouldBe(1);
-        failed.Attributes.ShouldBe(new Dictionary<string, object?> { [AppTelemetry.CountryAttribute] = "ES" });
+        failed.Attributes.ShouldBe(new Dictionary<string, object?> { ["vacas.holiday_sync.country"] = "ES" });
         measurements.Single(m => m.Instrument == "vacas.holiday_sync.runs").Value.ShouldBe(1);
     }
 
@@ -258,12 +263,12 @@ public sealed class TelemetryTests
         Tags(spans.Single(s => s.OperationName == AppTelemetry.RetentionSweepSpan)).ShouldBe(
             new Dictionary<string, object?>
             {
-                [AppTelemetry.AuditEntriesDeletedAttribute] = 3,
-                [AppTelemetry.AbsencesDeletedAttribute] = 2,
+                ["vacas.retention.audit_entries_deleted"] = 3,
+                ["vacas.retention.absences_deleted"] = 2,
             }, ignoreOrder: true);
 
         measurements.Where(m => m.Instrument == "vacas.retention.deleted_rows")
-            .ToDictionary(m => m.Attributes[AppTelemetry.TableAttribute]!, m => m.Value)
+            .ToDictionary(m => m.Attributes["vacas.retention.table"]!, m => m.Value)
             .ShouldBe(new Dictionary<object, double>
             {
                 [AppTelemetry.AuditEntriesTable] = 3,
@@ -286,17 +291,17 @@ public sealed class TelemetryTests
                 () => SyncAsync(app, ["CH-ZH", "DE-BE", "FR-IDF"], 2026, caller.Token)));
 
         var run = spans.Single(s => s.OperationName == AppTelemetry.HolidaySyncSpan);
-        Tags(run)[AppTelemetry.OutcomeAttribute].ShouldBe(AppTelemetry.OutcomeCancelled);
-        Tags(run)[AppTelemetry.FailedCountryCountAttribute].ShouldBe(0);
+        Tags(run)["vacas.holiday_sync.outcome"].ShouldBe(AppTelemetry.OutcomeCancelled);
+        Tags(run)["vacas.holiday_sync.failed_country_count"].ShouldBe(0);
         run.Status.ShouldBe(ActivityStatusCode.Unset);
 
         var germany = spans.Single(s => s.OperationName == AppTelemetry.HolidaySyncCountrySpan
-            && Equals(s.GetTagItem(AppTelemetry.CountryAttribute), "DE"));
-        Tags(germany)[AppTelemetry.OutcomeAttribute].ShouldBe(AppTelemetry.OutcomeCancelled);
+            && Equals(s.GetTagItem("vacas.holiday_sync.country"), "DE"));
+        Tags(germany)["vacas.holiday_sync.outcome"].ShouldBe(AppTelemetry.OutcomeCancelled);
         germany.Status.ShouldBe(ActivityStatusCode.Unset);
         Tags(germany).ShouldNotContainKey(AppTelemetry.ErrorTypeAttribute);
         // The run stopped there.
-        spans.ShouldNotContain(s => Equals(s.GetTagItem(AppTelemetry.CountryAttribute), "FR"));
+        spans.ShouldNotContain(s => Equals(s.GetTagItem("vacas.holiday_sync.country"), "FR"));
 
         measurements.ShouldNotContain(m => m.Instrument == "vacas.holiday_sync.failed_countries");
         measurements.ShouldNotContain(m => m.Instrument == "vacas.holiday_sync.runs");

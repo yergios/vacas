@@ -5,6 +5,7 @@ using IntegrationTests.TestSupport;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -305,6 +306,20 @@ public sealed class StartupTests
         StartupFailure(app).Message.ShouldContain("Team:SupportUrl must be configured");
     }
 
+    // TestApp, scripts/check.sh and the image each set the connection string themselves, so
+    // only the file itself shows whether `dotnet run` finds a database under the key the app
+    // reads.
+    [Fact]
+    [Trait("Spec", "CFG-2")]
+    public void TheShippedSettings_ConfigureTheConnectionStringTheAppReads()
+    {
+        var shipped = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), optional: false)
+            .Build();
+
+        shipped.GetConnectionString(ConnectionStrings.VacasDb).ShouldNotBeNullOrWhiteSpace();
+    }
+
     // "/support" because on Linux a rooted path parses as an absolute file URI, yet links to
     // a page of the app itself like any other relative value. Padding is refused rather than
     // trimmed (0020): Uri.TryCreate trims, but the notices and security.txt show the value as
@@ -365,7 +380,7 @@ public sealed class StartupTests
     [Theory]
     [Trait("Spec", "CFG-2")]
     [InlineData("mailto:it@acme.example")]
-    [InlineData("MAILTO:it@acme.example?subject=Foo%20Calendar")]
+    [InlineData("MAILTO:it@acme.example?subject=Vacas%20team")]
     [InlineData("https://help.acme.example/calendar")]
     public void AbsoluteSupportUrlInAnyScheme_StartsOutsideDevelopment(string supportUrl)
     {

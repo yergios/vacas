@@ -610,9 +610,9 @@ function judge({ results, problems }) {
 }
 
 const traceOut =
-  process.env.TRACE_OUT ?? path.join(tmpdir(), `foo-calendar-trace-${PEOPLE}.json`);
+  process.env.TRACE_OUT ?? path.join(tmpdir(), `vacas-trace-${PEOPLE}.json`);
 const resultFile =
-  process.env.RESULT_OUT ?? path.join(tmpdir(), `foo-calendar-perf-${PEOPLE}.json`);
+  process.env.RESULT_OUT ?? path.join(tmpdir(), `vacas-perf-${PEOPLE}.json`);
 
 // A timing breach is measured once more, and fails only when the second run breaches too
 // (docs/decisions/0018): a shared CI machine can stall one run, a regression slows both.

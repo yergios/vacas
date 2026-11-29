@@ -257,7 +257,7 @@ export async function launch({
   height = 1080,
 } = {}) {
   const port = 9333 + Math.floor(Math.random() * 100);
-  const profile = mkdtempSync(path.join(tmpdir(), "foo-calendar-browser-"));
+  const profile = mkdtempSync(path.join(tmpdir(), "vacas-browser-"));
   const browser = spawn(
     executable,
     [

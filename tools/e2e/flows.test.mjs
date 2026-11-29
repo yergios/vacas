@@ -38,7 +38,7 @@ const OIDC_SPLIT_EXTRA_URL = new URL(
 const OIDC_STUB_PORT = Number(process.env.OIDC_STUB_PORT ?? 9000);
 const OIDC_STUB_TOKEN_PORT = Number(process.env.OIDC_STUB_TOKEN_PORT ?? 9001);
 /** Where a failing flow leaves its screenshot, console and violations. */
-const OUT = process.env.E2E_OUT ?? path.join(tmpdir(), "foo-calendar-e2e");
+const OUT = process.env.E2E_OUT ?? path.join(tmpdir(), "vacas-e2e");
 
 /** The prefix everything the app stores in the browser lives under (lib/browserCache.ts). */
 const STORAGE_PREFIX = "vacas:";

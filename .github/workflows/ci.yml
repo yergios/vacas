@@ -161,7 +161,7 @@ jobs:
         with:
           context: .
           load: true
-          tags: foo-calendar:ci
+          tags: vacas:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -174,7 +174,7 @@ jobs:
           docker run --detach --name app --publish 8080:8080 \
             --env ASPNETCORE_ENVIRONMENT=Development \
             --env Holidays__Source=None \
-            foo-calendar:ci
+            vacas:ci
 
           for _ in $(seq 1 30); do
             if curl --fail --silent http://localhost:8080/healthchecks; then break; fi
@@ -192,7 +192,7 @@ jobs:
             --env ASPNETCORE_ENVIRONMENT=Development \
             --env Holidays__Source=None \
             --env Auth__DevUser__GrantAllPermissions=false \
-            foo-calendar:ci
+            vacas:ci
 
           for _ in $(seq 1 30); do
             if curl --fail --silent http://localhost:8081/healthchecks; then break; fi
@@ -210,15 +210,15 @@ jobs:
       - name: Start instances that sign in through a provider
         run: |
           oidc=(--env ASPNETCORE_ENVIRONMENT=Development --env Holidays__Source=None
-            --env Auth__Provider=Oidc --env Auth__Audience=foo-calendar-e2e
-            --env Auth__ClientId=foo-calendar-e2e-spa)
+            --env Auth__Provider=Oidc --env Auth__Audience=vacas-e2e
+            --env Auth__ClientId=vacas-e2e-spa)
           docker run --detach --name app-oidc --network host --env ASPNETCORE_HTTP_PORTS=8082 \
-            "${oidc[@]}" --env Auth__Authority=http://localhost:9000 foo-calendar:ci
+            "${oidc[@]}" --env Auth__Authority=http://localhost:9000 vacas:ci
           docker run --detach --name app-oidc-split --network host --env ASPNETCORE_HTTP_PORTS=8083 \
-            "${oidc[@]}" --env Auth__Authority=http://localhost:9000/split foo-calendar:ci
+            "${oidc[@]}" --env Auth__Authority=http://localhost:9000/split vacas:ci
           docker run --detach --name app-oidc-split-extra --network host --env ASPNETCORE_HTTP_PORTS=8084 \
             "${oidc[@]}" --env Auth__Authority=http://localhost:9000/split \
-            --env Auth__ExtraOrigins__0=http://localhost:9001 foo-calendar:ci
+            --env Auth__ExtraOrigins__0=http://localhost:9001 vacas:ci
 
           for port in 8082 8083 8084; do
             for _ in $(seq 1 30); do

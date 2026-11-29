@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a release of Foo Calendar - bump the version in Api.csproj and package.json together, date the changelog's Unreleased section, run the full check and commit. Use when asked to release, cut or version a new release.
+description: Cut a release of Vacas - bump the version in Api.csproj and package.json together, date the changelog's Unreleased section, run the full check and commit. Use when asked to release, cut or version a new release.
 ---
 
 # Release

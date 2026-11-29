@@ -84,11 +84,11 @@ fi
 # do not pile up in the temporary directory.
 kept_list="$git_common/check-kept"
 if [[ -f "$kept_list" ]]; then
-  while IFS= read -r old; do [[ "$old" == */foo-calendar-check.* ]] && rm -rf "$old"; done <"$kept_list"
+  while IFS= read -r old; do [[ "$old" == */vacas-check.* ]] && rm -rf "$old"; done <"$kept_list"
   rm -f "$kept_list"
 fi
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/foo-calendar-check.XXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/vacas-check.XXXXXX")"
 pids=()
 failed=""
 current=""
@@ -233,7 +233,7 @@ EOF
           return 1
         fi
       done
-      local oidc=(Auth__Provider=Oidc Auth__Audience=foo-calendar-e2e Auth__ClientId=foo-calendar-e2e-spa)
+      local oidc=(Auth__Provider=Oidc Auth__Audience=vacas-e2e Auth__ClientId=vacas-e2e-spa)
       start_instance "${app_ports[0]}" Auth__Provider=None
       start_instance "${app_ports[1]}" Auth__Provider=None Auth__DevUser__GrantAllPermissions=false
       start_instance "${app_ports[2]}" "${oidc[@]}" Auth__Authority="http://localhost:$stub_port"

@@ -29,8 +29,8 @@ import path from "node:path";
 
 /** Who the stub signs in, and the access token's audience the app is configured with. */
 export const SUBJECT = "e2e-oidc-member";
-export const AUDIENCE = "foo-calendar-e2e";
-export const CLIENT_ID = "foo-calendar-e2e-spa";
+export const AUDIENCE = "vacas-e2e";
+export const CLIENT_ID = "vacas-e2e-spa";
 
 /** The claim values appsettings.json maps each permission to by default, so the member
  * holds every permission. */
@@ -42,7 +42,7 @@ const base64url = (data) => Buffer.from(data).toString("base64url");
  * provider's keys and re-fetches them at most every few minutes, so a stub with a new key
  * each run would see its tokens refused by instances still running from the last one. */
 function signingKey() {
-  const file = path.join(tmpdir(), "foo-calendar-e2e-oidc-stub-key.pem");
+  const file = path.join(tmpdir(), "vacas-e2e-oidc-stub-key.pem");
   if (existsSync(file)) return createPrivateKey(readFileSync(file));
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   writeFileSync(file, privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600 });

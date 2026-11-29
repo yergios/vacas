@@ -44,9 +44,9 @@ Each run prints one line per interaction:
   estimate of it.
 - `wall`: the window's duration, most of it deliberate waiting between steps.
 
-The full trace is written to `/tmp/foo-calendar-trace-<people>.json` (`TRACE_OUT` to
+The full trace is written to `/tmp/vacas-trace-<people>.json` (`TRACE_OUT` to
 change it) and loads in DevTools' Performance panel. The numbers, and each interaction's DOM
-size once it is done, go to `/tmp/foo-calendar-perf-<people>.json` (`RESULT_OUT`).
+size once it is done, go to `/tmp/vacas-perf-<people>.json` (`RESULT_OUT`).
 
 Numbers are main-thread only (headless software rasterization, so raster and GPU time
 are excluded), which is exactly what blocks input.

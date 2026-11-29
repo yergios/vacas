@@ -1,5 +1,5 @@
 # Keep the build context small, and keep local state out of the image. The database
-# exclusion matters: without it a developer's own foo-calendar.db would be baked in.
+# exclusion matters: without it a developer's own vacas.db would be baked in.
 **/bin/
 **/obj/
 **/node_modules/

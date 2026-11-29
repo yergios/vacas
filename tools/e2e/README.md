@@ -52,18 +52,18 @@ off, and tokens are validated as they are in production.
    issuer:
 
    ```
-   docker build -t foo-calendar:local .
+   docker build -t vacas:local .
    dev="-e ASPNETCORE_ENVIRONMENT=Development -e Holidays__Source=None"
-   oidc="$dev -e Auth__Provider=Oidc -e Auth__Audience=foo-calendar-e2e -e Auth__ClientId=foo-calendar-e2e-spa"
-   docker run -d --rm -p 8080:8080 $dev foo-calendar:local
-   docker run -d --rm -p 8081:8080 $dev -e Auth__DevUser__GrantAllPermissions=false foo-calendar:local
+   oidc="$dev -e Auth__Provider=Oidc -e Auth__Audience=vacas-e2e -e Auth__ClientId=vacas-e2e-spa"
+   docker run -d --rm -p 8080:8080 $dev vacas:local
+   docker run -d --rm -p 8081:8080 $dev -e Auth__DevUser__GrantAllPermissions=false vacas:local
    docker run -d --rm --network host -e ASPNETCORE_HTTP_PORTS=8082 $oidc \
-     -e Auth__Authority=http://localhost:9000 foo-calendar:local
+     -e Auth__Authority=http://localhost:9000 vacas:local
    docker run -d --rm --network host -e ASPNETCORE_HTTP_PORTS=8083 $oidc \
-     -e Auth__Authority=http://localhost:9000/split foo-calendar:local
+     -e Auth__Authority=http://localhost:9000/split vacas:local
    docker run -d --rm --network host -e ASPNETCORE_HTTP_PORTS=8084 $oidc \
      -e Auth__Authority=http://localhost:9000/split -e Auth__ExtraOrigins__0=http://localhost:9001 \
-     foo-calendar:local
+     vacas:local
    ```
 
 3. `node --test --test-timeout=120000 tools/e2e/flows.test.mjs`. The timeout is per flow,
@@ -76,4 +76,4 @@ the profile the calendar flows use); a rerun against the same database starts ov
 deleting that profile first.
 
 A failing flow leaves a screenshot, and the console, violations and exceptions of that
-flow alone, in `E2E_OUT` (default `$TMPDIR/foo-calendar-e2e`), which CI uploads as an artifact.
+flow alone, in `E2E_OUT` (default `$TMPDIR/vacas-e2e`), which CI uploads as an artifact.

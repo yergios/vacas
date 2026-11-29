@@ -42,6 +42,6 @@ PERF-1 and PERF-2 in `SPEC.md` are the budgets.
    with the README's table (both sizes), and the DOM node count with the 5,000 budget.
 5. Report a table: interaction, baseline, typical `longest` at 100 and at 1000, and the
    DOM size, and name anything that moved by more than noise. For a regression, the trace
-   (`TRACE_OUT`, default `/tmp/foo-calendar-trace-<people>.json`) loads in DevTools'
+   (`TRACE_OUT`, default `/tmp/vacas-trace-<people>.json`) loads in DevTools'
    Performance panel and shows where the time went.
 6. Stop the API you started.

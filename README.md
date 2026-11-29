@@ -1,6 +1,6 @@
-# Foo Calendar
+# Vacas
 
-[![CI](https://github.com/yergios/foo-calendar/actions/workflows/ci.yml/badge.svg)](https://github.com/yergios/foo-calendar/actions/workflows/ci.yml)
+[![CI](https://github.com/yergios/vacas/actions/workflows/ci.yml/badge.svg)](https://github.com/yergios/vacas/actions/workflows/ci.yml)
 
 A self-hostable calendar for coordinating international teams. Tracking vacations, appointments, and other absences on a shared, year-at-a-glance calendar with automatic public holiday syncing per region.
 
@@ -39,13 +39,13 @@ Handling personal data with it? Read [Data protection](docs/data-protection.md) 
 
 ## License
 
-Foo Calendar is source-available under the [Elastic License 2.0](LICENSE.txt) (`Elastic-2.0`). In plain terms:
+Vacas is source-available under the [Elastic License 2.0](LICENSE.txt) (`Elastic-2.0`). In plain terms:
 
 - **You may** read the source, run it, self-host it, and modify it — including inside a for-profit company, to coordinate that company's own teams.
 - **You may** redistribute it and your modifications, as long as you pass along these terms and mark clearly what you changed.
 - **You may** re-skin it to match your brand: colors, fonts and shape live in one file, and your team's own name goes in the header via `Team:OrgName`.
 - **You may not** offer it to third parties as a hosted or managed service that exposes a substantial part of its functionality. Running it for your own staff is not this, and your company being profitable changes nothing.
 - **You may not** strip or obscure the licensing and copyright notices, which includes the product name, mark and copyright line in the app's footer.
-- **You may not** rename the product or call your fork "Foo Calendar". The license grants no rights in the name or the mark.
+- **You may not** rename the product or call your fork "Vacas". The license grants no rights in the name or the mark.
 
 See [TRADEMARK.md](TRADEMARK.md) for what that means in practice, spelled out. The full text is in [LICENSE.txt](LICENSE.txt) and it is the only thing that governs; the summary above is not legal advice. [NOTICE.txt](NOTICE.txt) holds the copyright notice and the third-party attributions.

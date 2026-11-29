@@ -7,7 +7,7 @@
 `Team:SupportUrl`). Report there whatever concerns how that deployment is run.
 
 **In the software itself.** Open an issue in the
-[repository's issue tracker](https://github.com/yergios/foo-calendar/issues) asking for a
+[repository's issue tracker](https://github.com/yergios/vacas/issues) asking for a
 private channel, and leave the exploit details out of the public issue.
 
 ## What is in scope

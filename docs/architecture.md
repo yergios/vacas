@@ -14,7 +14,7 @@ most three outside systems, all of them configured by the deployer
 flowchart LR
     browser["Browser<br/>Vue SPA"]
 
-    subgraph app["Foo Calendar process (one container)"]
+    subgraph app["Vacas process (one container)"]
         direction TB
         pipeline["ASP.NET Core pipeline<br/>static files, auth, API endpoints, SPA shell"]
         services["Services<br/>absences, people, holidays, audit"]
@@ -211,13 +211,13 @@ The holiday sync and the retention sweep are hosted services that wake on a
 `PeriodicTimer`. A country the sync cannot fetch is logged and reported while the others
 carry on; a failed sweep is logged and retried on the next tick. Because nobody watches
 them run, they report through OpenTelemetry under
-the app's own activity source and meter, `FooCalendar` (`Infrastructure/AppTelemetry.cs`):
+the app's own activity source and meter, `Vacas` (`Infrastructure/AppTelemetry.cs`):
 
 - spans `holiday_sync` (one per year synced) with a `holiday_sync.country` child per
   country, and `retention_sweep`;
-- metrics `foo_calendar.holiday_sync.runs`, `foo_calendar.holiday_sync.failed_countries`,
-  `foo_calendar.holiday_sync.duration` (bucketed in seconds),
-  `foo_calendar.retention.deleted_rows` and `foo_calendar.retention.failed_sweeps`.
+- metrics `vacas.holiday_sync.runs`, `vacas.holiday_sync.failed_countries`,
+  `vacas.holiday_sync.duration` (bucketed in seconds),
+  `vacas.retention.deleted_rows` and `vacas.retention.failed_sweeps`.
 
 A sync stopped by shutdown is marked cancelled rather than failed, so stopping the app never
 reads as the holiday source failing.

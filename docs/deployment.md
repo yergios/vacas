@@ -1,10 +1,10 @@
 # Deployment
 
-Running Foo Calendar for a team: what to configure, how to deploy the container, and what to know when it sits behind a proxy or needs watching.
+Running Vacas for a team: what to configure, how to deploy the container, and what to know when it sits behind a proxy or needs watching.
 
 ## Quickstart
 
-Foo Calendar is one container running one process on one port, with its state in one SQLite
+Vacas is one container running one process on one port, with its state in one SQLite
 file. With Docker and Docker Compose:
 
 1. Clone the repository and copy `.env.example` to `.env`. Every setting is described there.
@@ -20,7 +20,7 @@ file. With Docker and Docker Compose:
      Contact link, the in-app privacy notice and terms, the error page's "Raise an issue"
      link and `/.well-known/security.txt`.
 3. `docker compose up -d`. The app is on `http://localhost:8080`, and the
-   `foo-calendar-data` volume holds everything it stores: back that volume up.
+   `vacas-data` volume holds everything it stores: back that volume up.
 
 Before you put personal data in it, read [Data protection](data-protection.md), and fill in
 the governing-law section of the in-app terms (`src/Web/src/legal/terms.md`). To try the app
@@ -58,7 +58,7 @@ Auth__Authority="https://acme.okta.com" \
 Auth__ClientId="0oa1b2c3" \
 Auth__Audience="https://leave.acme.example/api" \
 Auth__ClaimTypes__Permissions__0="roles" \
-ConnectionStrings__FooCalendarDb="Data Source=/var/lib/foo-calendar/app.db" \
+ConnectionStrings__VacasDb="Data Source=/var/lib/vacas/app.db" \
 dotnet run --project src/Api
 ```
 
@@ -70,13 +70,13 @@ What is *neither* is the product's own name and mark. Those are constants in `Pr
 
 ## Deploying
 
-The `Dockerfile` builds the whole thing — Vite compiles the SPA, `dotnet publish` packages the API, and the result is one image running one process on one port. There is no separate web server to deploy or configure. `compose.yaml` runs that image, as in the [Quickstart](#quickstart), and keeps the SQLite database in the `foo-calendar-data` volume. **That volume is the entire application state** — back it up and you have backed up everything.
+The `Dockerfile` builds the whole thing — Vite compiles the SPA, `dotnet publish` packages the API, and the result is one image running one process on one port. There is no separate web server to deploy or configure. `compose.yaml` runs that image, as in the [Quickstart](#quickstart), and keeps the SQLite database in the `vacas-data` volume. **That volume is the entire application state** — back it up and you have backed up everything.
 
 To try the app before setting up an identity provider, run it in the Development environment, where authentication is off (`Auth:Provider=None`) and you are signed in as the `Auth:DevUser` identity, holding every permission:
 
 ```bash
-docker build -t foo-calendar:1.0.0 .
-docker run --rm -p 8080:8080 -e ASPNETCORE_ENVIRONMENT=Development foo-calendar:1.0.0
+docker build -t vacas:1.0.0 .
+docker run --rm -p 8080:8080 -e ASPNETCORE_ENVIRONMENT=Development vacas:1.0.0
 ```
 
 Nothing persists there — no volume is mounted, and the database goes away with the container. Uncommenting `ASPNETCORE_ENVIRONMENT=Development` in `.env` does the same through compose, keeping the volume. Either way the API refuses to start with `Auth:Provider=None` outside Development, so this can't be deployed by accident.
@@ -108,7 +108,7 @@ Set it whether or not your proxy strips the prefix before forwarding. `UsePathBa
 ```nginx
 # Prefix forwarded intact
 location /calendar/ {
-    proxy_pass http://foo-calendar:8080/calendar/;
+    proxy_pass http://vacas:8080/calendar/;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -184,7 +184,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 dotnet run --project src/Api
 OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp.example.com \
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
 OTEL_EXPORTER_OTLP_HEADERS=api-key=secret \
-OTEL_SERVICE_NAME=foo-calendar \
+OTEL_SERVICE_NAME=vacas \
 dotnet run --project src/Api
 ```
 
@@ -194,20 +194,20 @@ Prometheus users should scrape an OpenTelemetry Collector placed in front of the
 
 ### The app's own spans and metrics
 
-Besides the ASP.NET Core, HTTP client and runtime instrumentation, the app traces and measures the two jobs that run in the background, where no request would show them failing. Both come from the activity source and meter named `FooCalendar`. Their attributes carry codes, counts and durations only, never a username, a name or a note.
+Besides the ASP.NET Core, HTTP client and runtime instrumentation, the app traces and measures the two jobs that run in the background, where no request would show them failing. Both come from the activity source and meter named `Vacas`. Their attributes carry codes, counts and durations only, never a username, a name or a note.
 
 | Span | Attributes |
 | --- | --- |
-| `holiday_sync`, one per run, i.e. one year (the scheduled sync runs two, this year and next; a hand-triggered sync and a new region on a profile run their own) | `foo_calendar.holiday_sync.year`, `.region_count`, `.failed_country_count`; `.outcome` `cancelled` on a run stopped by shutdown or by its caller going away |
-| `holiday_sync.country`, a child of the run per country asked | `foo_calendar.holiday_sync.country`, `.outcome` (`synced`, `failed` or `cancelled`); a failed one has an error status and `error.type`, the exception's type. A cancelled one is not an error and not a failed country |
-| `retention_sweep`, one per sweep | `foo_calendar.retention.audit_entries_deleted`, `.absences_deleted`; a failed sweep has an error status and `error.type` instead |
+| `holiday_sync`, one per run, i.e. one year (the scheduled sync runs two, this year and next; a hand-triggered sync and a new region on a profile run their own) | `vacas.holiday_sync.year`, `.region_count`, `.failed_country_count`; `.outcome` `cancelled` on a run stopped by shutdown or by its caller going away |
+| `holiday_sync.country`, a child of the run per country asked | `vacas.holiday_sync.country`, `.outcome` (`synced`, `failed` or `cancelled`); a failed one has an error status and `error.type`, the exception's type. A cancelled one is not an error and not a failed country |
+| `retention_sweep`, one per sweep | `vacas.retention.audit_entries_deleted`, `.absences_deleted`; a failed sweep has an error status and `error.type` instead |
 
 | Metric | Type | Unit | Attributes |
 | --- | --- | --- | --- |
-| `foo_calendar.holiday_sync.runs` | counter, completed runs only | `{run}` | |
-| `foo_calendar.holiday_sync.failed_countries` | counter | `{country}` | `foo_calendar.holiday_sync.country` |
-| `foo_calendar.holiday_sync.duration` | histogram of completed runs, buckets from 0.05 s to 300 s | `s` | |
-| `foo_calendar.retention.deleted_rows` | counter, recorded every sweep, zero included | `{row}` | `foo_calendar.retention.table` (`audit_entries` or `absences`) |
-| `foo_calendar.retention.failed_sweeps` | counter | `{sweep}` | |
+| `vacas.holiday_sync.runs` | counter, completed runs only | `{run}` | |
+| `vacas.holiday_sync.failed_countries` | counter | `{country}` | `vacas.holiday_sync.country` |
+| `vacas.holiday_sync.duration` | histogram of completed runs, buckets from 0.05 s to 300 s | `s` | |
+| `vacas.retention.deleted_rows` | counter, recorded every sweep, zero included | `{row}` | `vacas.retention.table` (`audit_entries` or `absences`) |
+| `vacas.retention.failed_sweeps` | counter | `{sweep}` | |
 
 Worth an alert: `failed_countries` rising (the holiday source is down or refusing a country; the log has the exception), `runs` not rising for longer than `Holidays:SyncInterval` (the sync stopped running), and `failed_sweeps` rising (data is being kept past its retention period; the log has the exception).

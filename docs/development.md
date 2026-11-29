@@ -1,6 +1,6 @@
 # Developer guide
 
-Everything you need to work on Foo Calendar: setting it up, running it, filling it with
+Everything you need to work on Vacas: setting it up, running it, filling it with
 data, debugging it, checking a change, and the changes that have a set procedure. How the
 system is put together is in [Architecture](architecture.md). What it must do is in
 [SPEC.md](../SPEC.md).
@@ -26,7 +26,7 @@ pnpm --dir src/Web dev              # SPA on http://localhost:5173
 
 Open `http://localhost:5173`. The Vite dev server proxies `/api/*` to the API; change the
 target with `VITE_API_TARGET_URL` in `src/Web/.env.development`. On first run the API
-creates the SQLite database, `src/Api/foo-calendar.db`, and applies the migrations.
+creates the SQLite database, `src/Api/vacas.db`, and applies the migrations.
 
 No identity provider is needed. `src/Api/appsettings.Development.json` sets
 `Auth:Provider` to `None`, which skips sign-in, and you are the `Auth:DevUser` identity
@@ -52,7 +52,7 @@ scripts/seed.sh --help
 
 The seed **empties the database first**, then creates people across regions with 50 or
 more absences each, so the same options always give the same data. To start from nothing
-instead, delete `src/Api/foo-calendar.db`.
+instead, delete `src/Api/vacas.db`.
 
 ## Debugging
 
@@ -222,7 +222,7 @@ the API is a major bump, an addition a minor one, and fixes alone a patch.
    empty `## Unreleased` above it.
 4. Run `scripts/check.sh`.
 5. Commit as `chore(release): <version>` and push.
-6. Tag it, `git tag --annotate v<version> --message "Foo Calendar <version>"`, and push the
+6. Tag it, `git tag --annotate v<version> --message "Vacas <version>"`, and push the
    tag. A tag is what deployments pull, so push it only when the release is meant to ship.
 
 ## How changes are made

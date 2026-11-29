@@ -1,4 +1,4 @@
-# Foo Calendar trademark and attribution policy
+# Vacas trademark and attribution policy
 
 The Elastic License 2.0 in [LICENSE.txt](LICENSE.txt) governs the **code**. It grants no
 rights to the **name** or the **mark**: "You may not alter, remove, or obscure any
@@ -19,8 +19,8 @@ This document says what that means in practice, so nobody has to guess.
   accessible.
 - **Name your deployment after your team.** `Team:OrgName` puts your own name in the
   header. That is the deployment's name, and it is yours.
-- **Say what your fork is based on.** "Based on Foo Calendar", "a fork of Foo Calendar",
-  "compatible with Foo Calendar" are all accurate and all fine.
+- **Say what your fork is based on.** "Based on Vacas", "a fork of Vacas",
+  "compatible with Vacas" are all accurate and all fine.
 - **Redistribute your fork**, under these same terms, with prominent notices saying you
   changed it (the license requires that; see its Notices section).
 
@@ -32,7 +32,7 @@ This document says what that means in practice, so nobody has to guess.
 - **Remove or hide the footer attribution.** The product name, mark and copyright line in
   the footer are one of the licensor's notices in the software, within the meaning of the
   license's Notices section.
-- **Call your fork "Foo Calendar"**, or ship it under a name or logo confusingly similar
+- **Call your fork "Vacas"**, or ship it under a name or logo confusingly similar
   to it.
 - **Use the mark as your own product's mark**, or in a way that implies this project
   endorses, sponsors, or supports you.

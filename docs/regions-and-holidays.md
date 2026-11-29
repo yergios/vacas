@@ -73,7 +73,7 @@ Point it at a JSON file, typically mounted in:
 
 ```bash
 Holidays__Source=File
-Holidays__File__Path=/etc/foo-calendar/holidays.json
+Holidays__File__Path=/etc/vacas/holidays.json
 ```
 
 ```json

@@ -1,6 +1,6 @@
 # User guide
 
-Using Foo Calendar as a member of a team: your profile, the calendar, absences and bank
+Using Vacas as a member of a team: your profile, the calendar, absences and bank
 holidays. Questions about your team's deployment, such as who can grant access or how long
 data is kept, go to whoever runs it: the footer's **Contact** link reaches them, and its
 **Privacy** link says what this deployment stores.

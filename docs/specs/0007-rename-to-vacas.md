@@ -1,6 +1,6 @@
 # 0007. Rename the product to Vacas
 
-- Status: Pending
+- Status: Done
 - Date: 2026-11-29
 - Requirements added or changed: CFG-2 (`ConnectionStrings:VacasDb`) (see
   [SPEC.md](../../SPEC.md))

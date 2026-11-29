@@ -19,3 +19,4 @@ verified. It is written before the code and is what a build session works from.
 | [0004](0004-headers-telemetry-performance-e2e.md) | Headers, telemetry, performance and end-to-end checks | Done |
 | [0005](0005-agent-tooling.md) | Agent tooling: one check, enforced hooks, automatic privacy review | Done |
 | [0006](0006-operator-contact-required.md) | The operator's contact is required | Done |
+| [0007](0007-rename-to-vacas.md) | Rename the product to Vacas | Pending |

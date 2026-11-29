@@ -1,4 +1,4 @@
-# Foo Calendar specification
+# Vacas specification
 
 What the system must do, stated so each requirement can be checked. This document describes
 the **intended** behaviour. Where the code does not match it yet, the difference is listed in
@@ -270,7 +270,7 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   configuration must stop the process with a message naming the setting, and must leave the
   database untouched. `[test]`
 - **CFG-2** Required settings: `Team:HomeRegion` (a region code), `Team:HomeTimeZone` (an
-  IANA id), `ConnectionStrings:FooCalendarDb`, and outside Development `Auth:Authority`,
+  IANA id), `ConnectionStrings:VacasDb`, and outside Development `Auth:Authority`,
   `Auth:Audience`, `Auth:ClientId` and `Team:SupportUrl`. `Auth:Authority` must be an
   absolute `https` URL; `http` is accepted only in Development. `Team:SupportUrl`, when set,
   must be an absolute URL in any scheme, with something after the scheme and no surrounding
@@ -448,4 +448,6 @@ fails when a listed requirement gains a reference, so that list only shrinks.
    what `master` does once pending change specs are done.
 3. A decision with alternatives worth remembering also gets a decision record.
 
-Pending change specs, to be built in this order: none.
+Pending change specs, to be built in this order:
+
+- [0007: Rename the product to Vacas](docs/specs/0007-rename-to-vacas.md)

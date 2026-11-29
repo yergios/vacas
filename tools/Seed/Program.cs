@@ -187,11 +187,11 @@ internal static class Program
             .AddEnvironmentVariables()
             .Build();
 
-        var connectionString = configuration.GetConnectionString(ConnectionStrings.FooCalendarDb)
+        var connectionString = configuration.GetConnectionString(ConnectionStrings.VacasDb)
             ?? throw new InvalidOperationException(
-                $"ConnectionStrings:{ConnectionStrings.FooCalendarDb} must be configured.");
+                $"ConnectionStrings:{ConnectionStrings.VacasDb} must be configured.");
 
-        // appsettings.json's "Data Source=foo-calendar.db" is relative to the API
+        // appsettings.json's "Data Source=vacas.db" is relative to the API
         // project's own directory at runtime, not to wherever this tool is invoked from.
         var connectionBuilder = new SqliteConnectionStringBuilder(connectionString);
         if (!Path.IsPathRooted(connectionBuilder.DataSource))
@@ -362,11 +362,11 @@ internal static class Program
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "FooCalendar.slnx")))
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Vacas.slnx")))
             dir = dir.Parent;
 
         return dir?.FullName
-            ?? throw new InvalidOperationException("Could not locate repo root (FooCalendar.slnx not found).");
+            ?? throw new InvalidOperationException("Could not locate repo root (Vacas.slnx not found).");
     }
 
     private static List<Person> BuildPeople(int count, IReadOnlyList<string> regions, Random rng)

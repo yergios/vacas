@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
-    <Product>Foo Calendar</Product>
+    <Product>Vacas</Product>
     <Copyright>Copyright (c) 2026 Sergio Y. Lee</Copyright>
 
     <AnalysisLevel>latest</AnalysisLevel>

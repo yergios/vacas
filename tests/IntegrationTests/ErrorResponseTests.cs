@@ -48,8 +48,8 @@ public sealed class ErrorResponseTests
     /// exception. Anonymous, so reaching it takes no token.</summary>
     private static TestApp Throwing(string kind, string environment = "Production") => new(
         ("Auth:Authority", "https://idp.example.test/"),
-        ("Auth:Audience", "foo-calendar"),
-        ("Auth:ClientId", "foo-calendar-spa"))
+        ("Auth:Audience", "vacas"),
+        ("Auth:ClientId", "vacas-spa"))
     {
         Environment = environment,
         Endpoints = routes => routes
@@ -175,8 +175,8 @@ public sealed class ErrorResponseTests
     {
         using var app = new TestApp(
             ("Auth:Authority", "https://idp.example.test/"),
-            ("Auth:Audience", "foo-calendar"),
-            ("Auth:ClientId", "foo-calendar-spa"))
+            ("Auth:Audience", "vacas"),
+            ("Auth:ClientId", "vacas-spa"))
         {
             Environment = environment,
             ServiceOverrides = services => services.AddExceptionHandler<LeakingExceptionHandler>(),

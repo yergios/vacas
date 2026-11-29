@@ -79,7 +79,7 @@ COPY --from=api /app ./
 # container's writable layer. Owned by the non-root app user up front: a named volume
 # inherits the ownership of the directory it covers, which is what keeps migrations from
 # failing on first start. A bind mount does not, and has to be chown'd on the host.
-ENV ConnectionStrings__FooCalendarDb="Data Source=/var/lib/foo-calendar/foo-calendar.db"
+ENV ConnectionStrings__VacasDb="Data Source=/var/lib/foo-calendar/foo-calendar.db"
 RUN mkdir --parents /var/lib/foo-calendar && chown $APP_UID /var/lib/foo-calendar
 
 ENV ASPNETCORE_HTTP_PORTS=8080

@@ -123,8 +123,8 @@ public sealed partial class RouteAccessTests
     /// </summary>
     private static TestApp Deployment(string holidaySource) => new(
         ("Auth:Authority", "https://idp.example.test/"),
-        ("Auth:Audience", "foo-calendar"),
-        ("Auth:ClientId", "foo-calendar-spa"),
+        ("Auth:Audience", "vacas"),
+        ("Auth:ClientId", "vacas-spa"),
         ("ApiDocs:Enabled", "true"),
         ("Holidays:Source", holidaySource))
     {

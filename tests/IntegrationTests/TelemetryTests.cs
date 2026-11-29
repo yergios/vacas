@@ -28,7 +28,7 @@ namespace IntegrationTests;
 /// </summary>
 public sealed class TelemetryTests
 {
-    private const string TestSourceName = "FooCalendar.TelemetryTests";
+    private const string TestSourceName = "Vacas.TelemetryTests";
 
     private static readonly ActivitySource TestSource = new(TestSourceName);
 
@@ -194,9 +194,9 @@ public sealed class TelemetryTests
             ], ignoreOrder: true);
         countries.ShouldAllBe(s => s.Status == ActivityStatusCode.Unset);
 
-        measurements.Single(m => m.Instrument == "foo_calendar.holiday_sync.runs").Value.ShouldBe(1);
-        measurements.Single(m => m.Instrument == "foo_calendar.holiday_sync.duration").Value.ShouldBeGreaterThan(0);
-        measurements.ShouldNotContain(m => m.Instrument == "foo_calendar.holiday_sync.failed_countries");
+        measurements.Single(m => m.Instrument == "vacas.holiday_sync.runs").Value.ShouldBe(1);
+        measurements.Single(m => m.Instrument == "vacas.holiday_sync.duration").Value.ShouldBeGreaterThan(0);
+        measurements.ShouldNotContain(m => m.Instrument == "vacas.holiday_sync.failed_countries");
     }
 
     [Fact]
@@ -224,10 +224,10 @@ public sealed class TelemetryTests
         }, ignoreOrder: true);
         spain.StatusDescription.ShouldBeNull();
 
-        var failed = measurements.Single(m => m.Instrument == "foo_calendar.holiday_sync.failed_countries");
+        var failed = measurements.Single(m => m.Instrument == "vacas.holiday_sync.failed_countries");
         failed.Value.ShouldBe(1);
         failed.Attributes.ShouldBe(new Dictionary<string, object?> { [AppTelemetry.CountryAttribute] = "ES" });
-        measurements.Single(m => m.Instrument == "foo_calendar.holiday_sync.runs").Value.ShouldBe(1);
+        measurements.Single(m => m.Instrument == "vacas.holiday_sync.runs").Value.ShouldBe(1);
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public sealed class TelemetryTests
                 [AppTelemetry.AbsencesDeletedAttribute] = 2,
             }, ignoreOrder: true);
 
-        measurements.Where(m => m.Instrument == "foo_calendar.retention.deleted_rows")
+        measurements.Where(m => m.Instrument == "vacas.retention.deleted_rows")
             .ToDictionary(m => m.Attributes[AppTelemetry.TableAttribute]!, m => m.Value)
             .ShouldBe(new Dictionary<object, double>
             {
@@ -298,9 +298,9 @@ public sealed class TelemetryTests
         // The run stopped there.
         spans.ShouldNotContain(s => Equals(s.GetTagItem(AppTelemetry.CountryAttribute), "FR"));
 
-        measurements.ShouldNotContain(m => m.Instrument == "foo_calendar.holiday_sync.failed_countries");
-        measurements.ShouldNotContain(m => m.Instrument == "foo_calendar.holiday_sync.runs");
-        measurements.ShouldNotContain(m => m.Instrument == "foo_calendar.holiday_sync.duration");
+        measurements.ShouldNotContain(m => m.Instrument == "vacas.holiday_sync.failed_countries");
+        measurements.ShouldNotContain(m => m.Instrument == "vacas.holiday_sync.runs");
+        measurements.ShouldNotContain(m => m.Instrument == "vacas.holiday_sync.duration");
     }
 
     // A run takes anything from milliseconds, for a file, to minutes, for a slow upstream
@@ -340,8 +340,8 @@ public sealed class TelemetryTests
             [AppTelemetry.ErrorTypeAttribute] = typeof(SqliteException).FullName,
         });
 
-        measurements.Single(m => m.Instrument == "foo_calendar.retention.failed_sweeps").Value.ShouldBe(1);
-        measurements.ShouldNotContain(m => m.Instrument == "foo_calendar.retention.deleted_rows");
+        measurements.Single(m => m.Instrument == "vacas.retention.failed_sweeps").Value.ShouldBe(1);
+        measurements.ShouldNotContain(m => m.Instrument == "vacas.retention.deleted_rows");
     }
 
     [Fact]
@@ -358,6 +358,6 @@ public sealed class TelemetryTests
 
         spans.Single(s => s.OperationName == AppTelemetry.RetentionSweepSpan)
             .Status.ShouldBe(ActivityStatusCode.Unset);
-        measurements.ShouldNotContain(m => m.Instrument == "foo_calendar.retention.failed_sweeps");
+        measurements.ShouldNotContain(m => m.Instrument == "vacas.retention.failed_sweeps");
     }
 }

@@ -24,8 +24,8 @@ public sealed class UnmatchedApiRequestTests
     private static TestApp Deployment(params (string Key, string Value)[] settings) => new(
         [
             ("Auth:Authority", "https://idp.example.test/"),
-            ("Auth:Audience", "foo-calendar"),
-            ("Auth:ClientId", "foo-calendar-spa"),
+            ("Auth:Audience", "vacas"),
+            ("Auth:ClientId", "vacas-spa"),
             .. settings,
         ])
     {

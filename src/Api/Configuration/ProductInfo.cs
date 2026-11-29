@@ -7,7 +7,7 @@ namespace Api.Configuration;
 /// software is.</summary>
 public static class ProductInfo
 {
-    public const string Name = "Foo Calendar";
+    public const string Name = "Vacas";
 
     /// <summary>Copyright holder, as it appears in the app's footer and in NOTICE.txt.</summary>
     public const string Copyright = "Sergio Y. Lee";

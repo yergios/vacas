@@ -27,7 +27,7 @@ public sealed class ConcurrentWriteTests : IDisposable
     // there are enough rounds for the unguarded version to be caught.
     private const int Rounds = 50;
 
-    private readonly string directory = Directory.CreateTempSubdirectory("foo-calendar-race-").FullName;
+    private readonly string directory = Directory.CreateTempSubdirectory("vacas-race-").FullName;
 
     public ConcurrentWriteTests()
     {

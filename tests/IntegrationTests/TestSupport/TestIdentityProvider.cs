@@ -17,8 +17,8 @@ namespace IntegrationTests.TestSupport;
 public sealed class TestIdentityProvider : IDisposable
 {
     public const string Issuer = "https://idp.example.test/";
-    public const string Audience = "foo-calendar";
-    public const string ClientId = "foo-calendar-spa";
+    public const string Audience = "vacas";
+    public const string ClientId = "vacas-spa";
 
     private readonly RSA rsa = RSA.Create(2048);
 

@@ -111,7 +111,7 @@ public sealed class StartupTests
     [Trait("Spec", "CFG-1")]
     [InlineData("Team:HomeRegion")]
     [InlineData("Team:HomeTimeZone")]
-    [InlineData("ConnectionStrings:FooCalendarDb")]
+    [InlineData("ConnectionStrings:VacasDb")]
     public void RequiredSettingLeftBlank_StopsStartupNamingIt(string key)
     {
         using var app = new TestApp((key, ""));
@@ -131,8 +131,8 @@ public sealed class StartupTests
     private static readonly (string Key, string Value)[] IdentityProvider =
     [
         ("Auth:Authority", "https://idp.example.test/"),
-        ("Auth:Audience", "foo-calendar"),
-        ("Auth:ClientId", "foo-calendar-spa"),
+        ("Auth:Audience", "vacas"),
+        ("Auth:ClientId", "vacas-spa"),
     ];
 
     // Outside Development there is no dev bypass, so the identity provider settings, blank

@@ -2,5 +2,5 @@
 
 public static class ConnectionStrings
 {
-    public const string FooCalendarDb = "FooCalendarDb";
+    public const string VacasDb = "VacasDb";
 }

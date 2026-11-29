@@ -161,8 +161,8 @@ public sealed partial class SecurityHeaderTests
         [
             ("Auth:Provider", "Oidc"),
             ("Auth:Authority", authority),
-            ("Auth:Audience", "foo-calendar"),
-            ("Auth:ClientId", "foo-calendar-spa"),
+            ("Auth:Audience", "vacas"),
+            ("Auth:ClientId", "vacas-spa"),
             .. extraOrigins.Select((origin, i) => ($"Auth:ExtraOrigins:{i}", origin)),
         ])
         {

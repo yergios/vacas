@@ -15,9 +15,9 @@ public sealed class ClaimsPrincipalExtensionsTests
     [Trait("Spec", "AUTH-4")]
     public void HasAnyPermission_WhenTheClaimCarriesAnAcceptedValue_IsTrue()
     {
-        var user = User(("permissions", "APP_FOO_CALENDAR_ADMIN"));
+        var user = User(("permissions", "APP_VACAS_ADMIN"));
 
-        user.HasAnyPermission(["permissions"], ["APP_FOO_CALENDAR_ADMIN"]).ShouldBeTrue();
+        user.HasAnyPermission(["permissions"], ["APP_VACAS_ADMIN"]).ShouldBeTrue();
     }
 
     [Fact]

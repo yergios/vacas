@@ -144,7 +144,7 @@ start_instance() {
     exec env \
       ASPNETCORE_ENVIRONMENT=Development \
       ASPNETCORE_URLS="http://localhost:$port" \
-      ConnectionStrings__FooCalendarDb="Data Source=$work/app-$port.db" \
+      ConnectionStrings__VacasDb="Data Source=$work/app-$port.db" \
       Holidays__Source=None \
       "$@" \
       dotnet bin/Release/net10.0/Api.dll

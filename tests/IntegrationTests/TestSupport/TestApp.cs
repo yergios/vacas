@@ -25,14 +25,14 @@ namespace IntegrationTests.TestSupport;
 /// </summary>
 public sealed class TestApp : WebApplicationFactory<Program>
 {
-    private readonly string directory = Directory.CreateTempSubdirectory("foo-calendar-tests-").FullName;
+    private readonly string directory = Directory.CreateTempSubdirectory("vacas-tests-").FullName;
     private readonly Dictionary<string, string> settings;
 
     public TestApp(params (string Key, string Value)[] overrides)
     {
         settings = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["ConnectionStrings:FooCalendarDb"] = $"Data Source={DatabasePath}",
+            ["ConnectionStrings:VacasDb"] = $"Data Source={DatabasePath}",
             ["Holidays:Source"] = "None",
         };
 
@@ -40,7 +40,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
             settings[key] = value;
     }
 
-    public string DatabasePath => Path.Combine(directory, "foo-calendar.db");
+    public string DatabasePath => Path.Combine(directory, "vacas.db");
 
     /// <summary>When set, the app runs from a content root of its own whose
     /// wwwroot/index.html holds this, as if it were the frontend build. Left unset, the

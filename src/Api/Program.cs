@@ -117,13 +117,13 @@ services.AddOptions<ReverseProxyOptions>()
 
 services.AddDbContext<AppDbContext>(o =>
 {
-    var connectionString = config.GetConnectionString(ConnectionStrings.FooCalendarDb);
+    var connectionString = config.GetConnectionString(ConnectionStrings.VacasDb);
 
     // Blank as well as missing: SQLite takes an empty connection string as a temporary
     // database, deleted when it closes, so the app would run and keep nothing.
     if (string.IsNullOrWhiteSpace(connectionString))
         throw new InvalidOperationException(
-            $"ConnectionStrings:{ConnectionStrings.FooCalendarDb} must be configured.");
+            $"ConnectionStrings:{ConnectionStrings.VacasDb} must be configured.");
 
     o.UseSqlite(connectionString);
 });
@@ -246,8 +246,8 @@ if (config[$"{AuthOptions.SectionName}:AdminPermission"] is not null
     || config.GetSection($"{AuthOptions.SectionName}:AdminPermissions").Exists())
     throw new InvalidOperationException(
         "Auth:AdminPermissions is now the per-permission map Auth:Permissions, e.g. " +
-        $"{{ \"{Permissions.PeopleManage}\": [\"APP_FOO_CALENDAR_ADMIN\"] }} or " +
-        $"Auth__Permissions__{Permissions.PeopleManage}__0=APP_FOO_CALENDAR_ADMIN. Listing the " +
+        $"{{ \"{Permissions.PeopleManage}\": [\"APP_VACAS_ADMIN\"] }} or " +
+        $"Auth__Permissions__{Permissions.PeopleManage}__0=APP_VACAS_ADMIN. Listing the " +
         $"same value under every permission ({string.Join(", ", Permissions.All)}) reproduces " +
         "the single admin role it replaced.");
 
@@ -331,7 +331,7 @@ foreach (var permission in Permissions.All)
 {
     authOptions.Validate(o => o.ValuesFor(permission).Count > 0,
         $"Auth:Permissions:{permission} must list at least one claim value, e.g. " +
-        $"Auth__Permissions__{permission}__0=APP_FOO_CALENDAR_ADMIN.");
+        $"Auth__Permissions__{permission}__0=APP_VACAS_ADMIN.");
 }
 
 // Read once more, unbound, because which authentication scheme to register has to be

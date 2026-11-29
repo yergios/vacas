@@ -9,9 +9,9 @@
  * calendar this is, not what this software is. Colors, fonts and shape are yours to
  * change in styles/theme.css; this is not.
  */
-export const PRODUCT_NAME = "Foo Calendar";
+export const PRODUCT_NAME = "Vacas";
 export const PRODUCT_COPYRIGHT_HOLDER = "Sergio Y. Lee";
 
 // Where the documentation lives (ADR 0019): the footer links here for the user guide, the
 // deployment guide and the changelog, besides the source itself.
-export const REPOSITORY_URL = "https://github.com/yergios/foo-calendar";
+export const REPOSITORY_URL = "https://github.com/yergios/vacas";

@@ -89,7 +89,7 @@ const { loadBootstrapConfig } = await import("@/lib/bootstrapConfig");
 const oidcConfig: BootstrapAuthConfig = {
   provider: "Oidc",
   authority: "https://idp.example",
-  clientId: "foo-calendar",
+  clientId: "vacas",
   audience: "",
   scope: "openid",
   redirectUri: "/callback",
@@ -178,7 +178,7 @@ describe("signOut", () => {
     // A silent renew already under way stores its session, and the router its return page,
     // past the point where sign-out first cleared.
     browser.whileSigningOut = () => {
-      sessionStorage.setItem(`${STORAGE_PREFIX}oidc.user:https://idp.example:foo-calendar`, "{}");
+      sessionStorage.setItem(`${STORAGE_PREFIX}oidc.user:https://idp.example:vacas`, "{}");
       sessionStorage.setItem(`${STORAGE_PREFIX}auth_redirect`, "/");
     };
 
@@ -209,12 +209,12 @@ describe("signOut", () => {
     const { stateStore, userStore } = browser.settings as Record<string, WebStorageStateStore>;
     // What the library writes when a sign-in starts and when it completes.
     await stateStore!.set("a-sign-in-in-progress", "{}");
-    await userStore!.set("user:https://idp.example:foo-calendar", "{}");
+    await userStore!.set("user:https://idp.example:vacas", "{}");
 
     expect(localStorage.getItem(`${STORAGE_PREFIX}oidc.a-sign-in-in-progress`)).toBe("{}");
-    expect(
-      sessionStorage.getItem(`${STORAGE_PREFIX}oidc.user:https://idp.example:foo-calendar`),
-    ).toBe("{}");
+    expect(sessionStorage.getItem(`${STORAGE_PREFIX}oidc.user:https://idp.example:vacas`)).toBe(
+      "{}",
+    );
 
     await signOut();
 
@@ -223,7 +223,7 @@ describe("signOut", () => {
   });
 
   it("[UI-9] moves a session stored under the library's default prefix to the app's", () => {
-    const key = "user:https://idp.example:foo-calendar";
+    const key = "user:https://idp.example:vacas";
     sessionStorage.setItem(`oidc.${key}`, '{"id_token":"from-before"}');
 
     initAuth(oidcConfig);

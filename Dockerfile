@@ -40,7 +40,7 @@ RUN pnpm build
 # build. An exact version would stop resolving every time Ubuntu publishes the next one,
 # since its archive keeps only the newest. A new patch arrives when this layer is rebuilt:
 # on a digest bump, or whenever the build cache does not hold it.
-FROM ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 AS api
+FROM ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 AS sdk
 
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends 'dotnet-sdk-10.0=10.0.1*' \
@@ -58,9 +58,34 @@ COPY src/Api/Api.csproj src/Api/
 RUN dotnet restore src/Api/Api.csproj
 
 COPY src/Api/ src/Api/
+
+# Its own stage so the seed below can start from the API source without waiting on the SPA.
+FROM sdk AS api
 COPY --from=web /src/Api/wwwroot src/Api/wwwroot
 
 RUN dotnet publish src/Api/Api.csproj --configuration Release --no-restore --output /app
+
+# ---- Seed -----------------------------------------------------------------------------
+# The dev data tool, run by compose's seed profile (docs/development.md). Built only when
+# asked for by target: runtime stays the last stage, so a plain `docker build` and CI never
+# build this one. It runs on the SDK image because it finds the repository root by
+# Vacas.slnx and reads src/Api's appsettings files, which a published copy wouldn't have.
+FROM sdk AS seed
+
+COPY Vacas.slnx ./
+COPY tools/Seed/ tools/Seed/
+# Output under /src so the walk up to Vacas.slnx finds it, whatever the target framework.
+RUN dotnet build tools/Seed/Seed.csproj --configuration Release --output /src/seed
+
+# Same database, and same owner, as the runtime stage: 1654 is APP_UID in Microsoft's
+# aspnet image, which this one doesn't inherit. Running as root would leave a database the
+# app can't write to; and the directory is created here in case the seed is the first thing
+# to mount an empty volume, which then takes this directory's owner.
+ENV ConnectionStrings__VacasDb="Data Source=/var/lib/vacas/vacas.db"
+RUN mkdir --parents /var/lib/vacas && chown 1654 /var/lib/vacas
+USER 1654
+
+ENTRYPOINT ["dotnet", "/src/seed/Seed.dll"]
 
 # ---- Runtime --------------------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime

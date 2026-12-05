@@ -54,6 +54,19 @@ The seed **empties the database first**, then creates people across regions with
 more absences each, so the same options always give the same data. To start from nothing
 instead, delete `src/Api/vacas.db`.
 
+To seed the database of the compose deployment, in its `vacas-data` volume, use the `seed`
+profile with the app stopped:
+
+```bash
+docker compose stop app
+docker compose run --rm --build seed --people 100 --regions 20
+docker compose start app
+```
+
+It takes the same options and wipes the volume's database the same way, so back up the
+volume first if it holds anything you want to keep. Seed from the commit the app's image was
+built from: both apply their own migrations.
+
 ## Debugging
 
 - **The API reference.** In Development the API serves its OpenAPI document and a
@@ -93,6 +106,7 @@ instead, delete `src/Api/vacas.db`.
 | End-to-end flows | `node --test --test-timeout=120000 tools/e2e/flows.test.mjs`, against running instances ([tools/e2e](../tools/e2e/README.md)) |
 | Performance | `node tools/perf/harness.mjs 1000 --budget` against a production build ([tools/perf](../tools/perf/README.md)) |
 | Seed a dev database | `scripts/seed.sh --people 100` (wipes it first) |
+| Seed the compose volume | `docker compose run --rm --build seed --people 100`, app stopped ([above](#data-for-development)) |
 | Run the app | `dotnet run --project src/Api` and `pnpm --dir src/Web dev` ([above](#running-it-locally)) |
 | A new migration | [A database migration](#a-database-migration) |
 | A release | [Cutting a release](#cutting-a-release) |

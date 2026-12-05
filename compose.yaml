@@ -17,6 +17,22 @@ services:
     volumes:
       - vacas-data:/var/lib/vacas
 
+  # Dev data: empties the database, then fills it with people and absences. Never against
+  # a deployment that matters. Only in the seed profile, so `up` never starts it; run it
+  # with the app stopped, as in docs/development.md.
+  seed:
+    profiles: [seed]
+    build:
+      context: .
+      target: seed
+    # The app's own settings, so the seed syncs holidays from the same source and writes
+    # to the same database if .env moves it.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - vacas-data:/var/lib/vacas
+
 volumes:
   # Holds the SQLite database. Back this up and you have backed up the whole application.
   vacas-data:

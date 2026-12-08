@@ -20,4 +20,4 @@ verified. It is written before the code and is what a build session works from.
 | [0005](0005-agent-tooling.md) | Agent tooling: one check, enforced hooks, automatic privacy review | Done |
 | [0006](0006-operator-contact-required.md) | The operator's contact is required | Done |
 | [0007](0007-rename-to-vacas.md) | Rename the product to Vacas | Done |
-| [0008](0008-a-fixed-look-and-absences-by-color.md) | A fixed look, light and dark, and absences told apart by color | Pending |
+| [0008](0008-a-fixed-look-and-absences-by-color.md) | A fixed look, light and dark, and absences told apart by color | Done |

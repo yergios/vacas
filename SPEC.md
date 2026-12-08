@@ -461,6 +461,4 @@ fails when a listed requirement gains a reference, so that list only shrinks.
    what `master` does once pending change specs are done.
 3. A decision with alternatives worth remembering also gets a decision record.
 
-Pending change specs, to be built in this order:
-
-- [0008: A fixed look, light and dark, and absences told apart by color](docs/specs/0008-a-fixed-look-and-absences-by-color.md)
+Pending change specs, to be built in this order: none.

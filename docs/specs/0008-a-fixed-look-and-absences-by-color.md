@@ -1,6 +1,6 @@
 # 0008. A fixed look, light and dark, and absences told apart by color
 
-- Status: Pending
+- Status: Done
 - Date: 2026-12-08
 - Requirements added or changed: UI-2 (changed), UI-12, UI-13 (added) (see
   [SPEC.md](../../SPEC.md))

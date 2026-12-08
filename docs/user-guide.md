@@ -11,19 +11,22 @@ The first time you sign in, click **Set up profile** in the header (or the butto
 
 ## The calendar
 
-Each row is a person, each column a day. The color of a cell tells you what's going on that day:
+Each row is a person, each column a day. Color and pattern tell you what's going on that day:
 
-- A solid **gold** column marks today.
-- A tinted column marks a public holiday for one of the regions the team is in. Hover a day to see which holiday(s) apply.
-- A colored block in someone's row is an absence, labeled **V** (Vacation), **A** (Appointment), or **O** (Other). A multi-day absence only shows its letter once, at the start of the block, so it reads as one continuous stretch.
+- A **red outline** around a column marks today.
+- An **amber** column marks a public holiday for one of the regions the team is in. Hover a day to see which holiday(s) apply.
+- A colored block in someone's row is an absence, and its color is its type: **blue** for Vacation, **green** for Appointment, **gray** for Other.
+- A **solid** block is an absence for the whole day. A **hatched** one takes only part of the day: an appointment, or an Other with a start and end time.
 
-Use the **Sort by** and **Region** controls above the grid to reorder or filter the team list. The **Region** list shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
+There are no letters in the blocks. The legend under the calendar shows each color and the hatching, and hovering a block says the type in words, with the times of anything that takes part of the day. When several part-day absences share a day, the block takes the color of the first one, and hovering lists them all.
 
-**Who's off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday.
+Use the **Sort** and **Filter** buttons above the grid to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2027, 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
+
+**Who's off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.
 
 ## Adding, editing, and deleting an absence
 
-- Click **+ Add absence**, or click any empty day in your own row to start a new absence prefilled with that date.
+- Click **+ Add absence**, or click any empty day in your own row to start a new absence prefilled with that date. The swatch beside **Type** shows how it will look on the calendar.
 - Click one of your own absence blocks to edit its dates, type, or note — or to delete it, right from that same screen.
 - An absence is on the calendar the moment you save it. There's nothing to approve: this calendar is for coordinating, and leave entitlement is your HR system's job.
 - You can only add, edit, or delete absences for yourself. Everyone else's absences are visible but read-only.
@@ -41,9 +44,13 @@ From the **Profile** page you can update your display name and region, see your 
 
 One thing worth knowing before you delete: if you're the last person in your region, that region's public holidays are removed from the calendar along with your profile, including any that were added by hand. The team's home region is never removed this way.
 
+## Light and dark
+
+The app follows your operating system's light or dark setting. To choose for yourself, use **System**, **Light** or **Dark** in the header. The choice is kept in this browser only, so another browser or device starts from its own system's setting, and signing out sets it back to **System**.
+
 ## Signing out
 
-**Sign out** in the header ends your session, including with your identity provider where it supports that, and removes everything the app kept in this browser: the cached calendar that makes the next visit instant, and your sort, filter, and row-order choices. Those are quick to set again, and on a shared computer they'd otherwise say who used it last.
+**Sign out** in the header ends your session, including with your identity provider where it supports that, and removes everything the app kept in this browser: the cached calendar that makes the next visit instant, and your sort, filter, row-order and light or dark choices. Those are quick to set again, and on a shared computer they'd otherwise say who used it last.
 
 ## Admin
 

@@ -35,6 +35,43 @@
   }
 }
 
+/* Absence fills (docs/decisions/0023). Plain classes, and here rather than in a component,
+   because the calendar's rows, its legend and two dialogs all draw them. Markup picks
+   them through ABSENCE_FILL_CLASS (types/absence.ts); nothing sets a color in a style
+   attribute, which the shell's style-src 'self' would refuse.
+
+   The hue says the type: a class per type names its color. How much of the day is said by
+   the pattern: a whole-day fill is that color, flat, and absence-hatch beside it draws
+   the same color as 45 degree lines, 2 px of color to 3 px of gap, inside a 1 px frame.
+   The gap is transparent so the row's own stripe, tint and hover show through.
+   absence-hatch on its own is the legend's "part of the day", in ink. */
+@layer components {
+  .absence-vacation {
+    --absence-color: var(--color-absence-vacation);
+  }
+  .absence-appointment {
+    --absence-color: var(--color-absence-appointment);
+  }
+  .absence-other {
+    --absence-color: var(--color-absence-other);
+  }
+
+  .absence-vacation,
+  .absence-appointment,
+  .absence-other {
+    background: var(--absence-color);
+  }
+
+  .absence-hatch {
+    border: 1px solid var(--absence-color, var(--color-ink));
+    background: repeating-linear-gradient(
+      45deg,
+      var(--absence-color, var(--color-ink)) 0 2px,
+      transparent 2px 5px
+    );
+  }
+}
+
 /* Every text field focuses the same way: its border becomes a solid 2px in ink. Set here
    rather than per element - 31 of the 32 inputs and selects in the app carried no focus
    style at all and fell back to the browser's own ring, the one piece of chrome the theme

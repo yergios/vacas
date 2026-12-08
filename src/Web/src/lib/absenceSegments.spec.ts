@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { addDays, toIso } from "@/lib/dates";
 import { type Gen, forAll } from "@/lib/propertyTesting";
-import type { AbsenceDto } from "@/types/absence";
+import type { AbsenceDto, AbsenceType } from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
 
 import {
@@ -69,32 +69,71 @@ describe("segmentsForPerson", () => {
     expect(segments()).toEqual([]);
   });
 
-  it("[UI-2] merges a workweek vacation into one painted run labelled once", () => {
+  it("[UI-2] merges a workweek of whole-day Vacation into one painted run, solid in its type", () => {
     const v = absence("2026-01-05", "2026-01-09");
-    expect(segments(v)).toEqual([{ start: 4, end: 8, absences: [v], painted: true, label: "V" }]);
+    expect(segments(v)).toEqual([
+      { start: 4, end: 8, absences: [v], painted: true, type: "Vacation", partDay: false },
+    ]);
   });
 
-  it("[UI-2] splits a run at the weekend, which stays unpainted but keeps the absence", () => {
+  it("[UI-2] fills a whole-day Other as Other, solid", () => {
+    const o = absence("2026-01-05", "2026-01-06", { type: "Other" });
+    expect(segments(o)).toEqual([
+      { start: 4, end: 5, absences: [o], painted: true, type: "Other", partDay: false },
+    ]);
+  });
+
+  it("[UI-2] fills a time-based Other as Other, part of the day", () => {
+    const o = absence("2026-01-05", "2026-01-05", {
+      type: "Other",
+      startTime: "14:00:00",
+      endTime: "15:00:00",
+    });
+    expect(segments(o)).toEqual([
+      { start: 4, end: 4, absences: [o], painted: true, type: "Other", partDay: true },
+    ]);
+  });
+
+  it("[UI-2] fills an Appointment as Appointment, part of the day", () => {
+    const a = absence("2026-01-05", "2026-01-05", {
+      type: "Appointment",
+      startTime: "09:00:00",
+      endTime: "10:00:00",
+    });
+    expect(segments(a)).toEqual([
+      { start: 4, end: 4, absences: [a], painted: true, type: "Appointment", partDay: true },
+    ]);
+  });
+
+  it("[UI-2] splits a run at the weekend, which stays unpainted but keeps the absence and its type", () => {
     const v = absence("2026-01-08", "2026-01-13");
     const result = segments(v);
-    expect(result.map((s) => [s.start, s.end, s.painted, s.label])).toEqual([
-      [7, 8, true, "V"],
-      [9, 10, false, ""],
-      [11, 12, true, "V"],
+    expect(result.map((s) => [s.start, s.end, s.painted, s.type, s.partDay])).toEqual([
+      [7, 8, true, "Vacation", false],
+      [9, 10, false, "Vacation", false],
+      [11, 12, true, "Vacation", false],
     ]);
     expect(result[1]!.absences).toEqual([v]);
+  });
+
+  it("[UI-2] leaves a whole-day absence that falls on a weekend unpainted, its type still set", () => {
+    // January 3 and 4 are a Saturday and a Sunday, with nothing on either side.
+    const o = absence("2026-01-03", "2026-01-04", { type: "Other" });
+    expect(segments(o)).toEqual([
+      { start: 2, end: 3, absences: [o], painted: false, type: "Other", partDay: false },
+    ]);
   });
 
   it("[UI-2] keeps two different whole-day absences apart even when adjacent", () => {
     const v = absence("2026-01-05", "2026-01-06");
     const s = absence("2026-01-07", "2026-01-08", { type: "Other" });
-    expect(segments(v, s).map((x) => [x.start, x.end, x.label])).toEqual([
-      [4, 5, "V"],
-      [6, 7, "O"],
+    expect(segments(v, s).map((x) => [x.start, x.end, x.type, x.partDay])).toEqual([
+      [4, 5, "Vacation", false],
+      [6, 7, "Other", false],
     ]);
   });
 
-  it("[UI-2] never joins time-based absences into a run and labels each day", () => {
+  it("[UI-2] never joins time-based absences into a run: each day is its own, part of the day", () => {
     const a = absence("2026-01-05", "2026-01-05", {
       type: "Appointment",
       startTime: "09:00:00",
@@ -105,13 +144,13 @@ describe("segmentsForPerson", () => {
       startTime: "11:00:00",
       endTime: "12:00:00",
     });
-    expect(segments(a, b).map((s) => [s.start, s.end, s.label, s.absences])).toEqual([
-      [4, 4, "A", [a]],
-      [5, 5, "A", [b]],
+    expect(segments(a, b).map((s) => [s.start, s.end, s.type, s.partDay, s.absences])).toEqual([
+      [4, 4, "Appointment", true, [a]],
+      [5, 5, "Appointment", true, [b]],
     ]);
   });
 
-  it("[UI-2] stacks same-day time-based absences into one segment lettered by the first", () => {
+  it("[UI-2] stacks two time-based absences of different types into one segment, typed by the first", () => {
     const a = absence("2026-01-05", "2026-01-05", {
       type: "Appointment",
       startTime: "09:00:00",
@@ -123,7 +162,11 @@ describe("segmentsForPerson", () => {
       endTime: "15:00:00",
     });
     expect(segments(a, b)).toEqual([
-      { start: 4, end: 4, absences: [a, b], painted: true, label: "A" },
+      { start: 4, end: 4, absences: [a, b], painted: true, type: "Appointment", partDay: true },
+    ]);
+    // The first as given, not the earlier in the day or a fixed order of types.
+    expect(segments(b, a)).toEqual([
+      { start: 4, end: 4, absences: [b, a], painted: true, type: "Other", partDay: true },
     ]);
   });
 
@@ -169,21 +212,27 @@ describe("segmentsForPerson", () => {
     const v = absence("2026-01-05", "2026-01-09");
     const holidays = holidaysByIso(holiday("2026-01-06", "ES-MD"));
     const result = segmentsForPerson([v], days, dayIndex, "CH-ZH", holidays);
-    expect(result).toEqual([{ start: 4, end: 8, absences: [v], painted: true, label: "V" }]);
+    expect(result).toEqual([
+      { start: 4, end: 8, absences: [v], painted: true, type: "Vacation", partDay: false },
+    ]);
   });
 
   it("[UI-2] [HOL-9] keeps a run painted through a bank holiday for a sibling region in the same country", () => {
     const v = absence("2026-01-05", "2026-01-09");
     const holidays = holidaysByIso(holiday("2026-01-06", "CH-BE"));
     const result = segmentsForPerson([v], days, dayIndex, "CH-ZH", holidays);
-    expect(result).toEqual([{ start: 4, end: 8, absences: [v], painted: true, label: "V" }]);
+    expect(result).toEqual([
+      { start: 4, end: 8, absences: [v], painted: true, type: "Vacation", partDay: false },
+    ]);
   });
 
   it("[UI-2] [HOL-9] keeps a run painted through a bank holiday when the person has no region set", () => {
     const v = absence("2026-01-05", "2026-01-09");
     const holidays = holidaysByIso(holiday("2026-01-06", "CH-ZH"));
     const result = segmentsForPerson([v], days, dayIndex, null, holidays);
-    expect(result).toEqual([{ start: 4, end: 8, absences: [v], painted: true, label: "V" }]);
+    expect(result).toEqual([
+      { start: 4, end: 8, absences: [v], painted: true, type: "Vacation", partDay: false },
+    ]);
   });
 });
 
@@ -241,23 +290,20 @@ function generateSegmentsCase(gen: Gen): SegmentsCase {
   return { year, homeCity: gen.pick(["ES-MD", "ES", null]), absences, holidays };
 }
 
-// The legend's letters, as UI-2's "its type's letter" reads on the calendar.
-const LETTERS = { Vacation: "V", Appointment: "A", Other: "O" } as const;
-
-// The letter a painted day shows, from the rule rather than from the code: a whole-day
-// absence owns its day; a day holding only time-based ones shows the type of whichever of
-// them was given first, which is the lowest id, since the generator numbers absences in the
-// order it gives them.
-function expectedLetter(covering: readonly AbsenceDto[]): string {
+// How a day is filled, from the rule rather than from the code: a whole-day absence owns
+// its day and fills it solid; a day holding only time-based ones is hatched in the type of
+// whichever of them was given first, which is the lowest id, since the generator numbers
+// absences in the order it gives them.
+function expectedFill(covering: readonly AbsenceDto[]): { type: AbsenceType; partDay: boolean } {
   const wholeDay = covering.filter((a) => a.startTime === null);
   if (wholeDay.length > 0) {
     // The generator keeps to ABS-5, so a whole-day absence is alone on its day.
     expect(covering).toHaveLength(1);
-    return LETTERS[wholeDay[0]!.type];
+    return { type: wholeDay[0]!.type, partDay: false };
   }
   let first = covering[0]!;
   for (const a of covering) if (a.id < first.id) first = a;
-  return LETTERS[first.type];
+  return { type: first.type, partDay: true };
 }
 
 describe("segmentsForPerson, against painting day by day", () => {
@@ -300,7 +346,10 @@ describe("segmentsForPerson, against painting day by day", () => {
           day.iso,
         ).toEqual(covering.map((a) => a.id));
         expect(segment!.painted, day.iso).toBe(painted);
-        expect(segment!.label, day.iso).toBe(painted ? expectedLetter(covering) : "");
+        // On an unpainted day too: only `painted` decides whether anything is drawn.
+        expect({ type: segment!.type, partDay: segment!.partDay }, day.iso).toEqual(
+          expectedFill(covering),
+        );
       });
 
       // Maximal: two runs that touch differ in what they hold or how they paint.

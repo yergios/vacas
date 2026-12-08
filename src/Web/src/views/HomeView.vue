@@ -167,16 +167,22 @@
           />
           <span>Bank holiday</span>
         </div>
-        <div
-          v-for="(initial, label) in ABSENCE_TYPE_INITIALS"
-          :key="label"
-          class="flex items-center gap-1.5"
-        >
+        <!-- An Appointment is always part of a day and a Vacation never is, so their
+             swatches are the hatched and the solid one. Other can be either, which is what
+             the last swatch is for: the hatch alone, in no type's color. -->
+        <div v-for="type in ABSENCE_TYPES" :key="type" class="flex items-center gap-1.5">
           <span
-            class="inline-flex shrink-0 items-center justify-center w-4 h-4 rounded-control bg-ink text-background text-xs font-bold"
-            >{{ initial }}</span
-          >
-          <span>{{ label }}</span>
+            class="inline-flex shrink-0 w-4 h-4 rounded-control"
+            :class="[
+              ABSENCE_FILL_CLASS[type],
+              type === 'Appointment' ? 'absence-hatch' : undefined,
+            ]"
+          />
+          <span>{{ type }}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="inline-flex shrink-0 w-4 h-4 rounded-control absence-hatch" />
+          <span>Part of the day</span>
         </div>
       </div>
 
@@ -231,7 +237,7 @@ import { groupRegions } from "@/lib/regionGroups";
 import { useConfigStore } from "@/stores/config";
 import { usePeopleStore } from "@/stores/people";
 import { usePersonStore } from "@/stores/person";
-import { ABSENCE_TYPE_INITIALS, type AbsenceDto } from "@/types/absence";
+import { ABSENCE_FILL_CLASS, ABSENCE_TYPES, type AbsenceDto } from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
 import type { PersonDto } from "@/types/person";
 

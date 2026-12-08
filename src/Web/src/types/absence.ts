@@ -3,12 +3,16 @@
 // is away without saying why. Mirrors the API's AbsenceType.
 export type AbsenceType = "Vacation" | "Other" | "Appointment";
 
-/** Single-letter marker painted into a calendar cell. Keyed by the label the legend shows;
- * HomeView.vue's legend iterates this object directly, so key order here is legend order. */
-export const ABSENCE_TYPE_INITIALS: Record<AbsenceType, string> = {
-  Vacation: "V",
-  Appointment: "A",
-  Other: "O",
+/** The three types, in the order the legend shows them. */
+export const ABSENCE_TYPES: readonly AbsenceType[] = ["Vacation", "Appointment", "Other"];
+
+/** The class that fills a calendar run or a swatch in a type's color (styles/index.css,
+ * where `absence-hatch` beside it marks part of a day). A lookup, and never a name put
+ * together at run time, so searching for a class finds every place that draws it. */
+export const ABSENCE_FILL_CLASS: Record<AbsenceType, string> = {
+  Vacation: "absence-vacation",
+  Appointment: "absence-appointment",
+  Other: "absence-other",
 };
 
 export interface AbsenceDto {

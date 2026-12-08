@@ -2,24 +2,26 @@
   <div
     v-for="segment in segments"
     :key="segment.start"
-    class="absolute top-0 text-center text-xs font-bold"
-    :class="segment.painted ? 'bg-ink text-background' : ''"
+    class="absolute top-0"
+    :class="
+      segment.painted
+        ? [ABSENCE_FILL_CLASS[segment.type], segment.partDay ? 'absence-hatch' : undefined]
+        : undefined
+    "
     :style="{
       left: dayAreaCss(dayX(segment.start) + DIVIDER_W),
       width: `${(segment.end - segment.start + 1) * COL_W - DIVIDER_W}px`,
       height: `${ROW_H - DIVIDER_W}px`,
-      lineHeight: `${ROW_H - DIVIDER_W}px`,
     }"
     role="gridcell"
     :aria-label="absenceTooltip(person, segment.absences, isMine, homeTimeZone)"
-  >
-    {{ segment.label }}
-  </div>
+  />
 </template>
 
 <script setup lang="ts">
 import { type AbsenceSegment, absenceTooltip } from "@/lib/absenceSegments";
 import { COL_W, DIVIDER_W, ROW_H, dayAreaCss, dayX } from "@/lib/gridGeometry";
+import { ABSENCE_FILL_CLASS } from "@/types/absence";
 import type { PersonDto } from "@/types/person";
 
 // The segments of one calendar row, split out of CalendarGrid for one reason: a component
@@ -29,9 +31,9 @@ import type { PersonDto } from "@/types/person";
 // re-diff every segment of every row in view.
 //
 // A segment is inset by the divider width so it sits inside its column's left line and
-// above the row's line. Centered with line-height rather than flex: a box with one short
-// text run lays out in a fraction of what a flex container costs, which adds up over the
-// few thousand segments a window holds.
+// above the row's line. It holds no text: its color says the type and its hatch that it
+// takes part of the day (docs/decisions/0023), and the accessible name is where the type
+// is still said in words.
 defineProps<{
   person: PersonDto;
   segments: AbsenceSegment[];

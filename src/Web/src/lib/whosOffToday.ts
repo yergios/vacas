@@ -1,6 +1,6 @@
 import { holidayAppliesToPerson } from "@/lib/absenceSegments";
 import { addDays, formatDayMonth, formatTimeRange, nextWorkingDay } from "@/lib/dates";
-import { ABSENCE_TYPE_INITIALS, type AbsenceDto, type AbsenceType } from "@/types/absence";
+import type { AbsenceDto, AbsenceType } from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
 import type { PersonDto } from "@/types/person";
 
@@ -31,6 +31,14 @@ export interface OffTodayEntry {
   /** The first later working day they are back, when a whole-day absence has them out. */
   backOn: string | null;
 }
+
+// TODO(sergio): the badge's letter, here only until the list shows swatches like the
+// calendar does (docs/specs/0008, step 5).
+const ABSENCE_TYPE_INITIALS: Record<AbsenceType, string> = {
+  Vacation: "V",
+  Appointment: "A",
+  Other: "O",
+};
 
 // The list's sort order: time-based first (whoever's out for just part of the day is the
 // one worth knowing about soonest), then everyone off for the whole day, holiday before

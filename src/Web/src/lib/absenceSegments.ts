@@ -1,6 +1,6 @@
 import { formatTimeRange } from "@/lib/dates";
 import { sameList } from "@/lib/reconcile";
-import { ABSENCE_TYPE_INITIALS, type AbsenceDto } from "@/types/absence";
+import type { AbsenceDto, AbsenceType } from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
 import type { PersonDto } from "@/types/person";
 
@@ -56,9 +56,12 @@ export interface AbsenceSegment {
    * apply to them is a normal working day as far as they're concerned, so an absence still
    * paints over it, same as always. */
   painted: boolean;
-  /** The legend letter for a painted run, shown once per run rather than once per day; "" on
-   * an unpainted one. */
-  label: string;
+  /** The type whose color fills the run: its owner's (see ownerOf). Set on an unpainted
+   * run too; `painted` alone decides whether anything is drawn. */
+  type: AbsenceType;
+  /** Whether the run takes only part of its day, which is what hatches its fill: true
+   * when no whole-day absence is on it. Set on an unpainted run too. */
+  partDay: boolean;
 }
 
 /** Maps each day's ISO date to its index in the array, built once per year. */
@@ -66,22 +69,22 @@ export function dayIndexOf(days: readonly SegmentDay[]): Map<string, number> {
   return new Map(days.map((day, index) => [day.iso, index]));
 }
 
-// The letter the legend shows. A day holds at most one whole-day absence (mutual
-// exclusivity is enforced server-side), which then owns the letter. Otherwise it holds only
-// time-based ones, any number of which can stack, and the letter comes from the first
-// entry's own type - the stack is usually one type, and on the rare day it isn't (e.g. an
-// Appointment and a time-based Other), the tooltip is what disambiguates the rest.
-function labelFor(dayAbsences: AbsenceDto[]): string {
-  const owner = dayAbsences.find((a) => !a.startTime) ?? dayAbsences[0]!;
-  return ABSENCE_TYPE_INITIALS[owner.type];
+// The absence a day is drawn as. A day holds at most one whole-day absence (mutual
+// exclusivity is enforced server-side), which then owns it. Otherwise it holds only
+// time-based ones, any number of which can stack, and the first entry owns it - the stack
+// is usually one type, and on the rare day it isn't (e.g. an Appointment and a time-based
+// Other), a cell 28 px wide has no room to show both: the tooltip is what disambiguates
+// the rest (docs/decisions/0023).
+function ownerOf(dayAbsences: AbsenceDto[]): AbsenceDto {
+  return dayAbsences.find((a) => !a.startTime) ?? dayAbsences[0]!;
 }
 
 /**
  * One person's absences, expanded onto the year's days and merged into runs. Two adjacent
  * days join a run when they hold exactly the same absences and paint the same way, so a
- * five-day vacation is one painted run labelled "V" once, the weekend inside a longer one is
- * its own unpainted run (still carrying the absence for its tooltip), and a time-based
- * absence, being single-day, always ends up in a run of its own.
+ * five-day vacation is one painted run, the weekend inside a longer one is its own
+ * unpainted run (still carrying the absence for its tooltip), and a time-based absence,
+ * being single-day, always ends up in a run of its own.
  *
  * Absences are clamped to the year: the API returns anything overlapping the range, so a
  * stretch can start before January 1 or end after December 31.
@@ -130,12 +133,14 @@ export function segmentsForPerson(
       current.end = i;
       continue;
     }
+    const owner = ownerOf(dayAbsences);
     current = {
       start: i,
       end: i,
       absences: dayAbsences,
       painted,
-      label: painted ? labelFor(dayAbsences) : "",
+      type: owner.type,
+      partDay: Boolean(owner.startTime),
     };
     segments.push(current);
   }

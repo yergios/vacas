@@ -80,7 +80,8 @@ describe("whosOffToday", () => {
     expect(entries).toEqual([
       expect.objectContaining({
         kind: "holiday",
-        initial: "H",
+        absenceType: null,
+        partDay: false,
         typeLabel: "Bank holiday",
         detail: "Knabenschiessen",
       }),
@@ -108,7 +109,8 @@ describe("whosOffToday", () => {
       expect.objectContaining({
         person: ana,
         kind: "absence",
-        initial: "A",
+        absenceType: "Appointment",
+        partDay: true,
         detail: "09:00–10:30, 14:00–15:00",
         backOn: null,
       }),
@@ -119,7 +121,12 @@ describe("whosOffToday", () => {
     const entries = whosOffToday(TODAY, [ana], [appointment(ana, TODAY)], [holiday(TODAY, "CH")]);
 
     expect(entries).toEqual([
-      expect.objectContaining({ kind: "absence", initial: "A", detail: "09:00–10:30" }),
+      expect.objectContaining({
+        kind: "absence",
+        absenceType: "Appointment",
+        partDay: true,
+        detail: "09:00–10:30",
+      }),
     ]);
   });
 
@@ -135,7 +142,8 @@ describe("whosOffToday", () => {
       expect.objectContaining({
         person: ana,
         kind: "holiday",
-        initial: "H",
+        absenceType: null,
+        partDay: false,
         typeLabel: "Bank holiday",
         detail: "Knabenschiessen · Back on the 17/08",
         backOn: "2026-08-17",
@@ -175,7 +183,44 @@ describe("whosOffToday", () => {
   it("[UI-5] gives a time-based absence its times and no return date", () => {
     const [entry] = whosOffToday(TODAY, [ana], [appointment(ana, TODAY)], []);
 
-    expect(entry).toMatchObject({ initial: "A", detail: "09:00–10:30", backOn: null });
+    expect(entry).toMatchObject({
+      absenceType: "Appointment",
+      partDay: true,
+      detail: "09:00–10:30",
+      backOn: null,
+    });
+  });
+
+  it("[UI-5] gives a whole-day absence its own type, for the whole day", () => {
+    const entries = whosOffToday(
+      TODAY,
+      [ana, ben],
+      [absence(ana, TODAY, TODAY), absence(ben, TODAY, TODAY, { type: "Other" })],
+      [],
+    );
+
+    expect(entries).toEqual([
+      expect.objectContaining({ person: ana, absenceType: "Vacation", partDay: false }),
+      expect.objectContaining({ person: ben, absenceType: "Other", partDay: false }),
+    ]);
+  });
+
+  it("[UI-5] gives a day of stacked time-based absences the type of the earliest", () => {
+    // Given later, starting earlier: the time decides, not the order they arrive in.
+    const errand = absence(ana, TODAY, TODAY, {
+      type: "Other",
+      startTime: "08:00:00",
+      endTime: "08:30:00",
+    });
+    const [entry] = whosOffToday(TODAY, [ana], [appointment(ana, TODAY), errand], []);
+
+    expect(entry).toMatchObject({
+      kind: "absence",
+      absenceType: "Other",
+      partDay: true,
+      typeLabel: "Other",
+      detail: "08:00–08:30, 09:00–10:30",
+    });
   });
 
   it("[UI-5] is back on the next weekday after a whole-day absence", () => {

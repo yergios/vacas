@@ -104,7 +104,7 @@ describe("theme.css", () => {
       dark: "#e6e6e6",
     });
     expect(pairOf("--color-border: light-dark(#d0d0d0, #3a3a3a);", "ink")).toBeNull();
-    expect(pairOf("--color-ink: var(--brand-ink);", "ink")).toBeNull();
+    expect(pairOf("--color-ink: var(--color-secondary);", "ink")).toBeNull();
     expect(pairOf("--color-ink: #1a1a1a;", "ink")).toBeNull();
     expect(
       pairOf("--color-ink: color-mix(in srgb, light-dark(#1a1a1a, #e6e6e6) 85%, black);", "ink"),

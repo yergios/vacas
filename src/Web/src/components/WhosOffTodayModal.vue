@@ -11,11 +11,7 @@
 
     <ul v-else class="divide-y divide-border">
       <li v-for="entry in entries" :key="entry.key" class="flex items-center gap-3 py-2.5">
-        <span
-          class="inline-flex shrink-0 items-center justify-center w-5 h-5 rounded-control text-xs font-bold"
-          :class="BADGE_CLASS[entry.kind]"
-          >{{ entry.initial }}</span
-        >
+        <span class="inline-flex shrink-0 w-5 h-5 rounded-control" :class="swatchClass(entry)" />
         <div class="min-w-0 flex-1">
           <p class="text-sm text-ink truncate">
             {{ entry.person.displayName ?? entry.person.username }}
@@ -40,7 +36,7 @@ import { formatLongDate, today } from "@/lib/dates";
 import { type OffTodayEntry, horizonFrom, whosOffToday } from "@/lib/whosOffToday";
 import { useConfigStore } from "@/stores/config";
 import { usePeopleStore } from "@/stores/people";
-import type { AbsenceDto } from "@/types/absence";
+import { ABSENCE_FILL_CLASS, type AbsenceDto } from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
 
 defineEmits<{ close: [] }>();
@@ -90,12 +86,13 @@ onMounted(async () => {
   }
 });
 
-// Same badge look CalendarGrid's own legend uses, so "off for a personal reason" and "off
-// for a bank holiday" read as the same two categories everywhere in the app.
-const BADGE_CLASS: Record<OffTodayEntry["kind"], string> = {
-  absence: "bg-ink text-background",
-  holiday: "bg-holiday border border-border-strong text-ink",
-};
+// The swatches of the calendar's legend, so a reason reads here as it does on the grid: the
+// type's color, hatched for part of the day, or the bank holiday's. The type is written
+// beside it all the same, since the color alone is not enough for everyone.
+function swatchClass(entry: OffTodayEntry) {
+  if (entry.absenceType === null) return "bg-holiday border border-border-strong";
+  return [ABSENCE_FILL_CLASS[entry.absenceType], entry.partDay ? "absence-hatch" : undefined];
+}
 
 const entries = computed(() =>
   whosOffToday(todayIso, people.value, absences.value, holidays.value),

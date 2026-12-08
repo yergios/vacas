@@ -50,15 +50,25 @@
         <label for="absenceType" class="text-xs font-semibold text-secondary"
           >Type<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
         >
-        <select
-          id="absenceType"
-          v-model="type"
-          class="border border-border-strong rounded-control px-3 py-2 bg-background"
-        >
-          <option value="Vacation">Vacation</option>
-          <option value="Appointment">Appointment</option>
-          <option value="Other">Other</option>
-        </select>
+        <!-- The swatch is how this absence will be drawn on the calendar: the type's color,
+             hatched once it takes part of a day. It is where the colors are learned, so it
+             follows the two fields that decide it as they change. -->
+        <div class="flex items-center gap-2">
+          <select
+            id="absenceType"
+            v-model="type"
+            class="flex-1 min-w-0 border border-border-strong rounded-control px-3 py-2 bg-background"
+          >
+            <option value="Vacation">Vacation</option>
+            <option value="Appointment">Appointment</option>
+            <option value="Other">Other</option>
+          </select>
+          <span
+            class="shrink-0 w-6 h-6 rounded-control"
+            :class="[ABSENCE_FILL_CLASS[type], showTimeFields ? 'absence-hatch' : undefined]"
+            aria-hidden="true"
+          />
+        </div>
       </div>
 
       <label v-if="type === 'Other'" class="flex items-center gap-2 text-sm">
@@ -200,7 +210,7 @@ import AppAlert from "@/components/AppAlert.vue";
 import AppModal from "@/components/AppModal.vue";
 import { formatLongDate, formatTimeRange, toApiTime, toDisplayTime, today } from "@/lib/dates";
 import { useConfigStore } from "@/stores/config";
-import type { AbsenceDto, AbsenceType } from "@/types/absence";
+import { ABSENCE_FILL_CLASS, type AbsenceDto, type AbsenceType } from "@/types/absence";
 
 const props = withDefaults(
   defineProps<{

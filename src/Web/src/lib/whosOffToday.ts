@@ -22,8 +22,11 @@ export interface OffTodayEntry {
   key: string;
   person: PersonDto;
   kind: "absence" | "holiday";
-  /** The absence type's letter, or "H" for a bank holiday. */
-  initial: string;
+  /** The type whose color the entry's swatch is filled in, as on the calendar; null for a
+   * bank holiday, which has a swatch of its own. */
+  absenceType: AbsenceType | null;
+  /** Whether they are out for part of the day only, which hatches the swatch. */
+  partDay: boolean;
   typeLabel: string;
   /** Every time range of their time-based absences today, or the holiday's name, then the
    * return date when a whole-day absence has them out. */
@@ -31,14 +34,6 @@ export interface OffTodayEntry {
   /** The first later working day they are back, when a whole-day absence has them out. */
   backOn: string | null;
 }
-
-// TODO(sergio): the badge's letter, here only until the list shows swatches like the
-// calendar does (docs/specs/0008, step 5).
-const ABSENCE_TYPE_INITIALS: Record<AbsenceType, string> = {
-  Vacation: "V",
-  Appointment: "A",
-  Other: "O",
-};
 
 // The list's sort order: time-based first (whoever's out for just part of the day is the
 // one worth knowing about soonest), then everyone off for the whole day, holiday before
@@ -145,27 +140,37 @@ function entryFor(
   const earliest = ranges[0];
 
   let category: number;
-  let reason: Pick<OffTodayEntry, "kind" | "initial" | "typeLabel"> & { detail: string | null };
+  let reason: Pick<OffTodayEntry, "kind" | "absenceType" | "partDay" | "typeLabel"> & {
+    detail: string | null;
+  };
   if (earliest) {
     category = TIME_BASED_CATEGORY;
-    // Lettered by the earliest: the stack is usually one type, and the times that follow
+    // Typed by the earliest: the stack is usually one type, and the times that follow
     // are what tells several apart.
     reason = {
       kind: "absence",
-      initial: ABSENCE_TYPE_INITIALS[earliest.type],
+      absenceType: earliest.type,
+      partDay: true,
       typeLabel: earliest.type,
       detail: ranges.map((a) => formatTimeRange(a.startTime, a.endTime)).join(", "),
     };
   } else if (holiday) {
     category = HOLIDAY_CATEGORY;
-    reason = { kind: "holiday", initial: "H", typeLabel: "Bank holiday", detail: holiday.name };
+    reason = {
+      kind: "holiday",
+      absenceType: null,
+      partDay: false,
+      typeLabel: "Bank holiday",
+      detail: holiday.name,
+    };
   } else {
     // Reasons are only gathered for someone with at least one of the three.
     const absence = wholeDay!;
     category = WHOLE_DAY_CATEGORY[absence.type];
     reason = {
       kind: "absence",
-      initial: ABSENCE_TYPE_INITIALS[absence.type],
+      absenceType: absence.type,
+      partDay: false,
       typeLabel: absence.type,
       detail: null,
     };
@@ -177,7 +182,8 @@ function entryFor(
       key: `person-${person.id}`,
       person,
       kind: reason.kind,
-      initial: reason.initial,
+      absenceType: reason.absenceType,
+      partDay: reason.partDay,
       typeLabel: reason.typeLabel,
       detail: [reason.detail, backOnDetail].filter((part) => part !== null).join(" · "),
       backOn,

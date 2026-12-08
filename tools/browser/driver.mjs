@@ -223,10 +223,15 @@ class Page {
 
   /** Clicks the centre of the first element matching the selector, and whose text is
    * `text` when given, as a real pointer would: hit-tested, so an element covered by
-   * another is not what gets the click. Waits for an enabled one to appear. */
+   * another is not what gets the click. Waits for an enabled one to appear, and for the
+   * page's fonts: the point is measured in one round trip and pressed in a later one, and a
+   * web font arriving in between reflows the text and moves the element from under it. That
+   * happens when the app mounts after the load event, as it does coming back from the
+   * provider, since the load event is what otherwise waits for fonts. The status is read
+   * after the rectangle because measuring is what lays the text out and starts the loads. */
   async click(selector, { text, timeout } = {}) {
     const box = await this.waitFor(
-      `(()=>{const e=[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>!e.disabled&&(${JSON.stringify(text ?? null)}===null||e.textContent.trim()===${JSON.stringify(text ?? null)}));if(!e)return null;e.scrollIntoView({block:"center",inline:"center"});const r=e.getBoundingClientRect();return r.width&&r.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null})()`,
+      `(()=>{const e=[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>!e.disabled&&(${JSON.stringify(text ?? null)}===null||e.textContent.trim()===${JSON.stringify(text ?? null)}));if(!e)return null;e.scrollIntoView({block:"center",inline:"center"});const r=e.getBoundingClientRect();return r.width&&r.height&&document.fonts.status==="loaded"?{x:r.left+r.width/2,y:r.top+r.height/2}:null})()`,
       { what: text ? `${selector} "${text}"` : selector, timeout },
     );
     await this.clickAt(box.x, box.y);

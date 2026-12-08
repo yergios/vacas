@@ -1,6 +1,7 @@
 # 12. Elastic License 2.0, unmodified, with attribution carried by trademark
 
-- Status: Accepted
+- Status: Accepted, amended by [0022](0022-a-fixed-look.md): colors, fonts and shape are no
+  longer the deployer's to change
 - Date: 2026-08-12 (ELv2 adopted), extended 2026-09-02 (kept unmodified, attribution by
   trademark)
 - Source: commits `06d35d4` (license added), `2f0400c` (trademark and notices),

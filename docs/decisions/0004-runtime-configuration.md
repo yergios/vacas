@@ -1,6 +1,8 @@
 # 4. Deployment settings at runtime, the theme at build time, the name nowhere
 
-- Status: Accepted
+- Status: Accepted, amended by [0022](0022-a-fixed-look.md): the theme is fixed, not a
+  deployer's to change, and by [0024](0024-light-and-dark-chosen-in-the-browser.md): light or
+  dark is chosen in the browser, not at build time
 - Date: 2026-08-12, extended 2026-09-02
 - Source: commits `ca4dca1` (runtime config), `2f0400c` (inlined bootstrap, branding split)
 

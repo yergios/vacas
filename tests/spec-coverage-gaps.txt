@@ -8,3 +8,5 @@
 #
 # Everything left is built by the change spec each line names.
 
+UI-12    specified 2026-12-08, built by docs/specs/0008: Vitest cases for the stored theme choice, an xUnit case for the shell's inline script, an end-to-end flow
+UI-13    specified 2026-12-08, built by docs/specs/0008: a Vitest case computing the contrast of every pair in theme.css, in both modes

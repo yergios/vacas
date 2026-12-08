@@ -313,8 +313,12 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   year, render only the rows in view, and keep the DOM size independent of team size
   ([0010](docs/decisions/0010-windowed-calendar-grid.md)). `[review]`
 - **UI-2** An absence must be drawn as runs of days with identical content. A run is painted
-  except on weekends and on that person's own bank holidays (HOL-9). A painted run shows its
-  type's letter once. Absences are clamped to the displayed year. `[test]`
+  except on weekends and on that person's own bank holidays (HOL-9). A painted run is filled
+  with its type's color: solid when a whole-day absence covers it, hatched when it holds
+  only time-based ones, the first of which decides the type. The type is not written in the
+  cell; it is in the cell's accessible name and its tooltip (UI-3). Absences are clamped to
+  the displayed year ([0023](docs/decisions/0023-absence-types-by-color-part-days-by-pattern.md)).
+  `[test]`
 - **UI-3** Hovering a cell must list every absence on it, its own or not, with time ranges
   for time-based ones labelled with `Team:HomeTimeZone`. `[test]`
 - **UI-4** A member must be able to add an absence from any empty day in their own row, and
@@ -340,6 +344,15 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **UI-11** The privacy notice and the terms must name `Team:SupportUrl` as the operator's
   contact, linked, and show a `mailto:` contact as its address alone, without the scheme or
   a query. `[test]`
+- **UI-12** The app must show in light or dark following the operating system, unless the
+  member chooses Light or Dark in the header. The choice must be kept in `localStorage`
+  under the app's key prefix (UI-9), so sign-out removes it, and must be in effect before
+  the first paint: the shell's one inline script applies it
+  ([0024](docs/decisions/0024-light-and-dark-chosen-in-the-browser.md)). `[test]`
+- **UI-13** The look is fixed: no setting changes a color, the typeface or the shape
+  ([0022](docs/decisions/0022-a-fixed-look.md)). In both modes, text must have a contrast
+  of at least 4.5:1 against every surface it is placed on, and every absence fill, input
+  outline and today's marker at least 3:1. `[test]`
 
 ## OBS: Telemetry
 
@@ -448,4 +461,6 @@ fails when a listed requirement gains a reference, so that list only shrinks.
    what `master` does once pending change specs are done.
 3. A decision with alternatives worth remembering also gets a decision record.
 
-Pending change specs, to be built in this order: none.
+Pending change specs, to be built in this order:
+
+- [0008: A fixed look, light and dark, and absences told apart by color](docs/specs/0008-a-fixed-look-and-absences-by-color.md)

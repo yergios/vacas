@@ -30,11 +30,24 @@ public sealed record PreparedShell(string Html, string ContentSecurityPolicy);
 ///   nothing. The shell is already no-store, which is the caching policy that payload
 ///   needs anyway - a browser holding a stale copy would keep pointing at a retired IdP.
 ///
+/// The same inline script then applies the member's stored choice of light or dark, before
+/// the first paint (docs/decisions/0024).
+///
 /// Its Content-Security-Policy is built here too, from the inlined script itself
 /// (docs/decisions/0015).
 /// </summary>
 public static partial class SpaShell
 {
+    // The member's choice of light or dark, put into effect before any stylesheet paints
+    // (docs/decisions/0024): from the bundle it would arrive after the first paint, and
+    // whoever chose the mode their system does not use would see the other one flash on
+    // every load. It goes after the configuration in the one inline script, so the policy
+    // still names a single hash. The storage key is spelled a second time in the SPA's
+    // src/Web/src/lib/theme.ts, which writes it, as JSON like every value under the prefix.
+    // Rename both or neither.
+    private const string ApplyStoredTheme =
+        """;try{var t=JSON.parse(localStorage.getItem("vacas:theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}""";
+
     /// <summary>The shell to serve, read and rewritten for this deployment, or null when
     /// there is no frontend build. Separate from <see cref="MapSpaFallback"/> so Program.cs
     /// can run it, and fail on a broken shell, before the database is migrated.</summary>
@@ -127,7 +140,8 @@ public static partial class SpaShell
             .WithMetadata(navigation);
     }
 
-    /// <summary>The bootstrap configuration as the text of a script element.</summary>
+    /// <summary>The text of the shell's one script element: the bootstrap configuration,
+    /// then <see cref="ApplyStoredTheme"/>.</summary>
     private static string BootstrapScript(TeamOptions team, AuthOptions auth, JsonSerializerOptions options)
     {
         // The API's options, but never their encoder: ASP.NET Core sets that to
@@ -140,7 +154,7 @@ public static partial class SpaShell
         var escaping = new JsonSerializerOptions(options) { Encoder = JavaScriptEncoder.Default };
 #pragma warning restore CA1869
         var json = JsonSerializer.Serialize(ConfigEndpoints.Build(team, auth), escaping);
-        return $"window.__bootstrap={json}";
+        return $"window.__bootstrap={json}{ApplyStoredTheme}";
     }
 
     private static string InlineScript(string html, string script, string indexPath)

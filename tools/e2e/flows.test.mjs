@@ -287,10 +287,82 @@ test(
   }),
 );
 
+const themeButton = `header [aria-label="Theme"] button`;
+
+/** What decides light or dark, and what it comes to on screen. */
+const themeState = `({
+  attribute: document.documentElement.getAttribute("data-theme"),
+  stored: localStorage.getItem(${JSON.stringify(`${STORAGE_PREFIX}theme`)}),
+  background: getComputedStyle(document.body).backgroundColor,
+  pressed: [...document.querySelectorAll(${JSON.stringify(`${themeButton}[aria-pressed="true"]`)})]
+    .map((b) => b.textContent.trim()),
+})`;
+
+// The two values of theme.css's background. The browser the checks run in reports a light
+// system, so the dark one on screen can only be the member's choice.
+const LIGHT_BACKGROUND = "rgb(255, 255, 255)";
+const DARK_BACKGROUND = "rgb(30, 30, 30)";
+
+test(
+  "[UI-12] Dark chosen in the header is kept across a reload and applied before the page's body; System forgets it",
+  flow(async () => {
+    await openCalendar();
+    assert.deepEqual(await page.evaluate(themeState), {
+      attribute: null,
+      stored: null,
+      background: LIGHT_BACKGROUND,
+      pressed: ["System"],
+    });
+
+    await page.click(themeButton, { text: "Dark" });
+    await page.waitFor(`document.documentElement.dataset.theme === "dark"`, { what: "dark applied" });
+
+    // Run in the next document before any of its own scripts: records whether <body> had
+    // started when the attribute first appeared. The shell's inline script is in <head>,
+    // so it sets it with no body yet and nothing to paint; the bundle, which sets it again,
+    // runs once the document is parsed.
+    const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `new MutationObserver((_, observer) => {
+        window.__themeSetBeforeBody = document.body === null;
+        observer.disconnect();
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-theme"] });`,
+    });
+    try {
+      await openCalendar();
+      assert.deepEqual(await page.evaluate(themeState), {
+        attribute: "dark",
+        stored: JSON.stringify("dark"),
+        background: DARK_BACKGROUND,
+        pressed: ["Dark"],
+      });
+      assert.equal(
+        await page.evaluate(`window.__themeSetBeforeBody`),
+        true,
+        "the stored choice was not applied before the page's body",
+      );
+    } finally {
+      await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    }
+
+    await page.click(themeButton, { text: "System" });
+    await page.waitFor(`!document.documentElement.hasAttribute("data-theme")`, {
+      what: "the attribute to be removed",
+    });
+    assert.deepEqual(await page.evaluate(themeState), {
+      attribute: null,
+      stored: null,
+      background: LIGHT_BACKGROUND,
+      pressed: ["System"],
+    });
+  }),
+);
+
 test(
   "[AUTH-8] [UI-9] signing out leaves nothing under the app's storage prefix",
   flow(async () => {
     await openCalendar();
+    // A choice of light or dark is among what signing out removes (UI-12).
+    await page.click(themeButton, { text: "Dark" });
     // The calendar has cached what it loaded, so there is something to remove; and
     // another app on the same origin has keys of its own, which must stay.
     await page.waitFor(
@@ -314,6 +386,11 @@ test(
 
       const ours = [...left.local, ...left.session].filter((k) => k.startsWith(STORAGE_PREFIX));
       assert.deepEqual(ours, []);
+      assert.equal(
+        await page.evaluate(`document.documentElement.hasAttribute("data-theme")`),
+        false,
+        "the theme chosen before signing out is still applied",
+      );
       assert.ok(left.local.includes("other-app:kept"), "another app's localStorage key was removed");
       assert.ok(left.session.includes("other-app:kept"), "another app's sessionStorage key was removed");
     } finally {

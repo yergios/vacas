@@ -6,10 +6,16 @@ import { createApp } from "vue";
 
 import { initAuth } from "@/auth";
 import { loadBootstrapConfig } from "@/lib/bootstrapConfig";
+import { applyTheme, storedTheme } from "@/lib/theme";
 import router from "@/router";
 
 import App from "./App.vue";
 import "./styles/index.css";
+
+// Before anything else. Behind the API this repeats what the shell's inline script did
+// before the first paint (SpaShell.BootstrapScript). Under the Vite dev server there is no
+// such shell, and this is all that applies the member's choice of light or dark.
+applyTheme(storedTheme());
 
 // Nothing can render before the app knows how to sign in. That normally costs nothing:
 // the API inlines the answer into the shell, so this resolves without touching the

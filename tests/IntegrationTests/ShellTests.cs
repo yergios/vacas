@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -17,6 +19,12 @@ public sealed class ShellTests
 
     private const string BootstrapStart = "<script>window.__bootstrap=";
     private const string ScriptEnd = "</script>";
+
+    // What the inline script ends with, written out and not read from SpaShell: the SPA
+    // writes the choice under this key (src/Web/src/lib/theme.ts, whose test pins the same
+    // literal), so a rename on one side alone must fail a test.
+    private const string ApplyStoredTheme =
+        """;try{var t=JSON.parse(localStorage.getItem("vacas:theme"));if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}""";
 
     private static TestApp ServedUnder(string pathBase, params (string Key, string Value)[] settings) =>
         new([("ReverseProxy:PathBase", pathBase), .. settings])
@@ -37,7 +45,7 @@ public sealed class ShellTests
         var start = html.IndexOf(BootstrapStart, StringComparison.Ordinal);
         start.ShouldBeGreaterThanOrEqualTo(0, "The shell carries no inlined bootstrap configuration.");
         start += BootstrapStart.Length;
-        return html[start..html.IndexOf(ScriptEnd, start, StringComparison.Ordinal)];
+        return html[start..html.IndexOf(ApplyStoredTheme + ScriptEnd, start, StringComparison.Ordinal)];
     }
 
     [Theory]
@@ -74,6 +82,32 @@ public sealed class ShellTests
         var inlined = JsonNode.Parse(InlinedBootstrap(html)).ShouldNotBeNull();
         inlined["orgName"].ShouldNotBeNull().GetValue<string>().ShouldBe("Acme Engineering");
         JsonNode.DeepEquals(inlined, JsonNode.Parse(endpoint)).ShouldBeTrue();
+    }
+
+    // One script, so one hash in the policy: the configuration first, then the line that
+    // applies the stored choice of light or dark before the first paint.
+    [Fact]
+    [Trait("Spec", "UI-12")]
+    public async Task TheShellsInlineScript_AppliesTheStoredThemeChoice_AfterTheConfiguration_UnderThePolicysHash()
+    {
+        using var app = ServedUnder("", ("Team:OrgName", "Acme Engineering"));
+        using var client = app.CreateClient();
+
+        using var response = await client.GetAsync(Url("/"));
+        var html = await response.Content.ReadAsStringAsync();
+
+        html.Split("<script").Length.ShouldBe(2, "The shell has more than one script element.");
+        var start = html.IndexOf("<script>", StringComparison.Ordinal) + "<script>".Length;
+        var script = html[start..html.IndexOf(ScriptEnd, start, StringComparison.Ordinal)];
+
+        script.ShouldEndWith(ApplyStoredTheme);
+        script.ShouldContain("localStorage.getItem(\"vacas:theme\")");
+        var inlined = JsonNode.Parse(InlinedBootstrap(html)).ShouldNotBeNull();
+        inlined["orgName"].ShouldNotBeNull().GetValue<string>().ShouldBe("Acme Engineering");
+
+        var hash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script)));
+        response.Headers.GetValues("Content-Security-Policy").ShouldHaveSingleItem()
+            .ShouldContain($"script-src 'self' 'sha256-{hash}';");
     }
 
     [Fact]

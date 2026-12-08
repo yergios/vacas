@@ -2,61 +2,33 @@
   <div
     class="w-[min(100vw,1920px)] ml-[calc(50%-min(50vw,960px))] h-full flex flex-col gap-4 min-h-0"
   >
-    <header class="flex items-center gap-3 flex-wrap">
-      <!-- Everything that changes what the grid shows, or in what order. Only the search
-           box is always out: the rest sit behind an icon each, so the header costs the
-           width of what you're actually using. Each toggle carries a dot when its control
-           is away from its default, since a filter you can't see is otherwise a filter you
-           can't tell is on. -->
-      <div class="flex-1 flex items-center gap-2 flex-wrap">
-        <div class="relative">
-          <!-- The icon and the shortcut hint are absolutely positioned over the input's own
-               padding, so neither costs any layout and the input stays one element. -->
-          <input
-            id="personSearch"
-            ref="searchInput"
-            v-model="searchQuery"
-            type="search"
-            aria-label="Search people"
-            placeholder="Search by name…"
-            class="h-9 w-56 border border-border-strong rounded-control pl-9 pr-12 text-sm bg-background hover:border-secondary"
-            @keydown.escape="searchQuery = ''"
-          />
-          <svg
-            class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <!-- The shortcut sits here rather than inside the placeholder, which had to spell
-               it out in parentheses and lost it the moment you typed a character. Hidden
-               once there's text, where the browser puts type=search's own clear button. -->
-          <kbd
-            v-if="!searchQuery"
-            class="absolute right-2 top-1/2 -translate-y-1/2 rounded-control border border-border px-1.5 py-0.5 font-sans text-xs text-secondary pointer-events-none"
-          >
-            {{ searchShortcut }}
-          </kbd>
-        </div>
-
-        <!-- data-perf: the hooks tools/perf/harness.mjs finds these controls by, which
-             stay put when a tooltip or a label is reworded. -->
-        <IconPopover
-          ref="sortPopover"
-          title="Sort"
-          data-perf="sort"
-          :active="sortMode !== 'mine'"
-          :min-width="230"
-        >
-          <template #icon>
+    <!-- The calendar's toolbar. It is a band of chrome as wide as the window, drawn straight
+         under the app header's band so the two read as one: the negative margin takes back
+         the padding AppLayout puts above every page, and the width and left margin step
+         out of this page's column. The inner row holds the controls to the header's own
+         width and padding. -->
+    <header class="-mt-8 w-screen ml-[calc(50%-50vw)] bg-chrome border-b border-border">
+      <div class="max-w-[1920px] mx-auto px-6 py-2 flex items-center gap-3 flex-wrap">
+        <!-- Everything that changes what the grid shows, or in what order. Only the search
+             box is always out: sort and filter each sit behind a button that says, in
+             words, what it is set to, since a filter you can't see is otherwise a filter
+             you can't tell is on. -->
+        <div class="flex-1 flex items-center gap-2 flex-wrap">
+          <div class="relative">
+            <!-- The icon and the shortcut hint are absolutely positioned over the input's own
+                 padding, so neither costs any layout and the input stays one element. -->
+            <input
+              id="personSearch"
+              ref="searchInput"
+              v-model="searchQuery"
+              type="search"
+              aria-label="Search people"
+              placeholder="Search by name…"
+              class="h-9 w-56 border border-border-strong rounded-control pl-9 pr-12 text-sm bg-background hover:border-secondary"
+              @keydown.escape="searchQuery = ''"
+            />
             <svg
-              class="w-5 h-5"
+              class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -64,101 +36,102 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M8 20V4" />
-              <path d="M4 8l4-4 4 4" />
-              <path d="M16 4v16" />
-              <path d="M20 16l-4 4-4-4" />
+              <circle cx="11" cy="11" r="7" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
-          </template>
-
-          <button
-            v-for="option in SORT_OPTIONS"
-            :key="option.value"
-            type="button"
-            :data-perf="`sort-${option.value}`"
-            class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left text-ink hover:bg-surface"
-            :class="sortMode === option.value ? 'font-semibold' : undefined"
-            @click="selectSort(option.value)"
-          >
-            <span class="w-3 shrink-0 text-ink">{{ sortMode === option.value ? "✓" : "" }}</span>
-            {{ option.label }}
-          </button>
-        </IconPopover>
-
-        <IconPopover
-          ref="regionPopover"
-          title="Filter"
-          data-perf="filter"
-          :active="regionFilter.length > 0 || year !== currentYear"
-          :min-width="260"
-        >
-          <template #icon>
-            <svg
-              class="w-5 h-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
+            <!-- The shortcut sits here rather than inside the placeholder, which had to spell
+                 it out in parentheses and lost it the moment you typed a character. Hidden
+                 once there's text, where the browser puts type=search's own clear button. -->
+            <kbd
+              v-if="!searchQuery"
+              class="absolute right-2 top-1/2 -translate-y-1/2 rounded-control border border-border px-1.5 py-0.5 font-sans text-xs text-secondary pointer-events-none"
             >
-              <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />
-            </svg>
-          </template>
-
-          <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border">
-            <span class="text-xs font-semibold text-secondary">Year</span>
-            <YearPicker v-model="year">
-              <span class="text-sm font-semibold px-1 tabular-nums">{{ year }}</span>
-            </YearPicker>
+              {{ searchShortcut }}
+            </kbd>
           </div>
 
-          <p class="px-3 pt-2 pb-1 text-xs font-semibold text-secondary">Region</p>
-          <!-- The list itself, not RegionFilterSelect: its own dropdown inside this panel
-               would be a floating panel opening out of a floating panel. -->
-          <RegionCheckboxList v-model="regionFilter" :groups="regionGroups" />
-        </IconPopover>
-      </div>
-
-      <button
-        type="button"
-        class="shrink-0 h-9 flex items-center justify-center bg-ink text-background border border-transparent rounded-control px-3 text-sm font-semibold transition-colors hover:bg-ink/85"
-        @click="showWhosOffModal = true"
-      >
-        Who's off today
-      </button>
-
-      <div class="flex-1 flex items-center justify-end gap-2">
-        <!-- Wrapper carries the tooltip: a disabled button fires no pointer events, so the
-             explanation of why it's disabled would never be readable on the button itself. -->
-        <span
-          class="inline-flex"
-          :data-tooltip="!personStore.person ? 'Set up your profile first!' : undefined"
-        >
-          <button
-            type="button"
-            class="h-9 w-42 flex items-center justify-center bg-background border border-border-strong text-ink rounded-control px-3 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
-            :disabled="!personStore.person"
-            @click="openAddAbsence()"
+          <!-- data-perf: the hooks tools/perf/harness.mjs finds these controls by, which
+               stay put when a tooltip or a label is reworded. -->
+          <PopoverButton
+            ref="sortPopover"
+            :label="`Sort: ${sortLabel}`"
+            data-perf="sort"
+            :min-width="230"
           >
-            + Add absence
-          </button>
-        </span>
-        <!-- Wrapper carries the tooltip: a disabled button fires no pointer events, so the
-             explanation of why it's disabled would never be readable on the button itself. -->
-        <span
-          class="inline-flex"
-          :data-tooltip="!personStore.person ? 'Set up your profile first!' : undefined"
-        >
-          <button
-            type="button"
-            class="h-9 w-42 flex items-center justify-center bg-background border border-border-strong text-ink rounded-control px-3 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
-            :disabled="!personStore.person"
-            @click="openAddBankHoliday()"
+            <button
+              v-for="option in SORT_OPTIONS"
+              :key="option.value"
+              type="button"
+              :data-perf="`sort-${option.value}`"
+              class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left text-ink hover:bg-surface"
+              :class="sortMode === option.value ? 'font-semibold' : undefined"
+              @click="selectSort(option.value)"
+            >
+              <span class="w-3 shrink-0 text-ink">{{ sortMode === option.value ? "✓" : "" }}</span>
+              {{ option.label }}
+            </button>
+          </PopoverButton>
+
+          <PopoverButton
+            ref="regionPopover"
+            :label="filterLabel"
+            data-perf="filter"
+            :min-width="260"
           >
-            + Add bank holiday
-          </button>
-        </span>
+            <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border">
+              <span class="text-xs font-semibold text-secondary">Year</span>
+              <YearPicker v-model="year">
+                <span class="text-sm font-semibold px-1 tabular-nums">{{ year }}</span>
+              </YearPicker>
+            </div>
+
+            <p class="px-3 pt-2 pb-1 text-xs font-semibold text-secondary">Region</p>
+            <!-- The list itself, not RegionFilterSelect: its own dropdown inside this panel
+                 would be a floating panel opening out of a floating panel. -->
+            <RegionCheckboxList v-model="regionFilter" :groups="regionGroups" />
+          </PopoverButton>
+        </div>
+
+        <button
+          type="button"
+          class="shrink-0 h-9 flex items-center justify-center bg-ink text-background border border-transparent rounded-control px-3 text-sm font-semibold transition-colors hover:bg-ink/85"
+          @click="showWhosOffModal = true"
+        >
+          Who's off today
+        </button>
+
+        <div class="flex-1 flex items-center justify-end gap-2">
+          <!-- Wrapper carries the tooltip: a disabled button fires no pointer events, so the
+               explanation of why it's disabled would never be readable on the button itself. -->
+          <span
+            class="inline-flex"
+            :data-tooltip="!personStore.person ? 'Set up your profile first!' : undefined"
+          >
+            <button
+              type="button"
+              class="h-9 w-42 flex items-center justify-center bg-background border border-border-strong text-ink rounded-control px-3 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
+              :disabled="!personStore.person"
+              @click="openAddAbsence()"
+            >
+              + Add absence
+            </button>
+          </span>
+          <!-- Wrapper carries the tooltip: a disabled button fires no pointer events, so the
+               explanation of why it's disabled would never be readable on the button itself. -->
+          <span
+            class="inline-flex"
+            :data-tooltip="!personStore.person ? 'Set up your profile first!' : undefined"
+          >
+            <button
+              type="button"
+              class="h-9 w-42 flex items-center justify-center bg-background border border-border-strong text-ink rounded-control px-3 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
+              :disabled="!personStore.person"
+              @click="openAddBankHoliday()"
+            >
+              + Add bank holiday
+            </button>
+          </span>
+        </div>
       </div>
     </header>
 
@@ -245,7 +218,7 @@ import { getCatalogHolidays } from "@/api/bankHolidays";
 import AddAbsenceModal from "@/components/AddAbsenceModal.vue";
 import AddBankHolidayModal from "@/components/AddBankHolidayModal.vue";
 import CalendarGrid from "@/components/CalendarGrid.vue";
-import IconPopover from "@/components/IconPopover.vue";
+import PopoverButton from "@/components/PopoverButton.vue";
 import RegionCheckboxList from "@/components/RegionCheckboxList.vue";
 import WhosOffTodayModal from "@/components/WhosOffTodayModal.vue";
 import YearPicker from "@/components/YearPicker.vue";
@@ -284,7 +257,7 @@ const configStore = useConfigStore();
 const regionGroups = computed(() => groupRegions(regionLabels.value));
 
 // Fixed at load, and only ever compared against: it's what "the year isn't the default
-// one" means for the filter toggle's dot, not a value anything renders.
+// one" means for the filter button's label, not a value anything renders.
 const currentYear = new Date().getFullYear();
 const year = ref(currentYear);
 // shallowRef: both are only ever replaced wholesale by loadYear, never mutated in place,
@@ -535,13 +508,28 @@ const searchShortcut = navigator.userAgent.includes("Mac") ? "⌘K" : "Ctrl K";
 // Picking a sort mode is a one-off choice, so the panel gets out of the way afterwards.
 // The region checkboxes deliberately don't do this - those are picked several at a time.
 // Both are held here regardless, so the search shortcut above can dismiss whichever is up.
-const sortPopover = ref<InstanceType<typeof IconPopover> | null>(null);
-const regionPopover = ref<InstanceType<typeof IconPopover> | null>(null);
+const sortPopover = ref<InstanceType<typeof PopoverButton> | null>(null);
+const regionPopover = ref<InstanceType<typeof PopoverButton> | null>(null);
 
 function selectSort(mode: SortMode) {
   sortMode.value = mode;
   sortPopover.value?.close();
 }
+
+// What the two toolbar buttons say. Their controls are out of sight while the panels are
+// closed, so the button itself names the sort in force, and whatever the filter holds
+// that is away from its default: the year, then how many regions.
+const sortLabel = computed(
+  () => SORT_OPTIONS.find((option) => option.value === sortMode.value)?.label ?? "",
+);
+
+const filterLabel = computed(() => {
+  const narrowed: string[] = [];
+  if (year.value !== currentYear) narrowed.push(String(year.value));
+  const regions = regionFilter.value.length;
+  if (regions > 0) narrowed.push(regions === 1 ? "1 region" : `${regions} regions`);
+  return narrowed.length === 0 ? "Filter" : `Filter: ${narrowed.join(", ")}`;
+});
 
 function goToToday() {
   year.value = new Date().getFullYear();

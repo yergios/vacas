@@ -1,21 +1,24 @@
 <template>
-  <header class="bg-background border-b border-border px-6 py-3">
+  <header class="bg-chrome border-b border-border px-6 py-3">
     <div class="max-w-[1920px] mx-auto flex items-center justify-between gap-6">
       <RouterLink to="/" class="font-bold text-2xl text-ink shrink-0">
         {{ orgName }}
       </RouterLink>
 
       <div class="flex items-center gap-3">
-        <nav v-if="personStore.person" class="flex items-center gap-1">
+        <!-- Text links. The current page is told by weight and a rule under it, never by a
+             fill: every link carries the 2 px border, transparent on the others, so none
+             of them moves when the page changes. -->
+        <nav v-if="personStore.person" class="flex items-center gap-5">
           <RouterLink
             v-for="item in navItems"
             :key="item.to"
             :to="item.to"
-            class="text-sm w-24 text-center py-1.5 rounded-control transition-colors"
+            class="text-sm py-1 border-b-2 transition-colors"
             :class="
               isActive(item.to)
-                ? 'bg-surface text-ink font-semibold'
-                : 'text-secondary hover:text-ink hover:bg-surface/60'
+                ? 'border-ink text-ink font-bold'
+                : 'border-transparent text-secondary hover:text-ink'
             "
           >
             {{ item.label }}
@@ -58,7 +61,7 @@
         <!-- Outside the profile check: someone who never set one up can still sign out. -->
         <button
           type="button"
-          class="text-sm px-3 py-1.5 rounded-control text-secondary hover:text-ink hover:bg-surface/60 transition-colors shrink-0"
+          class="text-sm font-normal py-1 border-b-2 border-transparent text-secondary hover:text-ink transition-colors shrink-0"
           @click="onSignOut"
         >
           Sign out

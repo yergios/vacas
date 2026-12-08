@@ -3,20 +3,27 @@
     <button
       ref="trigger"
       type="button"
-      class="relative w-9 h-9 flex items-center justify-center rounded-control border transition-colors"
-      :class="
-        open
-          ? 'border-border-strong bg-surface text-ink'
-          : 'border-transparent text-secondary hover:text-ink hover:bg-surface/60'
-      "
-      :data-tooltip="title"
+      class="h-9 flex items-center gap-1.5 border border-border-strong rounded-control pl-3 pr-2 text-sm font-semibold text-ink whitespace-nowrap hover:bg-surface transition-colors"
+      :class="open ? 'bg-surface' : 'bg-background'"
       :aria-expanded="open"
       @click="togglePanel"
     >
-      <slot name="icon" />
-      <!-- The control behind this button is out of sight while the panel is closed, so a
-           setting that's away from its default has to say so here or it's invisible. -->
-      <span v-if="active" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-pill bg-ink" />
+      <!-- The control behind this button is out of sight while the panel is closed, so the
+           label is where a setting away from its default has to show. The caller writes
+           it: this button says what it is and what it is set to, in words. -->
+      {{ label }}
+      <svg
+        class="w-4 h-4 text-secondary shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <polyline points="6 9 12 15 18 9" />
+      </svg>
     </button>
 
     <!-- Teleported for the same reason as RegionFilterSelect's own panel: an absolutely
@@ -40,12 +47,11 @@ import { nextTick, onUnmounted, ref } from "vue";
 import { useFloatingPanel } from "@/composables/useFloatingPanel";
 
 /**
- * An icon button that drops a floating panel of whatever you put in its default slot.
- * The open/close plumbing is the same as RegionFilterSelect's, which is why it lives in
- * one place now that the header needs two of these.
+ * A plain button, labelled in words, that drops a floating panel of whatever you put in
+ * its default slot. The open/close plumbing is the same as RegionFilterSelect's, which is
+ * why it lives in one place now that the calendar's toolbar needs two of these.
  */
-const props = withDefaults(defineProps<{ title: string; active?: boolean; minWidth?: number }>(), {
-  active: false,
+const props = withDefaults(defineProps<{ label: string; minWidth?: number }>(), {
   minWidth: 240,
 });
 
@@ -54,7 +60,8 @@ const trigger = ref<HTMLButtonElement | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const open = ref(false);
 
-// The button is 36px wide, so without a minimum the panel would come out the same width.
+// The button is as wide as its label, so without a minimum a short one ("Filter") would
+// give a panel too narrow for what it holds.
 const {
   style: panelStyle,
   track: trackPanel,

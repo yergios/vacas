@@ -53,7 +53,7 @@ withDefaults(
 const emit = defineEmits<{ close: [] }>();
 
 // Escape closes, for every modal in the app at once - until now the only ways out were the
-// X and the backdrop. Same keydown pattern as IconPopover's.
+// X and the backdrop. Same keydown pattern as PopoverButton's.
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === "Escape") emit("close");
 }

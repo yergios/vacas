@@ -245,7 +245,7 @@ async function measureOnce(traceFile) {
     );
   /** Clicks the control a data-perf hook names (see the components). */
   const clickHook = (hook) => clickFirst(`[data-perf="${hook}"]`);
-  /** Opens or closes an IconPopover, whose hook sits on its root, around the trigger. */
+  /** Opens or closes a PopoverButton, whose hook sits on its root, around the trigger. */
   const togglePopover = (hook) => clickFirst(`[data-perf="${hook}"] > button`);
 
   // DOM size after each interaction, read once its window has closed so the count is not

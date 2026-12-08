@@ -2,7 +2,7 @@
   <div class="flex gap-1.5 flex-1 min-h-0">
     <button
       type="button"
-      class="shrink-0 w-9 flex items-center justify-center rounded-control border border-border bg-surface text-ink hover:bg-surface/60 hover:border-border-strong transition-colors disabled:opacity-40 disabled:hover:bg-surface disabled:hover:border-border disabled:cursor-not-allowed"
+      class="shrink-0 w-9 flex items-center justify-center rounded-control border border-border-strong bg-background text-ink hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background disabled:cursor-not-allowed"
       aria-label="Scroll left"
       :disabled="!canScrollLeft"
       @click="handlePageClick(-1)"
@@ -50,7 +50,7 @@
           role="row"
         >
           <div
-            class="sticky left-0 z-30 h-full bg-background border-b border-border shadow-[2px_0_0_0_var(--color-border)] flex items-center justify-center text-xs font-semibold text-secondary"
+            class="sticky left-0 z-30 h-full bg-sidebar border-b border-border shadow-[2px_0_0_0_var(--color-border)] flex items-center justify-center text-xs font-semibold text-secondary"
             style="width: var(--name-w)"
             role="columnheader"
           >
@@ -69,7 +69,7 @@
           <div
             v-for="group in monthGroups"
             :key="group.month"
-            class="absolute top-0 border-l-2 border-b border-border text-center text-xs font-semibold text-ink bg-surface truncate"
+            class="absolute top-0 border-l-2 border-b border-border text-center text-xs font-semibold text-ink bg-chrome truncate"
             :style="{
               left: dayAreaCss(dayX(group.start)),
               width: `${group.span * COL_W}px`,
@@ -139,9 +139,10 @@
           />
           <div class="calendar-lines absolute inset-0 pointer-events-none" />
 
-          <!-- The name column. Sticky like the header's corner; carries the same zebra
-               stripes as the body so it stays opaque over the day columns scrolling
-               underneath it. Only the rows in the window exist, same as the grid rows. -->
+          <!-- The name column. Sticky like the header's corner, and solid like it, so it
+               stays opaque over the day columns scrolling underneath it; it draws the row
+               lines itself, since it covers the body's. Only the rows in the window exist,
+               same as the grid rows. -->
           <div
             class="calendar-names sticky left-0 z-10 h-full shadow-[2px_0_0_0_var(--color-border)]"
             style="width: var(--name-w)"
@@ -178,8 +179,8 @@
                 >⠿</span
               >
               <span
-                class="truncate min-w-0"
-                :class="item.isMine ? 'text-ink font-semibold' : 'text-ink'"
+                class="truncate min-w-0 text-ink"
+                :class="item.isMine ? 'font-bold' : undefined"
                 >{{ item.person.displayName ?? item.person.username }}</span
               >
               <span
@@ -254,7 +255,7 @@
           />
           <div
             v-if="!loading && mineTop !== null"
-            class="calendar-mine absolute left-0 right-0 top-0 z-11 border-2 border-ink pointer-events-none"
+            class="calendar-mine absolute left-0 right-0 top-0 z-11 pointer-events-none"
             :style="{ height: `${ROW_H}px`, transform: `translateY(${mineTop}px)` }"
           />
           <div
@@ -269,7 +270,7 @@
 
     <button
       type="button"
-      class="shrink-0 w-9 flex items-center justify-center rounded-control border border-border bg-surface text-ink hover:bg-surface/60 hover:border-border-strong transition-colors disabled:opacity-40 disabled:hover:bg-surface disabled:hover:border-border disabled:cursor-not-allowed"
+      class="shrink-0 w-9 flex items-center justify-center rounded-control border border-border-strong bg-background text-ink hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background disabled:cursor-not-allowed"
       aria-label="Scroll right"
       :disabled="!canScrollRight"
       @click="handlePageClick(1)"
@@ -1052,10 +1053,8 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
 /* Zebra striping is a repeating gradient rather than a background per row: rows are
    positioned by transform at multiples of the row height (--row-h, set on the scroller
    from lib/gridGeometry.ts), so the stripe under row n is the band at n * --row-h
-   whatever order the rows are in. The name column repeats it so it stays opaque over the
-   day columns scrolling underneath. */
-.calendar-body,
-.calendar-names {
+   whatever order the rows are in. */
+.calendar-body {
   background: repeating-linear-gradient(
     to bottom,
     var(--color-background) 0 var(--row-h),
@@ -1071,6 +1070,19 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
     transparent 0 calc(var(--row-h) - 1px),
     var(--color-border) calc(var(--row-h) - 1px) var(--row-h)
   );
+}
+
+/* The names column is one solid color, not striped, so it reads as a list beside the grid
+   and not as its first column. Being opaque it hides the dividers above, so it carries
+   the same gradient over its own fill and the lines run on across it. */
+.calendar-names {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(var(--row-h) - 1px),
+      var(--color-border) calc(var(--row-h) - 1px) var(--row-h)
+    ),
+    var(--color-sidebar);
 }
 
 /* Size, layout and paint containment: a row's box is known (full width, fixed height), so

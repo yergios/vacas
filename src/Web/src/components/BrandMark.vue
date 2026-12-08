@@ -1,9 +1,9 @@
 <template>
-  <!-- Monochrome by design: it inks itself with currentColor, so it stays legible against
-       whatever palette a deployment compiled into theme.css without anyone having to
-       maintain a second artwork per theme. The full-color variant is the favicon, in
-       index.html, where it sits on browser chrome rather than on the app's own surfaces.
-       Both are the same drawing: the shape is what carries the identity. -->
+  <!-- Monochrome by design: it inks itself with currentColor, so it stays legible in
+       light and in dark without anyone having to maintain a second artwork per mode. The
+       full-color variant is the favicon, in index.html, where it sits on browser chrome
+       rather than on the app's own surfaces. Both are the same drawing: the shape is what
+       carries the identity. -->
   <svg
     viewBox="0 0 32 32"
     fill="currentColor"

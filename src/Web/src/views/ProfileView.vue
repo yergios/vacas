@@ -31,7 +31,7 @@
         />
         <button
           type="button"
-          class="mt-5 w-full text-error border border-error rounded-8 px-3 py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+          class="mt-5 w-full text-error border border-error rounded-control px-3 py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
           :disabled="deleting"
           @click="confirmingDelete = true"
         >
@@ -49,11 +49,11 @@
           <AppSkeleton class="h-20" />
         </div>
         <div v-else-if="stats" class="grid grid-cols-2 gap-3 mt-3">
-          <div class="bg-surface rounded-12 p-4 text-center">
+          <div class="bg-surface rounded-panel p-4 text-center">
             <div class="text-2xl font-bold text-ink">{{ stats.vacationDays }}</div>
             <div class="text-xs text-secondary mt-1">Vacation</div>
           </div>
-          <div class="bg-surface rounded-12 p-4 text-center">
+          <div class="bg-surface rounded-panel p-4 text-center">
             <div class="text-2xl font-bold text-ink">{{ stats.otherDays }}</div>
             <div class="text-xs text-secondary mt-1">Other</div>
           </div>
@@ -65,7 +65,7 @@
       <p class="text-sm text-secondary">You don't have a profile yet.</p>
       <button
         type="button"
-        class="border border-accent text-accent rounded-8 px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 transition-colors"
+        class="bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 text-sm font-semibold hover:bg-surface transition-colors"
         @click="personStore.ensurePerson()"
       >
         Set up profile

@@ -1,6 +1,6 @@
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/nunito/700.css";
+import "@fontsource/source-sans-3/400.css";
+import "@fontsource/source-sans-3/600.css";
+import "@fontsource/source-sans-3/700.css";
 import { createPinia } from "pinia";
 import { createApp } from "vue";
 
@@ -37,7 +37,7 @@ bootstrap().catch((error: unknown) => {
   if (root) {
     root.innerHTML = `
       <div class="min-h-screen flex flex-col items-center justify-center gap-4">
-        <span class="font-display font-bold text-6xl text-primary-text opacity-20">500</span>
+        <span class="font-bold text-6xl text-ink opacity-20">500</span>
         <p class="text-secondary text-sm">The application could not load its configuration.</p>
       </div>`;
   }

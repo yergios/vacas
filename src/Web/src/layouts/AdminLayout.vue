@@ -5,7 +5,7 @@
         v-for="item in navItems"
         :key="item.path"
         :to="`/admin/${item.path}`"
-        class="text-sm px-3 py-2 rounded-8 transition-colors flex items-center justify-between gap-2"
+        class="text-sm px-3 py-2 rounded-control transition-colors flex items-center justify-between gap-2"
         :class="
           isActive(item.path)
             ? 'bg-surface text-ink font-semibold'

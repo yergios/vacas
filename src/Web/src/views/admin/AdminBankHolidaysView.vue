@@ -10,7 +10,7 @@
       <input
         v-model.number="syncYear"
         type="number"
-        class="h-10 border border-border-strong rounded-8 px-3 w-28"
+        class="h-10 border border-border-strong rounded-control px-3 w-28"
       />
       <RegionSelect
         id="bankHolidaySyncRegion"
@@ -22,7 +22,7 @@
       />
       <button
         type="button"
-        class="h-10 bg-primary text-on-primary border border-transparent rounded-8 px-4 text-sm transition-all hover:bg-primary-hover hover:shadow-raised disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none"
+        class="h-10 bg-ink text-background border border-transparent rounded-control px-4 text-sm transition-colors hover:bg-ink/85 disabled:opacity-40 disabled:hover:bg-ink"
         :disabled="syncing"
         @click="handleSync"
       >

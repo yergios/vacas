@@ -12,7 +12,7 @@
     <ul v-else class="divide-y divide-border">
       <li v-for="entry in entries" :key="entry.key" class="flex items-center gap-3 py-2.5">
         <span
-          class="inline-flex shrink-0 items-center justify-center w-5 h-5 rounded-4 text-xs font-bold"
+          class="inline-flex shrink-0 items-center justify-center w-5 h-5 rounded-control text-xs font-bold"
           :class="BADGE_CLASS[entry.kind]"
           >{{ entry.initial }}</span
         >
@@ -93,7 +93,7 @@ onMounted(async () => {
 // Same badge look CalendarGrid's own legend uses, so "off for a personal reason" and "off
 // for a bank holiday" read as the same two categories everywhere in the app.
 const BADGE_CLASS: Record<OffTodayEntry["kind"], string> = {
-  absence: "bg-accent-solid text-on-accent",
+  absence: "bg-ink text-background",
   holiday: "bg-holiday border border-border-strong text-ink",
 };
 

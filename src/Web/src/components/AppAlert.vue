@@ -35,7 +35,7 @@ const props = withDefaults(defineProps<{ variant?: "error" | "success" }>(), {
 // expected. Spacing stays at the call site - these sit in a dozen different layouts.
 const variantClass = computed(() =>
   props.variant === "error"
-    ? "flex items-center gap-1.5 text-sm text-error bg-error-bg rounded-8 px-3 py-2"
+    ? "flex items-center gap-1.5 text-sm text-error bg-error-bg rounded-panel px-3 py-2"
     : "flex items-center gap-1.5 text-green",
 );
 </script>

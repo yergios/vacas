@@ -9,7 +9,7 @@
           id="holidayDate"
           v-model="date"
           type="date"
-          class="border border-border-strong rounded-8 px-3 py-2"
+          class="border border-border-strong rounded-control px-3 py-2"
         />
       </div>
 
@@ -20,7 +20,7 @@
         <select
           id="holidayRegion"
           v-model="region"
-          class="border border-border-strong rounded-8 px-3 py-2 bg-background"
+          class="border border-border-strong rounded-control px-3 py-2 bg-background"
         >
           <option value="" disabled>Select a region</option>
           <optgroup v-for="country in regionGroups" :key="country.code" :label="country.label">
@@ -42,12 +42,12 @@
           type="text"
           maxlength="200"
           placeholder="e.g. Founder's Day"
-          class="border border-border-strong rounded-8 px-3 py-2"
+          class="border border-border-strong rounded-control px-3 py-2"
         />
       </div>
 
       <label class="flex items-center gap-2 text-sm text-secondary">
-        <input v-model="isRecurringAnnually" type="checkbox" class="rounded-4" />
+        <input v-model="isRecurringAnnually" type="checkbox" class="rounded-control" />
         Repeats every year
       </label>
     </div>
@@ -65,7 +65,7 @@
         >
           <button
             type="button"
-            class="w-full bg-primary text-on-primary border border-transparent rounded-8 py-2.5 transition-all hover:bg-primary-hover hover:shadow-raised disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none"
+            class="w-full bg-ink text-background border border-transparent rounded-control py-2.5 transition-colors hover:bg-ink/85 disabled:opacity-40 disabled:hover:bg-ink"
             :disabled="!canSubmit || submitting || deleting"
             @click="submit"
           >
@@ -75,7 +75,7 @@
         <button
           v-if="isEditing"
           type="button"
-          class="flex-1 text-error border border-error rounded-8 py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+          class="flex-1 text-error border border-error rounded-control py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
           :disabled="submitting || deleting"
           @click="handleDelete"
         >

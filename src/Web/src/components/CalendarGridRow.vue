@@ -3,7 +3,7 @@
     v-for="segment in segments"
     :key="segment.start"
     class="absolute top-0 text-center text-xs font-bold"
-    :class="segment.painted ? 'bg-accent-solid text-on-accent' : ''"
+    :class="segment.painted ? 'bg-ink text-background' : ''"
     :style="{
       left: dayAreaCss(dayX(segment.start) + DIVIDER_W),
       width: `${(segment.end - segment.start + 1) * COL_W - DIVIDER_W}px`,

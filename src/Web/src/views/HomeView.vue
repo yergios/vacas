@@ -19,7 +19,7 @@
             type="search"
             aria-label="Search people"
             placeholder="Search by name…"
-            class="h-9 w-56 border border-border-strong rounded-8 pl-9 pr-12 text-sm bg-background hover:border-secondary"
+            class="h-9 w-56 border border-border-strong rounded-control pl-9 pr-12 text-sm bg-background hover:border-secondary"
             @keydown.escape="searchQuery = ''"
           />
           <svg
@@ -39,7 +39,7 @@
                once there's text, where the browser puts type=search's own clear button. -->
           <kbd
             v-if="!searchQuery"
-            class="absolute right-2 top-1/2 -translate-y-1/2 rounded-4 border border-border px-1.5 py-0.5 font-body text-xs text-secondary pointer-events-none"
+            class="absolute right-2 top-1/2 -translate-y-1/2 rounded-control border border-border px-1.5 py-0.5 font-sans text-xs text-secondary pointer-events-none"
           >
             {{ searchShortcut }}
           </kbd>
@@ -80,7 +80,7 @@
             :class="sortMode === option.value ? 'font-semibold' : undefined"
             @click="selectSort(option.value)"
           >
-            <span class="w-3 shrink-0 text-accent">{{ sortMode === option.value ? "✓" : "" }}</span>
+            <span class="w-3 shrink-0 text-ink">{{ sortMode === option.value ? "✓" : "" }}</span>
             {{ option.label }}
           </button>
         </IconPopover>
@@ -107,15 +107,13 @@
           </template>
 
           <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border">
-            <span class="text-xs font-semibold text-secondary uppercase tracking-wide">Year</span>
+            <span class="text-xs font-semibold text-secondary">Year</span>
             <YearPicker v-model="year">
               <span class="text-sm font-semibold px-1 tabular-nums">{{ year }}</span>
             </YearPicker>
           </div>
 
-          <p class="px-3 pt-2 pb-1 text-xs font-semibold text-secondary uppercase tracking-wide">
-            Region
-          </p>
+          <p class="px-3 pt-2 pb-1 text-xs font-semibold text-secondary">Region</p>
           <!-- The list itself, not RegionFilterSelect: its own dropdown inside this panel
                would be a floating panel opening out of a floating panel. -->
           <RegionCheckboxList v-model="regionFilter" :groups="regionGroups" />
@@ -124,7 +122,7 @@
 
       <button
         type="button"
-        class="shrink-0 h-9 flex items-center justify-center bg-primary text-on-primary border border-transparent rounded-8 px-3 text-sm font-semibold transition-all hover:bg-primary-hover hover:shadow-raised"
+        class="shrink-0 h-9 flex items-center justify-center bg-ink text-background border border-transparent rounded-control px-3 text-sm font-semibold transition-colors hover:bg-ink/85"
         @click="showWhosOffModal = true"
       >
         Who's off today
@@ -139,7 +137,7 @@
         >
           <button
             type="button"
-            class="h-9 w-42 flex items-center justify-center border border-accent text-accent rounded-8 px-3 text-sm font-semibold hover:bg-accent/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+            class="h-9 w-42 flex items-center justify-center bg-background border border-border-strong text-ink rounded-control px-3 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
             :disabled="!personStore.person"
             @click="openAddAbsence()"
           >
@@ -154,7 +152,7 @@
         >
           <button
             type="button"
-            class="h-9 w-42 flex items-center justify-center border border-accent text-accent rounded-8 px-3 text-sm font-semibold hover:bg-accent/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+            class="h-9 w-42 flex items-center justify-center bg-background border border-border-strong text-ink rounded-control px-3 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
             :disabled="!personStore.person"
             @click="openAddBankHoliday()"
           >
@@ -186,13 +184,13 @@
       <div class="flex items-center gap-4 text-xs text-secondary flex-wrap">
         <div class="flex items-center gap-1.5">
           <span
-            class="inline-flex shrink-0 items-center justify-center w-4 h-4 rounded-4 bg-background ring-2 ring-inset ring-today"
+            class="inline-flex shrink-0 items-center justify-center w-4 h-4 rounded-control bg-background ring-2 ring-inset ring-today"
           />
           <span>Today</span>
         </div>
         <div class="flex items-center gap-1.5">
           <span
-            class="inline-flex shrink-0 items-center justify-center w-4 h-4 rounded-4 bg-holiday border border-border-strong"
+            class="inline-flex shrink-0 items-center justify-center w-4 h-4 rounded-control bg-holiday border border-border-strong"
           />
           <span>Bank holiday</span>
         </div>
@@ -202,7 +200,7 @@
           class="flex items-center gap-1.5"
         >
           <span
-            class="inline-flex shrink-0 items-center justify-center w-4 h-4 rounded-4 bg-accent-solid text-on-accent text-xs font-bold"
+            class="inline-flex shrink-0 items-center justify-center w-4 h-4 rounded-control bg-ink text-background text-xs font-bold"
             >{{ initial }}</span
           >
           <span>{{ label }}</span>
@@ -211,7 +209,7 @@
 
       <button
         type="button"
-        class="text-sm font-semibold text-accent border border-accent rounded-8 px-3.5 py-1.5 hover:bg-accent/10 transition-colors"
+        class="text-sm font-semibold bg-background text-ink border border-border-strong rounded-control px-3.5 py-1.5 hover:bg-surface transition-colors"
         @click="goToToday"
       >
         Go to today

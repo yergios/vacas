@@ -1,67 +1,95 @@
 /**
- * Brand theme: override these to make the app look like yours.
- * Everything else in the app (colors, radii, fonts) derives from these
- * values, so changing them here is enough to re-skin the whole UI.
+ * The look, which is fixed (docs/decisions/0022): every color the app uses, its one
+ * typeface and its two corner radii. Nothing here is a deployer's to change.
  *
- * Each color is `light-dark(light-mode value, dark-mode value)`. Which one
- * actually shows is controlled by the single `color-scheme` line below.
- * Set it to `dark` to make dark the app's default look.
+ * A color is a literal `light-dark(light, dark)` pair and is defined here once. The
+ * contrast test beside this file (theme.spec.ts, UI-13) reads the pairs out of this text
+ * and checks every text and fill pair the app can produce, in both modes, so a value
+ * changed here is a value that test has to pass. That is why none of them is derived with
+ * color-mix() or from another token: the test could not read what the browser would
+ * compute.
  *
- * Accessibility: the values below are picked so every text/background pair
- * the app can produce clears WCAG 2.1 AA (4.5:1 for text, 3:1 for control
- * outlines and the "today" marker) in *both* modes. If you re-skin, keep
- * these rules and you keep the compliance:
- *   - `--brand-ink` and `--brand-secondary` need 4.5:1 on both `--brand-bg`
- *     and `--brand-surface`.
- *   - A brand color used as a solid fill (`--brand-primary`,
- *     `--brand-accent-solid`) needs 4.5:1 against its own `--brand-on-*`
- *     label color, not against the page.
- *   - A brand color used as text or an outline on the page
- *     (`--brand-primary-text`, `--brand-accent`) needs 4.5:1 on
- *     `--brand-bg` and `--brand-surface`.
- * That split is why primary and accent each have two values: in dark mode a
- * fill dark enough to carry white text is too dark to read *as* text, so one
- * value cannot do both jobs.
- *
- * Fonts: to use a font other than Nunito/Inter, add its @fontsource
- * package (or your own @font-face) in src/Web/src/main.ts, then point
- * the variables below at its family name.
+ * This is Tailwind's theme itself (@theme), not a layer of variables under it: a token
+ * named --color-ink is what `bg-ink` and `text-ink` resolve to, with nothing in between.
  */
+@theme {
+  --font-sans: "Source Sans 3", system-ui, sans-serif;
+
+  /* Source Sans 3 runs smaller than the face it replaced, so the three smallest sizes are
+     a pixel larger than Tailwind's. Their line boxes are not: 16, 20 and 24 px are what
+     the fixed-height controls and the grid's cells were laid out for. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1 / 0.8125);
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: calc(1.25 / 0.9375);
+  --text-base: 1.0625rem;
+  --text-base--line-height: calc(1.5 / 1.0625);
+
+  /* Surfaces */
+  --color-background: light-dark(#ffffff, #1e1e1e); /* content: page, grid, dialogs, inputs */
+  --color-chrome: light-dark(#e8e8e8, #2c2c2c); /* header band, toolbar, the grid's month row */
+  --color-sidebar: light-dark(#e6eaf0, #272b31); /* the grid's names column and corner cell */
+  --color-surface: light-dark(#eeeeee, #2a2a2a); /* weekends, inset panels, hovered controls */
+  --color-row-alt: light-dark(#f5f8fc, #22252a); /* every second row of the grid */
+  /* What the viewer's own row comes to once its tint lies over the page. Opaque, so the
+     contrast test can hold the absence fills to it. */
+  --color-row-mine: light-dark(#f1f1f1, #2a2a2a);
+
+  /* Text and lines */
+  --color-ink: light-dark(#1a1a1a, #e6e6e6); /* text, filled buttons, focus */
+  --color-secondary: light-dark(#595959, #a6a6a6); /* secondary text and icons */
+  --color-border: light-dark(#d0d0d0, #3a3a3a); /* hairlines: grid lines, dividers */
+  --color-border-strong: light-dark(#7d7d7d, #8a8a8a); /* inputs, selects, plain buttons */
+
+  /* The calendar, the only place a hue means something (docs/decisions/0023). Other is the
+     quietest of the three and never red: it is where illness is recorded. */
+  --color-today: light-dark(#c8102e, #ff6b6b);
+  --color-holiday: light-dark(#f7dc8f, #5e4514);
+  --color-absence-vacation: light-dark(#2f6fde, #4a8cf7);
+  --color-absence-other: light-dark(#858585, #8c8c8c);
+  --color-absence-appointment: light-dark(#147a36, #6cc644);
+
+  /* Errors and success. error is tuned as text on the page and is too light in dark mode
+     to carry white text, so count badges have a fill of their own. */
+  --color-error: light-dark(#c8232c, #f87171);
+  --color-error-bg: light-dark(#fdf1f2, #3c1518);
+  --color-error-solid: light-dark(#c8232c, #b91c1c);
+  --color-on-error: light-dark(#ffffff, #ffffff);
+  --color-green: light-dark(#047857, #34d399);
+
+  /* 3 px for what is pressed or typed into (buttons, inputs, selects, swatches, kbd), 5 px
+     for what holds other things (the grid's frame, dialogs, popovers, panels). Fully round
+     is for dots and count badges only. */
+  --radius-control: 3px;
+  --radius-panel: 5px;
+  --radius-pill: 999px;
+
+  /* The one shadow, for what floats above the page: popovers, dropdowns, dialogs. What
+     sits on the page has a border and no shadow. Black at 10% and 5% in light, 55% and 35%
+     in dark, where a shadow has to be much heavier to read at all. */
+  --shadow-overlay:
+    0 4px 12px light-dark(#0000001a, #0000008c), 0 2px 4px light-dark(#0000000d, #00000059);
+
+  /* The single speed/easing knob for every bare `transition`/`transition-colors`/
+     `transition-opacity`/`transition-all` utility in the app (Tailwind applies these
+     to any transition utility that doesn't specify its own duration/ease). Change
+     here, not per component. */
+  --default-transition-duration: 100ms;
+  --default-transition-timing-function: var(--ease-out);
+}
+
+/* Light or dark follows the operating system, unless the member chose one in the header:
+   lib/theme.ts, and the shell's inline script before the first paint, set data-theme
+   (docs/decisions/0024). Nothing else differs between the modes: every value above comes
+   from its light-dark() pair. */
 :root {
-  color-scheme: light; /* the one switch for the app's default: "light" or "dark" */
+  color-scheme: light dark;
+}
 
-  /* Brand colors */
-  --brand-primary: light-dark(#4f46e5, #5a5cec); /* solid fill: primary buttons */
-  --brand-on-primary: light-dark(#ffffff, #ffffff); /* label sitting on that fill */
-  --brand-primary-text: light-dark(#4338ca, #a5b4fc); /* primary as text on the page */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 
-  --brand-accent: light-dark(#0f766e, #5eead4); /* links, outlines, "today" marker */
-  --brand-accent-solid: light-dark(#0f766e, #0f8479); /* solid fill: legend badges */
-  --brand-on-accent: light-dark(#ffffff, #ffffff); /* label sitting on that fill */
-
-  --brand-secondary: light-dark(#586479, #9dabc2); /* secondary text/icons, muted UI */
-
-  /* --color-error (below) is tuned as text/outline on the page and isn't dark enough
-     to carry white text as a solid fill in dark mode, so count badges get their own
-     fill + label pair, same split as primary/accent above. */
-  --brand-error-solid: light-dark(#c8232c, #b91c1c); /* solid fill: unread/count badges */
-  --brand-on-error: light-dark(#ffffff, #ffffff); /* label sitting on that fill */
-
-  /* Base surfaces */
-  --brand-bg: light-dark(#ffffff, #0f1522); /* page background */
-  --brand-surface: light-dark(#e6ecf6, #1f2a3d); /* inset panels, tiles, weekend columns */
-  --brand-ink: light-dark(#141b2b, #e8edf7); /* default text color */
-  --brand-border: light-dark(#dae1ec, #2d3a4f); /* structural lines: grid, dividers */
-  --brand-border-strong: light-dark(#75808f, #6c7c95); /* outlines of inputs and selects */
-
-  /* Shadow tints: dark mode needs a much heavier shadow to read at all */
-  --brand-shadow: light-dark(rgb(20 27 43 / 0.1), rgb(0 0 0 / 0.55));
-  --brand-shadow-soft: light-dark(rgb(20 27 43 / 0.05), rgb(0 0 0 / 0.35));
-
-  /* Typography */
-  --brand-font-display: "Nunito", system-ui, sans-serif; /* headings, buttons, nav */
-  --brand-font-body: "Inter", system-ui, sans-serif; /* body copy, inputs */
-
-  /* Shape: 0 = sharp corners, 1 = default, 1.5+ = softer/rounder. Pills/avatars stay fully round. */
-  --brand-radius-scale: 1;
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }

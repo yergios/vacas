@@ -10,7 +10,7 @@
         type="text"
         maxlength="100"
         placeholder="e.g. David R."
-        class="border border-border-strong rounded-8 px-3 py-2"
+        class="border border-border-strong rounded-control px-3 py-2"
       />
     </div>
 
@@ -24,7 +24,7 @@
     <span class="flex flex-col" :data-tooltip="canSubmit ? undefined : 'Set a display name first.'">
       <button
         type="button"
-        class="bg-primary text-on-primary border border-transparent rounded-8 py-2.5 transition-all hover:bg-primary-hover hover:shadow-raised active:scale-98 disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none"
+        class="bg-ink text-background border border-transparent rounded-control py-2.5 transition-colors hover:bg-ink/85 active:scale-98 disabled:opacity-40 disabled:hover:bg-ink"
         :disabled="!canSubmit || submitting"
         @click="submit"
       >

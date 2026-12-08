@@ -1,11 +1,11 @@
 <template>
   <div class="min-h-screen flex flex-col items-center justify-center gap-4">
-    <span class="font-display font-bold text-6xl text-primary-text opacity-20">{{ code }}</span>
+    <span class="font-bold text-6xl text-ink opacity-20">{{ code }}</span>
     <p class="text-secondary text-sm">{{ message }}</p>
     <RouterLink
       v-if="action?.internal"
       :to="action.href"
-      class="text-sm text-primary-text font-semibold hover:underline"
+      class="text-sm text-ink font-semibold underline"
     >
       {{ action.label }}
     </RouterLink>
@@ -13,7 +13,7 @@
       v-else-if="action"
       :href="action.href"
       target="_blank"
-      class="text-sm text-primary-text font-semibold hover:underline"
+      class="text-sm text-ink font-semibold underline"
     >
       {{ action.label }}
     </a>

@@ -2,7 +2,7 @@
   <div class="flex gap-1.5 flex-1 min-h-0">
     <button
       type="button"
-      class="shrink-0 w-9 flex items-center justify-center rounded-pill border border-border bg-surface text-ink hover:bg-surface/60 hover:border-border-strong transition-colors disabled:opacity-40 disabled:hover:bg-surface disabled:hover:border-border disabled:cursor-not-allowed"
+      class="shrink-0 w-9 flex items-center justify-center rounded-control border border-border bg-surface text-ink hover:bg-surface/60 hover:border-border-strong transition-colors disabled:opacity-40 disabled:hover:bg-surface disabled:hover:border-border disabled:cursor-not-allowed"
       aria-label="Scroll left"
       :disabled="!canScrollLeft"
       @click="handlePageClick(-1)"
@@ -30,7 +30,7 @@
          CSS below as a custom property, for the stripe and row-line gradients. -->
     <div
       ref="containerRef"
-      class="overflow-auto flex-1 min-w-0 border border-border rounded-12 shadow-raised"
+      class="overflow-auto flex-1 min-w-0 border border-border rounded-panel"
       :class="reorderable ? undefined : 'reorder-off'"
       :style="{ '--row-h': `${ROW_H}px`, '--name-w': `${nameW}px` }"
       role="grid"
@@ -42,8 +42,10 @@
       @click="handleClick"
     >
       <div class="relative" :style="{ width: contentWidth }">
+        <!-- tabular-nums on the row, inherited by its cells: every digit of a day number
+             takes the same width, so 11 and 28 sit centered alike in their columns. -->
         <div
-          class="sticky top-0 z-20 bg-background"
+          class="sticky top-0 z-20 bg-background tabular-nums"
           :style="{ height: `${HEADER_H}px` }"
           role="row"
         >
@@ -177,7 +179,7 @@
               >
               <span
                 class="truncate min-w-0"
-                :class="item.isMine ? 'text-primary-text font-semibold' : 'text-ink'"
+                :class="item.isMine ? 'text-ink font-semibold' : 'text-ink'"
                 >{{ item.person.displayName ?? item.person.username }}</span
               >
               <span
@@ -252,7 +254,7 @@
           />
           <div
             v-if="!loading && mineTop !== null"
-            class="calendar-mine absolute left-0 right-0 top-0 z-11 border-2 border-primary-text pointer-events-none"
+            class="calendar-mine absolute left-0 right-0 top-0 z-11 border-2 border-ink pointer-events-none"
             :style="{ height: `${ROW_H}px`, transform: `translateY(${mineTop}px)` }"
           />
           <div
@@ -267,7 +269,7 @@
 
     <button
       type="button"
-      class="shrink-0 w-9 flex items-center justify-center rounded-pill border border-border bg-surface text-ink hover:bg-surface/60 hover:border-border-strong transition-colors disabled:opacity-40 disabled:hover:bg-surface disabled:hover:border-border disabled:cursor-not-allowed"
+      class="shrink-0 w-9 flex items-center justify-center rounded-control border border-border bg-surface text-ink hover:bg-surface/60 hover:border-border-strong transition-colors disabled:opacity-40 disabled:hover:bg-surface disabled:hover:border-border disabled:cursor-not-allowed"
       aria-label="Scroll right"
       :disabled="!canScrollRight"
       @click="handlePageClick(1)"
@@ -1078,11 +1080,11 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
 }
 
 .calendar-hover {
-  background: color-mix(in srgb, var(--color-primary-text) 10%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
 
 .calendar-mine {
-  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
 }
 
 /* The resize grip is a wide-ish hit target with a hairline of feedback: the line marks the
@@ -1102,7 +1104,7 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
   right: 0;
   bottom: 0;
   width: 2px;
-  background: var(--color-accent);
+  background: var(--color-ink);
   opacity: 0;
   transition: opacity var(--default-transition-duration) var(--default-transition-timing-function);
 }

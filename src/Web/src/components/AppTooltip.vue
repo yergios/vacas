@@ -7,7 +7,7 @@
     <div
       id="app-tooltip"
       ref="tooltipRef"
-      class="app-tooltip fixed z-[70] pointer-events-none max-w-80 rounded-4 bg-ink text-background shadow-overlay px-2 py-1 text-xs whitespace-pre-line"
+      class="app-tooltip fixed z-[70] pointer-events-none max-w-80 rounded-control bg-ink text-background shadow-overlay px-2 py-1 text-xs whitespace-pre-line"
       role="tooltip"
       :data-shown="shown"
       :data-placement="placement"

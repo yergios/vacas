@@ -1,7 +1,7 @@
 <template>
   <header class="bg-background border-b border-border px-6 py-3">
     <div class="max-w-[1920px] mx-auto flex items-center justify-between gap-6">
-      <RouterLink to="/" class="font-display font-bold text-2xl text-ink shrink-0">
+      <RouterLink to="/" class="font-bold text-2xl text-ink shrink-0">
         {{ orgName }}
       </RouterLink>
 
@@ -11,7 +11,7 @@
             v-for="item in navItems"
             :key="item.to"
             :to="item.to"
-            class="font-display text-sm w-24 text-center py-1.5 rounded-pill transition-colors"
+            class="text-sm w-24 text-center py-1.5 rounded-control transition-colors"
             :class="
               isActive(item.to)
                 ? 'bg-surface text-ink font-semibold'
@@ -25,7 +25,7 @@
         <button
           v-else
           type="button"
-          class="border border-accent text-accent rounded-8 px-3 py-1.5 text-sm font-semibold hover:bg-accent/10 transition-colors shrink-0"
+          class="bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 text-sm font-semibold hover:bg-surface transition-colors shrink-0"
           @click="personStore.ensurePerson()"
         >
           Set up profile
@@ -34,7 +34,7 @@
         <!-- Outside the profile check: someone who never set one up can still sign out. -->
         <button
           type="button"
-          class="font-display text-sm px-3 py-1.5 rounded-pill text-secondary hover:text-ink hover:bg-surface/60 transition-colors shrink-0"
+          class="text-sm px-3 py-1.5 rounded-control text-secondary hover:text-ink hover:bg-surface/60 transition-colors shrink-0"
           @click="onSignOut"
         >
           Sign out

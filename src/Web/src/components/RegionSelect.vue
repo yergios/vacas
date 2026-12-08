@@ -13,7 +13,7 @@
       :value="open ? query : selectedLabel"
       :placeholder="open ? selectedLabel || placeholder : placeholder"
       :disabled="disabled"
-      class="w-full border border-border-strong rounded-8 pl-3 pr-9 py-2 bg-background disabled:opacity-40 disabled:cursor-not-allowed"
+      class="w-full border border-border-strong rounded-control pl-3 pr-9 py-2 bg-background disabled:opacity-40 disabled:cursor-not-allowed"
       @focus="show"
       @click="show"
       @input="onInput"
@@ -40,7 +40,7 @@
         ref="list"
         role="listbox"
         :style="panel"
-        class="fixed z-[60] overflow-y-auto bg-background border border-border-strong rounded-8 shadow-overlay py-1"
+        class="fixed z-[60] overflow-y-auto bg-background border border-border-strong rounded-panel shadow-overlay py-1"
       >
         <li
           v-for="(choice, i) in matches"

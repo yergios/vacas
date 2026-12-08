@@ -5,15 +5,15 @@
       @click.self="$emit('close')"
     >
       <div
-        class="bg-background rounded-12 shadow-overlay flex flex-col w-full max-h-[80vh]"
+        class="bg-background rounded-panel shadow-overlay flex flex-col w-full max-h-[80vh]"
         :class="size === 'md' ? 'max-w-md' : 'max-w-3xl'"
         :role="role"
         aria-modal="true"
       >
         <div class="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
-          <h5 class="font-display text-ink">{{ title }}</h5>
+          <h5 class="text-ink">{{ title }}</h5>
           <button
-            class="w-9 h-9 flex items-center justify-center rounded-pill text-secondary hover:text-ink hover:bg-surface/60 transition-colors"
+            class="w-9 h-9 flex items-center justify-center rounded-control text-secondary hover:text-ink hover:bg-surface/60 transition-colors"
             aria-label="Close"
             @click="$emit('close')"
           >

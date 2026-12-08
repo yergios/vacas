@@ -6,14 +6,14 @@
       class="grid gap-6 mt-4 items-start"
       :class="canManagePeople ? 'grid-cols-[3fr_2fr]' : 'grid-cols-1'"
     >
-      <div class="min-w-0 border border-border rounded-12 p-4">
+      <div class="min-w-0 border border-border rounded-panel p-4">
         <div class="flex items-center justify-between gap-3 flex-wrap min-h-9">
           <div class="flex items-center gap-3 flex-wrap">
             <input
               v-model="search"
               type="text"
               placeholder="Search by name…"
-              class="h-9 w-56 border border-border-strong rounded-8 px-3 text-sm bg-background"
+              class="h-9 w-56 border border-border-strong rounded-control px-3 text-sm bg-background"
             />
             <RegionFilterSelect
               id="peopleRegionFilter"
@@ -95,7 +95,7 @@
               <td v-if="canManagePeople" class="py-2 pr-2 text-right whitespace-nowrap">
                 <button
                   type="button"
-                  class="text-xs font-semibold text-primary-text hover:text-accent transition-colors"
+                  class="text-xs font-semibold text-ink underline"
                   @click="startEdit(person)"
                 >
                   Edit
@@ -121,7 +121,7 @@
         <div v-if="total > PEOPLE_PAGE_SIZE" class="flex items-center justify-end gap-3 mt-3">
           <button
             type="button"
-            class="text-sm border border-accent text-accent rounded-8 px-3 py-1.5 font-semibold hover:bg-accent/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+            class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
             :disabled="page === 1 || pageLoading"
             @click="page--"
           >
@@ -130,7 +130,7 @@
           <span class="text-sm text-secondary">Page {{ page }} of {{ totalPages }}</span>
           <button
             type="button"
-            class="text-sm border border-accent text-accent rounded-8 px-3 py-1.5 font-semibold hover:bg-accent/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+            class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
             :disabled="page === totalPages || pageLoading"
             @click="page++"
           >
@@ -139,7 +139,7 @@
         </div>
       </div>
 
-      <div v-if="canManagePeople" class="min-w-0 border border-border rounded-12 p-4 mr-8">
+      <div v-if="canManagePeople" class="min-w-0 border border-border rounded-panel p-4 mr-8">
         <h5>{{ editingId ? "Edit person" : "Add person" }}</h5>
         <div class="grid grid-cols-1 gap-3 mt-3">
           <div v-if="!editingId" class="flex flex-col gap-1.5">
@@ -151,7 +151,7 @@
               type="text"
               maxlength="100"
               placeholder="e.g. jdoe"
-              class="border border-border-strong rounded-8 px-3 py-2"
+              class="border border-border-strong rounded-control px-3 py-2"
             />
           </div>
           <div v-if="!editingId" class="flex flex-col gap-1.5">
@@ -161,7 +161,7 @@
               type="text"
               maxlength="100"
               placeholder="e.g. Jane"
-              class="border border-border-strong rounded-8 px-3 py-2"
+              class="border border-border-strong rounded-control px-3 py-2"
             />
           </div>
           <div v-if="!editingId" class="flex flex-col gap-1.5">
@@ -171,7 +171,7 @@
               type="text"
               maxlength="100"
               placeholder="e.g. Doe"
-              class="border border-border-strong rounded-8 px-3 py-2"
+              class="border border-border-strong rounded-control px-3 py-2"
             />
           </div>
           <div class="flex flex-col gap-1.5">
@@ -183,7 +183,7 @@
               type="text"
               maxlength="100"
               placeholder="e.g. Jane D."
-              class="border border-border-strong rounded-8 px-3 py-2"
+              class="border border-border-strong rounded-control px-3 py-2"
             />
           </div>
           <!-- Keyed so switching to another person, or back to the blank form, rebuilds
@@ -198,7 +198,7 @@
         <div class="flex gap-3 mt-4">
           <button
             type="button"
-            class="bg-primary text-on-primary border border-transparent rounded-8 px-4 py-2 text-sm transition-all hover:bg-primary-hover hover:shadow-raised disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none"
+            class="bg-ink text-background border border-transparent rounded-control px-4 py-2 text-sm transition-colors hover:bg-ink/85 disabled:opacity-40 disabled:hover:bg-ink"
             :disabled="!canSubmitForm || submittingForm"
             @click="submitForm"
           >
@@ -207,7 +207,7 @@
           <button
             v-if="editingId"
             type="button"
-            class="text-sm border border-accent text-accent rounded-8 px-3 py-1.5 font-semibold hover:bg-accent/10 transition-colors"
+            class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors"
             @click="cancelEdit"
           >
             Cancel

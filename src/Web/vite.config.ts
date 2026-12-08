@@ -4,7 +4,8 @@ import { URL, fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
-import { defineConfig, loadEnv } from "vite";
+import { loadEnv } from "vite";
+import { defineConfig } from "vitest/config";
 
 const pkg = JSON.parse(readFileSync("./package.json", "utf-8"));
 
@@ -72,6 +73,11 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir,
       emptyOutDir: true,
+    },
+    test: {
+      // Vitest hands a test an empty string for every stylesheet it imports, ?raw included.
+      // The contrast test (styles/theme.spec.ts) reads this one's text, so it is let through.
+      css: { include: /\/styles\/theme\.css/ },
     },
   };
 });

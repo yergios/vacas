@@ -6,8 +6,7 @@
  * nothing on the API side links back to the source.
  *
  * A deployment names *itself* with Team:OrgName, which is a different thing: whose
- * calendar this is, not what this software is. Colors, fonts and shape are yours to
- * change in styles/theme.css; this is not.
+ * calendar this is, not what this software is.
  */
 export const PRODUCT_NAME = "Vacas";
 export const PRODUCT_COPYRIGHT_HOLDER = "Sergio Y. Lee";

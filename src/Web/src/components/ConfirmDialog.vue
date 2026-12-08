@@ -10,7 +10,7 @@
         <button
           ref="cancelRef"
           type="button"
-          class="flex-1 border border-accent text-accent rounded-8 py-2.5 text-sm font-semibold hover:bg-accent/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+          class="flex-1 bg-background border border-border-strong text-ink rounded-control py-2.5 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
           :disabled="busy"
           @click="$emit('cancel')"
         >
@@ -18,11 +18,11 @@
         </button>
         <button
           type="button"
-          class="flex-1 rounded-8 border py-2.5 text-sm font-semibold transition-colors disabled:opacity-40 disabled:hover:bg-background"
+          class="flex-1 rounded-control border py-2.5 text-sm font-semibold transition-colors disabled:opacity-40 disabled:hover:bg-background"
           :class="
             destructive
               ? 'text-error border-error hover:bg-error/10'
-              : 'text-accent border-accent hover:bg-accent/10'
+              : 'bg-background text-ink border-border-strong hover:bg-surface'
           "
           :disabled="busy"
           @click="$emit('confirm')"

@@ -1,93 +1,29 @@
-@import "./theme.css";
 @import "tailwindcss";
-
-@theme {
-  /* Fonts: sourced from theme.css */
-  --font-display: var(--brand-font-display);
-  --font-body: var(--brand-font-body);
-
-  /* Palette: sourced from theme.css.
-     `primary`/`accent-solid` are solid fills and are only ever paired with their
-     `on-*` label color; `primary-text`/`accent` are the variants meant to be read
-     directly against the page. See theme.css for why the two can't be one value. */
-  --color-background: var(--brand-bg);
-  --color-surface: var(--brand-surface);
-  --color-primary: var(--brand-primary);
-  --color-on-primary: var(--brand-on-primary);
-  --color-primary-text: var(--brand-primary-text);
-  --color-primary-hover: color-mix(
-    in srgb,
-    var(--color-primary) 85%,
-    black
-  ); /* filled-button hover */
-  --color-ink: var(--brand-ink); /* the app's default text color */
-  --color-secondary: var(--brand-secondary);
-  --color-accent: var(--brand-accent);
-  --color-accent-solid: var(--brand-accent-solid);
-  --color-on-accent: var(--brand-on-accent);
-
-  /* Semantic: derived so they automatically track the brand palette and light/dark mode */
-  --color-row-alt: color-mix(in srgb, var(--color-surface) 45%, var(--color-background));
-  /* Mixed against the opaque page background rather than toward transparent: this backs
-     the calendar's sticky, always-visible "your row" name cell, which needs to fully
-     occlude day columns scrolling underneath it. A translucent utility class with an
-     opacity modifier would let those columns show through instead. */
-  --color-row-mine: color-mix(in srgb, var(--color-primary) 8%, var(--color-background));
-  --color-border: var(--brand-border); /* grid lines, dividers */
-  --color-border-strong: var(--brand-border-strong); /* input/select outlines (WCAG 1.4.11) */
-  --color-holiday: light-dark(#f9e3b0, #5a4118);
-  --color-error: light-dark(#c8232c, #f87171);
-  --color-error-bg: light-dark(#fdf1f2, #3c1518);
-  --color-error-solid: var(--brand-error-solid);
-  --color-on-error: var(--brand-on-error);
-  --color-green: light-dark(#047857, #34d399);
-  --color-today: var(--color-primary-text);
-
-  /* Shadows. Two of them, and which one to use is decided by how far off the page the
-     thing sits, not by what state it's in:
-       raised  - sits on the page: the calendar grid, and a filled button lifting on hover.
-       overlay - floats above the page: dropdowns, popovers, the modal dialog.
-     Nothing else carries a shadow; panels and cards separate themselves with a border. */
-  --shadow-raised: 0 1px 3px var(--brand-shadow), 0 1px 2px var(--brand-shadow-soft);
-  --shadow-overlay: 0 4px 12px var(--brand-shadow), 0 2px 4px var(--brand-shadow-soft);
-
-  /* The single speed/easing knob for every bare `transition`/`transition-colors`/
-     `transition-opacity`/`transition-all` utility in the app (Tailwind applies these
-     to any transition utility that doesn't specify its own duration/ease). Change
-     here, not per component. */
-  --default-transition-duration: 100ms;
-  --default-transition-timing-function: var(--ease-out);
-
-  /* Corner Radius: scaled from theme.css's --brand-radius-scale */
-  --radius-4: calc(4px * var(--brand-radius-scale));
-  --radius-8: calc(8px * var(--brand-radius-scale));
-  --radius-12: calc(12px * var(--brand-radius-scale));
-  --radius-pill: 999px;
-}
+@import "./theme.css";
 
 @layer base {
   body {
-    @apply font-body text-ink bg-background;
+    @apply text-ink bg-background;
   }
 
   h1 {
-    @apply font-body font-bold text-5xl;
+    @apply font-bold text-5xl;
   }
   h2 {
-    @apply font-body font-bold text-4xl;
+    @apply font-bold text-4xl;
   }
   h3 {
-    @apply font-body font-bold text-3xl;
+    @apply font-bold text-3xl;
   }
   h4 {
-    @apply font-body font-bold text-2xl;
+    @apply font-bold text-2xl;
   }
   h5 {
-    @apply font-body font-bold text-xl;
+    @apply font-bold text-xl;
   }
 
   button {
-    @apply font-display font-bold cursor-pointer;
+    @apply font-bold cursor-pointer;
   }
 
   button:disabled {
@@ -95,14 +31,14 @@
   }
 
   input {
-    @apply font-body text-base;
+    @apply text-base;
   }
 }
 
-/* Every text field focuses the same way: its border becomes a solid 2px in the brand
-   colour. Set here rather than per element - 31 of the 32 inputs and selects in the app
-   carried no focus style at all and fell back to the browser's own ring, the one piece of
-   chrome the theme can't reach.
+/* Every text field focuses the same way: its border becomes a solid 2px in ink. Set here
+   rather than per element - 31 of the 32 inputs and selects in the app carried no focus
+   style at all and fell back to the browser's own ring, the one piece of chrome the theme
+   can't reach.
 
    No transition: focus is a state you want confirmed the instant it happens, and the same
    going the other way. Nothing here animates.
@@ -128,10 +64,10 @@
     outline: 2px solid transparent;
     outline-offset: 2px;
     /* A second solid pixel of the same colour drawn hard against the border, so the field
-       reads as a 2px brand-coloured border. Done as a shadow rather than border-width
-       because growing the border by a pixel would shove the field's own text a pixel over
-       every time it took focus. Solid, not a tint - it is the border, not a glow. */
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 1px var(--color-primary);
+       reads as a 2px ink border. Done as a shadow rather than border-width because growing
+       the border by a pixel would shove the field's own text a pixel over every time it
+       took focus. Solid, not a tint - it is the border, not a glow. */
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-ink);
   }
 }

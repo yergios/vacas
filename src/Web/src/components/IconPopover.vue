@@ -3,7 +3,7 @@
     <button
       ref="trigger"
       type="button"
-      class="relative w-9 h-9 flex items-center justify-center rounded-pill border transition-colors"
+      class="relative w-9 h-9 flex items-center justify-center rounded-control border transition-colors"
       :class="
         open
           ? 'border-border-strong bg-surface text-ink'
@@ -16,7 +16,7 @@
       <slot name="icon" />
       <!-- The control behind this button is out of sight while the panel is closed, so a
            setting that's away from its default has to say so here or it's invisible. -->
-      <span v-if="active" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-pill bg-accent" />
+      <span v-if="active" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-pill bg-ink" />
     </button>
 
     <!-- Teleported for the same reason as RegionFilterSelect's own panel: an absolutely
@@ -26,7 +26,7 @@
         v-if="open"
         ref="panel"
         :style="panelStyle"
-        class="fixed z-[60] overflow-y-auto bg-background border border-border-strong rounded-8 shadow-overlay py-1"
+        class="fixed z-[60] overflow-y-auto bg-background border border-border-strong rounded-panel shadow-overlay py-1"
       >
         <slot />
       </div>

@@ -13,7 +13,7 @@
         :key="a.id"
         role="button"
         tabindex="0"
-        class="flex items-center justify-between gap-2 border border-border-strong rounded-8 px-3 py-2 hover:bg-accent/10 transition-colors text-left cursor-pointer"
+        class="flex items-center justify-between gap-2 border border-border-strong rounded-control px-3 py-2 hover:bg-surface transition-colors text-left cursor-pointer"
         @click="openForEdit(a)"
         @keydown.enter="openForEdit(a)"
       >
@@ -34,7 +34,7 @@
 
       <button
         type="button"
-        class="text-sm text-accent font-semibold text-left mt-1"
+        class="text-sm text-ink font-semibold underline text-left mt-1"
         @click="openForAdd"
       >
         + Add another for this day
@@ -53,7 +53,7 @@
         <select
           id="absenceType"
           v-model="type"
-          class="border border-border-strong rounded-8 px-3 py-2 bg-background"
+          class="border border-border-strong rounded-control px-3 py-2 bg-background"
         >
           <option value="Vacation">Vacation</option>
           <option value="Appointment">Appointment</option>
@@ -62,7 +62,7 @@
       </div>
 
       <label v-if="type === 'Other'" class="flex items-center gap-2 text-sm">
-        <input v-model="otherIsTimeBased" type="checkbox" class="rounded-4" />
+        <input v-model="otherIsTimeBased" type="checkbox" class="rounded-control" />
         Specific time instead of full days
       </label>
 
@@ -75,7 +75,7 @@
             id="absenceStart"
             v-model="startDate"
             type="date"
-            class="border border-border-strong rounded-8 px-3 py-2"
+            class="border border-border-strong rounded-control px-3 py-2"
           />
         </div>
 
@@ -87,7 +87,7 @@
             id="absenceEnd"
             v-model="endDate"
             type="date"
-            class="border border-border-strong rounded-8 px-3 py-2"
+            class="border border-border-strong rounded-control px-3 py-2"
           />
         </div>
       </template>
@@ -101,7 +101,7 @@
             id="apptDate"
             v-model="apptDate"
             type="date"
-            class="border border-border-strong rounded-8 px-3 py-2"
+            class="border border-border-strong rounded-control px-3 py-2"
           />
           <p class="text-xs text-secondary">{{ formatLongDate(apptDate) }}</p>
         </div>
@@ -118,7 +118,7 @@
               id="apptStart"
               v-model="apptStartTime"
               type="time"
-              class="border border-border-strong rounded-8 px-3 py-2"
+              class="border border-border-strong rounded-control px-3 py-2"
             />
           </div>
 
@@ -133,7 +133,7 @@
               id="apptEnd"
               v-model="apptEndTime"
               type="time"
-              class="border border-border-strong rounded-8 px-3 py-2"
+              class="border border-border-strong rounded-control px-3 py-2"
             />
           </div>
         </div>
@@ -147,7 +147,7 @@
           rows="3"
           maxlength="500"
           placeholder="e.g. Traveling to see family, back to full availability the following Monday."
-          class="border border-border-strong rounded-8 px-3 py-2 resize-y w-full"
+          class="border border-border-strong rounded-control px-3 py-2 resize-y w-full"
         />
       </div>
     </div>
@@ -171,7 +171,7 @@
         >
           <button
             type="button"
-            class="w-full bg-primary text-on-primary border border-transparent rounded-8 py-2.5 transition-all hover:bg-primary-hover hover:shadow-raised disabled:opacity-40 disabled:hover:bg-primary disabled:hover:shadow-none"
+            class="w-full bg-ink text-background border border-transparent rounded-control py-2.5 transition-colors hover:bg-ink/85 disabled:opacity-40 disabled:hover:bg-ink"
             :disabled="!canSubmit || submitting || deleting"
             @click="submit"
           >
@@ -181,7 +181,7 @@
         <button
           v-if="isEditing"
           type="button"
-          class="flex-1 text-error border border-error rounded-8 py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+          class="flex-1 text-error border border-error rounded-control py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
           :disabled="submitting || deleting"
           @click="handleDelete"
         >

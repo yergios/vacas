@@ -1,3 +1,3 @@
 <template>
-  <div class="animate-pulse bg-surface rounded-8" />
+  <div class="animate-pulse bg-surface rounded-control" />
 </template>

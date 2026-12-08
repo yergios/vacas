@@ -24,7 +24,7 @@
          matching rule as before; checking a region only narrows to that one. -->
     <div v-for="group in groups" :key="group.code">
       <label
-        class="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-secondary uppercase tracking-wide cursor-pointer hover:bg-surface"
+        class="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-secondary cursor-pointer hover:bg-surface"
       >
         <input
           type="checkbox"

@@ -18,25 +18,22 @@ const rendered = computed(() => marked.parse(props.content) as string);
   line-height: 1.7;
 }
 .prose :deep(h1) {
-  font-family: var(--font-display);
   font-weight: var(--font-weight-bold);
   font-size: var(--text-xl);
   margin: 1.5rem 0 0.75rem;
   color: var(--color-ink);
 }
 .prose :deep(h2) {
-  font-family: var(--font-body);
   font-weight: var(--font-weight-semibold);
   font-size: var(--text-base);
   margin: 1.25rem 0 0.5rem;
   color: var(--color-ink);
 }
 .prose :deep(h3) {
-  font-family: var(--font-body);
   font-weight: var(--font-weight-semibold);
   font-size: var(--text-sm);
   margin: 1rem 0 0.5rem;
-  color: var(--color-primary);
+  color: var(--color-ink);
 }
 .prose :deep(p) {
   margin: 0.5rem 0;
@@ -64,7 +61,7 @@ const rendered = computed(() => marked.parse(props.content) as string);
   font-size: var(--text-xs);
   background: var(--color-surface);
   padding: 0.1rem 0.3rem;
-  border-radius: var(--radius-4);
+  border-radius: var(--radius-control);
 }
 .prose :deep(hr) {
   border: none;
@@ -72,11 +69,8 @@ const rendered = computed(() => marked.parse(props.content) as string);
   margin: 1.25rem 0;
 }
 .prose :deep(a) {
-  color: var(--color-primary-text);
-  text-underline-offset: 2px;
-}
-
-.prose :deep(a:hover) {
+  color: var(--color-ink);
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 </style>

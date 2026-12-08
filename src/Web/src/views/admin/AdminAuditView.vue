@@ -6,17 +6,17 @@
       thing it happened to is gone. Notes are never recorded.
     </p>
 
-    <div class="border border-border rounded-12 p-4 mt-4">
+    <div class="border border-border rounded-panel p-4 mt-4">
       <div class="flex items-center gap-3 flex-wrap min-h-9">
         <input
           v-model="search"
           type="text"
           placeholder="Search by user…"
-          class="h-9 w-56 border border-border-strong rounded-8 px-3 text-sm bg-background"
+          class="h-9 w-56 border border-border-strong rounded-control px-3 text-sm bg-background"
         />
         <select
           v-model="actionFilter"
-          class="h-9 border border-border-strong rounded-8 px-2 text-sm bg-background"
+          class="h-9 border border-border-strong rounded-control px-2 text-sm bg-background"
         >
           <option value="">All actions</option>
           <option v-for="action in AUDIT_ACTIONS" :key="action" :value="action">
@@ -27,13 +27,13 @@
           <input
             v-model="fromDate"
             type="date"
-            class="h-9 border border-border-strong rounded-8 px-3 text-sm bg-background"
+            class="h-9 border border-border-strong rounded-control px-3 text-sm bg-background"
           />
           <span class="text-secondary text-sm">–</span>
           <input
             v-model="toDate"
             type="date"
-            class="h-9 border border-border-strong rounded-8 px-3 text-sm bg-background"
+            class="h-9 border border-border-strong rounded-control px-3 text-sm bg-background"
           />
         </div>
       </div>
@@ -94,7 +94,7 @@
       <div v-if="total > AUDIT_PAGE_SIZE" class="flex items-center justify-end gap-3 mt-3">
         <button
           type="button"
-          class="text-sm border border-accent text-accent rounded-8 px-3 py-1.5 font-semibold hover:bg-accent/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+          class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
           :disabled="page === 1 || auditLoading"
           @click="page--"
         >
@@ -103,7 +103,7 @@
         <span class="text-sm text-secondary">Page {{ page }} of {{ totalPages }}</span>
         <button
           type="button"
-          class="text-sm border border-accent text-accent rounded-8 px-3 py-1.5 font-semibold hover:bg-accent/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
+          class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
           :disabled="page === totalPages || auditLoading"
           @click="page++"
         >

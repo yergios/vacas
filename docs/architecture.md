@@ -58,11 +58,13 @@ those arrows ([0007](decisions/0007-no-special-category-data.md)).
 5. **The SPA shell is prepared once**, when a frontend build is present: `index.html` is
    read, its `<base href>` rewritten for a sub-path deployment, and the bootstrap config
    inlined as `window.__bootstrap`
-   ([0004](decisions/0004-runtime-configuration.md)). Its Content-Security-Policy is
-   built here too, from the SHA-256 of that same inlined script, so the two cannot
-   disagree ([0015](decisions/0015-strict-content-security-policy.md)). A shell with no
-   `</head>`, or with no `<base href>` while `ReverseProxy:PathBase` is set, stops the
-   process here.
+   ([0004](decisions/0004-runtime-configuration.md)), followed in the same script by the
+   line that applies the member's stored choice of light or dark
+   ([0024](decisions/0024-light-and-dark-chosen-in-the-browser.md)). Its
+   Content-Security-Policy is built here too, from the SHA-256 of that same inlined
+   script, so the two cannot disagree
+   ([0015](decisions/0015-strict-content-security-policy.md)). A shell with no `</head>`,
+   or with no `<base href>` while `ReverseProxy:PathBase` is set, stops the process here.
 6. **Migrations are applied** to the SQLite file, so upgrading is pulling a newer image.
 7. **The pipeline is assembled**, and the prepared shell mapped as the fallback route for
    GET and HEAD. An API path no route takes is kept from it: a 404 problem, or a 401 to
@@ -163,7 +165,8 @@ is which absences may coexist for one person:
 
 ```
 src/Web/src/
-├── main.ts         reads the inlined bootstrap config, starts OIDC, mounts the app
+├── main.ts         applies the stored light or dark choice, reads the inlined bootstrap
+│                   config, starts OIDC, mounts the app
 ├── auth/           oidc-client-ts setup, sign-in and sign-out, the dev bypass, the token
 │                   and permission store
 ├── router/         routes; the guard signs in, and checks permissions only where a route asks
@@ -172,8 +175,10 @@ src/Web/src/
 ├── composables/    small shared behaviours (floating panels, stale-response guards)
 ├── layouts/        the signed-in shell and the admin shell with its sidebar
 ├── types/          DTO and config types shared across the app
-├── styles/         theme.css, the design tokens a deployer re-skins
-├── lib/            framework-free logic, unit tested: segments, geometry, caching, dates
+├── styles/         theme.css, the fixed palette, typeface and radii, with its contrast
+│                   test; index.css, the base rules and the absence fills
+├── lib/            framework-free logic, unit tested: segments, geometry, caching, dates,
+│                   and theme.ts, the member's choice of light or dark
 ├── components/     CalendarGrid is the windowed grid; the rest are views' building blocks
 ├── views/          pages, with admin sections behind their own permissions
 └── legal/          the privacy notice and terms, filled in per deployment and served at
@@ -193,6 +198,21 @@ Two designs carry most of the frontend's performance:
 
 `tools/perf/harness.mjs` measures both against a running build; its README holds the
 baseline, and CI holds every build to it (see [Checks](#checks)).
+
+The look is fixed ([0022](decisions/0022-a-fixed-look.md)). `styles/theme.css` is Tailwind's
+theme itself: one `@theme` block whose `--color-*`, `--radius-*`, `--font-sans` and
+`--text-*` variables are what the utilities (`bg-ink`, `rounded-control`, `text-sm`) resolve
+to, with no layer of variables under it. `index.css` imports Tailwind, then that file. Every
+color is a literal `light-dark()` pair, and `theme.spec.ts` reads the pairs out of the file
+and holds each text and fill pair to its contrast in both modes (UI-13). An absence is
+filled by a class per type, hatched for part of a day
+([0023](decisions/0023-absence-types-by-color-part-days-by-pattern.md)); those classes are
+in `index.css`, since markup can carry no inline style under the shell's policy.
+
+Light or dark follows the system through `color-scheme`, unless the member chooses one in
+the header. `lib/theme.ts` keeps that choice in `localStorage` and sets `data-theme` on the
+root element; the shell's inline script sets it first, before anything paints
+([0024](decisions/0024-light-and-dark-chosen-in-the-browser.md)).
 
 The shell runs under a strict Content-Security-Policy: scripts only from the app's origin
 plus the inlined bootstrap script by its hash, styles only from the app's origin,

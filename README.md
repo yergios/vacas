@@ -43,7 +43,7 @@ Vacas is source-available under the [Elastic License 2.0](LICENSE.txt) (`Elastic
 
 - **You may** read the source, run it, self-host it, and modify it — including inside a for-profit company, to coordinate that company's own teams.
 - **You may** redistribute it and your modifications, as long as you pass along these terms and mark clearly what you changed.
-- **You may** re-skin it to match your brand: colors, fonts and shape live in one file, and your team's own name goes in the header via `Team:OrgName`.
+- **You may** put your team's own name in the header via `Team:OrgName`. The look itself is fixed: it is part of the product, and no setting changes its colors, typeface or shape.
 - **You may not** offer it to third parties as a hosted or managed service that exposes a substantial part of its functionality. Running it for your own staff is not this, and your company being profitable changes nothing.
 - **You may not** strip or obscure the licensing and copyright notices, which includes the product name, mark and copyright line in the app's footer.
 - **You may not** rename the product or call your fork "Vacas". The license grants no rights in the name or the mark.

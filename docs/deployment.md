@@ -64,9 +64,7 @@ dotnet run --project src/Api
 
 The same applies to the rest of the `Team` section (`Team:HomeRegion` is covered in [Regions and holidays](regions-and-holidays.md)), and to `Telemetry`, see [Observability](#observability).
 
-To change the look rather than the wording, edit the design tokens at the top of `src/Web/src/styles/theme.css` — that one file drives the whole UI, and it documents the contrast rules to keep if you re-skin. Unlike the settings above, a theme change is compiled into the bundle, so it does mean a rebuild. That split is the rule, not an accident: anything Tailwind has to bake into the CSS is build-time, and everything a deployer might reasonably change without a Node toolchain is runtime.
-
-What is *neither* is the product's own name and mark. Those are constants in `ProductInfo.cs` and `lib/productInfo.ts`, with no setting that changes them — your name goes in the header, the product's stays in the footer. See [TRADEMARK.md](../TRADEMARK.md).
+What no setting changes is the product's own name and mark. Those are constants in `ProductInfo.cs` and `lib/productInfo.ts` — your name goes in the header, the product's stays in the footer. See [TRADEMARK.md](../TRADEMARK.md).
 
 ## Deploying
 

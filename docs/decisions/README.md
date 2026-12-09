@@ -20,14 +20,15 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [13](0013-strict-static-analysis.md) | Every analyzer rule on, warnings fail the build | 2026-11-22 | Accepted |
 | [14](0014-remove-absence-approvals.md) | Remove absence approvals | 2026-11-22 | Accepted |
 | [15](0015-strict-content-security-policy.md) | A strict Content-Security-Policy, with the bootstrap script hashed at startup | 2026-11-23 | Accepted, amended by 17 |
-| [16](0016-own-devtools-driver-for-browser-checks.md) | Browser checks run on the repo's own DevTools driver | 2026-11-23 | Accepted, amended by 17 |
+| [16](0016-own-devtools-driver-for-browser-checks.md) | Browser checks run on the repo's own DevTools driver | 2026-11-23 | Accepted, amended by 17 and 25 |
 | [17](0017-csp-and-budget-adjustments.md) | Adjust the CSP for real providers, and floor the timing budget at a frame | 2026-11-23 | Accepted, amended by 18 |
 | [18](0018-agent-tooling-adjustments.md) | Agent tooling adjustments after review | 2026-11-25 | Accepted |
 | [19](0019-documentation-in-the-repository.md) | Documentation lives in the repository; the app serves only the deployment's notices | 2026-11-25 | Accepted |
 | [20](0020-operator-contact-required.md) | The operator's contact is required, and nothing ships in its place | 2026-11-25 | Accepted |
 | [21](0021-the-product-is-called-vacas.md) | The product is called Vacas, and its mark is a cow | 2026-11-29 | Accepted |
 | [22](0022-a-fixed-look.md) | A fixed look: one typeface, plain chrome, color kept for the calendar | 2026-12-08 | Accepted |
-| [23](0023-absence-types-by-color-part-days-by-pattern.md) | Absence types by color, part of a day by pattern | 2026-12-08 | Accepted |
+| [23](0023-absence-types-by-color-part-days-by-pattern.md) | Absence types by color, part of a day by pattern | 2026-12-08 | Accepted, amended by 25 |
 | [24](0024-light-and-dark-chosen-in-the-browser.md) | Light and dark follow the system, with a choice kept in the browser | 2026-12-08 | Accepted |
+| [25](0025-look-adjustments-after-review.md) | Look adjustments after the review of change spec 0008 | 2026-12-09 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

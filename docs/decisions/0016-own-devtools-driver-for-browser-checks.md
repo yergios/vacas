@@ -1,6 +1,7 @@
 # 16. Browser checks run on the repo's own DevTools driver
 
-- Status: Accepted, amended by [0017](0017-csp-and-budget-adjustments.md): the timing budget has a one-frame floor
+- Status: Accepted, amended by [0017](0017-csp-and-budget-adjustments.md): the timing budget has a one-frame floor,
+  and by [0025](0025-look-adjustments-after-review.md): the driver waits for fonts before it clicks
 - Date: 2026-11-23
 
 ## Context

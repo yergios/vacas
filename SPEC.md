@@ -352,7 +352,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **UI-13** The look is fixed: no setting changes a color, the typeface or the shape
   ([0022](docs/decisions/0022-a-fixed-look.md)). In both modes, text must have a contrast
   of at least 4.5:1 against every surface it is placed on, and every absence fill, input
-  outline and today's marker at least 3:1. `[test]`
+  outline and today's marker at least 3:1, bank holiday columns included. Under forced
+  colors, absence fills and their hatch, bank holiday columns and the viewer's own row must
+  stay visible. The header and the calendar's toolbar must not move when the web font
+  arrives ([0025](docs/decisions/0025-look-adjustments-after-review.md)). `[test]`
 
 ## OBS: Telemetry
 

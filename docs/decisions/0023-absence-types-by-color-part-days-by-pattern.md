@@ -1,6 +1,7 @@
 # 23. Absence types by color, part of a day by pattern
 
-- Status: Accepted
+- Status: Accepted, amended by [0025](0025-look-adjustments-after-review.md): two fill values
+  in each mode, and fills keep their hues under forced colors
 - Date: 2026-12-08
 - Change spec: [0008](../specs/0008-a-fixed-look-and-absences-by-color.md)
 

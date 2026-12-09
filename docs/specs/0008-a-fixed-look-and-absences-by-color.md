@@ -1,6 +1,15 @@
 # 0008. A fixed look, light and dark, and absences told apart by color
 
 - Status: Done
+- Amended after its review by [ADR 0025](../decisions/0025-look-adjustments-after-review.md)
+  and the fixes that followed (2026-12-09), which supersede parts of A, C and D below:
+  - A: Other is `#7a7a7a` in light; Vacation `#5c9cfa` and Other `#9a9a9a` in dark. The
+    contrast test checks fills on `holiday` and the own row as drawn, and `row-mine` and
+    `--radius-pill` go, since nothing uses them;
+  - C: the header's links, the theme control, "Sign out" and Sort and Filter have fixed
+    widths; text in a holiday's header is `ink`; the driver's `click` waits for fonts;
+  - D: under forced colors, fills, the hatch, the legend and holiday columns keep their
+    colors with an outline in the system's text color, and the own row is outlined.
 - Date: 2026-12-08
 - Requirements added or changed: UI-2 (changed), UI-12, UI-13 (added) (see
   [SPEC.md](../../SPEC.md))

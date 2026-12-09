@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 // The stylesheet's own text (?raw), not a copy of its values: a color changed in theme.css
-// is checked here without anyone having to remember this file.
+// is checked here without anyone having to remember this file. The grid's, likewise, for
+// how strongly it tints the viewer's own row.
+import grid from "@/components/CalendarGrid.vue?raw";
+
 import css from "./theme.css?raw";
 
 type Mode = "light" | "dark";
@@ -13,7 +16,6 @@ const TOKENS = [
   "sidebar",
   "surface",
   "row-alt",
-  "row-mine",
   "ink",
   "secondary",
   "border",
@@ -41,6 +43,46 @@ function pairOf(source: string, token: string): Pair | null {
   return match ? { light: match[1]!, dark: match[2]! } : null;
 }
 
+/** Every `--color-*` the source declares that is not a literal pair: a token the contrast
+ * test was never told about is held to this as much as one it checks. */
+function nonLiteral(source: string): string[] {
+  const declared = [...source.matchAll(/--color-([a-z0-9-]+)\s*:/gi)].map((m) => m[1]!);
+  return declared.filter((token) => pairOf(source, token) === null);
+}
+
+/** How opaque the ink is that CalendarGrid.vue lays over the viewer's own row, or null when
+ * it is not drawn as `color-mix(in srgb, var(--color-ink) N%, transparent)`. */
+function mineOpacity(source: string): number | null {
+  const match =
+    /\.calendar-mine\s*\{\s*background:\s*color-mix\(in srgb, var\(--color-ink\) (\d+(?:\.\d+)?)%, transparent\);/.exec(
+      source,
+    );
+  return match ? Number(match[1]) / 100 : null;
+}
+
+const MINE = mineOpacity(grid);
+
+/** `front` at `alpha` laid over the opaque `back`, per channel in sRGB as stored, which is
+ * how the browser composites it. */
+function over(front: string, alpha: number, back: string): string {
+  const channel = (hex: string, offset: number) => parseInt(hex.slice(offset, offset + 2), 16);
+  const mixed = [1, 3, 5].map((offset) =>
+    Math.round(alpha * channel(front, offset) + (1 - alpha) * channel(back, offset)),
+  );
+  return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** A token, or a token as it is drawn in the viewer's own row: under the row's ink tint,
+ * which lies over everything in it, the names column and the fills included. */
+type Drawn = Token | `mine over ${Token}`;
+
+function colorOf(drawn: Drawn, mode: Mode): string | null {
+  if (!drawn.startsWith("mine over ")) return pairOf(css, drawn)?.[mode] ?? null;
+  const under = pairOf(css, drawn.slice("mine over ".length))?.[mode];
+  const ink = pairOf(css, "ink")?.[mode];
+  return under && ink && MINE !== null ? over(ink, MINE, under) : null;
+}
+
 // WCAG 2.1's relative luminance and contrast ratio.
 function luminance(hex: string): number {
   const channel = (offset: number) => {
@@ -55,10 +97,24 @@ function contrast(a: string, b: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-// What is drawn, then every surface it is drawn on.
-const TEXT: [Token, Token[]][] = [
-  ["ink", ["background", "chrome", "sidebar", "surface", "row-alt", "row-mine", "holiday"]],
-  ["secondary", ["background", "chrome", "sidebar", "surface", "row-alt"]],
+// What is drawn, then every surface it is drawn on. The own row's names are on the sidebar,
+// and its days on the page and its stripe.
+const TEXT: [Drawn, Drawn[]][] = [
+  [
+    "ink",
+    [
+      "background",
+      "chrome",
+      "sidebar",
+      "surface",
+      "row-alt",
+      "holiday",
+      "mine over background",
+      "mine over row-alt",
+      "mine over sidebar",
+    ],
+  ],
+  ["secondary", ["background", "chrome", "sidebar", "surface", "row-alt", "mine over sidebar"]],
   // A filled button: the page's color on ink.
   ["background", ["ink"]],
   ["today", ["background", "chrome", "surface"]],
@@ -66,23 +122,28 @@ const TEXT: [Token, Token[]][] = [
   ["on-error", ["error-solid"]],
   ["green", ["background"]],
 ];
-// Fills, outlines and the marker carry no text, so they need 3:1, not 4.5:1.
-const NON_TEXT: [Token, Token[]][] = [
-  ["absence-vacation", ["background", "row-alt", "row-mine"]],
-  ["absence-other", ["background", "row-alt", "row-mine"]],
-  ["absence-appointment", ["background", "row-alt", "row-mine"]],
+// Fills, outlines and the marker carry no text, so they need 3:1, not 4.5:1. A run stays
+// painted through another region's bank holiday (HOL-9), so fills lie on its tint too; in
+// the viewer's own row the tint covers fill and surface alike.
+const NON_TEXT: [Drawn, Drawn[]][] = [
+  ["absence-vacation", ["background", "row-alt", "holiday"]],
+  ["absence-other", ["background", "row-alt", "holiday"]],
+  ["absence-appointment", ["background", "row-alt", "holiday"]],
+  ["mine over absence-vacation", ["mine over background", "mine over row-alt"]],
+  ["mine over absence-other", ["mine over background", "mine over row-alt"]],
+  ["mine over absence-appointment", ["mine over background", "mine over row-alt"]],
   ["border-strong", ["background", "chrome"]],
   ["today", ["holiday"]],
 ];
 
 /** Every pair that falls short of `minimum`, in either mode, as a line that names it. */
-function shortfalls(pairs: [Token, Token[]][], minimum: number): string[] {
+function shortfalls(pairs: [Drawn, Drawn[]][], minimum: number): string[] {
   const found: string[] = [];
   for (const [foreground, surfaces] of pairs) {
     for (const surface of surfaces) {
       for (const mode of ["light", "dark"] as const) {
-        const front = pairOf(css, foreground)?.[mode];
-        const back = pairOf(css, surface)?.[mode];
+        const front = colorOf(foreground, mode);
+        const back = colorOf(surface, mode);
         // A pair that cannot be read counts as failing, so these never pass on nothing.
         const ratio = front && back ? contrast(front, back) : 0;
         if (ratio < minimum)
@@ -96,6 +157,22 @@ function shortfalls(pairs: [Token, Token[]][], minimum: number): string[] {
 describe("theme.css", () => {
   it("[UI-13] defines every color as a literal light and dark pair", () => {
     expect(TOKENS.filter((token) => pairOf(css, token) === null)).toEqual([]);
+    expect(nonLiteral(css)).toEqual([]);
+  });
+
+  it("[UI-13] refuses any color token that is not a literal pair, named here or not", () => {
+    const source = `--color-ink: light-dark(#1a1a1a, #e6e6e6);
+      --color-new: var(--color-ink);
+      --color-mixed: color-mix(in srgb, var(--color-ink) 50%, transparent);`;
+    expect(nonLiteral(source)).toEqual(["new", "mixed"]);
+  });
+
+  it("[UI-13] reads the own row's tint from the grid and composites it as the browser does", () => {
+    expect(MINE).not.toBeNull();
+    expect(mineOpacity(".calendar-mine { background: var(--color-surface); }")).toBeNull();
+    expect(over("#000000", 0.5, "#ffffff")).toBe("#808080");
+    expect(over("#1a1a1a", 0, "#f5f8fc")).toBe("#f5f8fc");
+    expect(over("#1a1a1a", 1, "#f5f8fc")).toBe("#1a1a1a");
   });
 
   it("[UI-13] refuses a color that is missing or derived", () => {

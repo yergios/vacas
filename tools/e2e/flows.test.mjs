@@ -462,6 +462,85 @@ test(
   }),
 );
 
+/** A date as the API and the calendar write it, in this machine's time zone, which is the
+ * browser's. */
+function isoOf(date) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join("-");
+}
+
+/** What a color token of theme.css comes to on screen now, as the browser reports a
+ * computed color: light-dark() resolved for the mode in effect. Set through CSSOM, which the
+ * shell's style-src allows. */
+function tokenColor(token) {
+  return page.evaluate(`(() => {
+    const probe = document.createElement("div");
+    probe.style.color = "var(--color-${token})";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  })()`);
+}
+
+/** The colors of the date and the weekday in the day header of `iso`, a date this year.
+ * Every day header exists, in order from 1 January, after the corner cell. */
+function dayHeaderText(iso) {
+  return page.evaluate(`(() => {
+    const [y, m, d] = ${JSON.stringify(iso)}.split("-").map(Number);
+    const index = Math.round((new Date(y, m - 1, d) - new Date(y, 0, 1)) / 86400000);
+    const header = document.querySelectorAll("[role=columnheader]")[1 + index];
+    const [date, weekday] = header.children;
+    return { date: getComputedStyle(date).color, weekday: getComputedStyle(weekday).color };
+  })()`);
+}
+
+/** Sets the signed-in member's region, or clears it with null. */
+async function setOwnRegion(homeCity) {
+  const { status } = await api(APP_URL, "api/people/me", {
+    method: "PUT",
+    body: JSON.stringify({ displayName: "E2E Member", homeCity }),
+  });
+  assert.equal(status, 200, `setting your region to ${homeCity}`);
+}
+
+test(
+  "[UI-13] a bank holiday's day header is written in ink, today's included, and today keeps its outline",
+  flow(async () => {
+    const today = new Date();
+    // Another day of this year, so a holiday that is not today is looked at too.
+    const other = new Date(today.getFullYear(), 0, today.getMonth() === 0 && today.getDate() <= 2 ? 10 : 2);
+    const created = [];
+    // A holiday can be added only in a region someone in the team is in.
+    await setOwnRegion("FR");
+    try {
+      for (const date of [today, other]) {
+        const { status, body } = await api(APP_URL, "api/bank-holidays", {
+          method: "POST",
+          body: JSON.stringify({ region: "FR", date: isoOf(date), name: "E2E Holiday" }),
+        });
+        assert.equal(status, 201, `adding the holiday on ${isoOf(date)}`);
+        created.push(body.id);
+      }
+      await openCalendar();
+      await page.waitFor(`document.querySelectorAll("[role=columnheader].bg-holiday").length >= 2`, {
+        what: "the two holidays in the day headers",
+      });
+      const ink = await tokenColor("ink");
+      for (const date of [today, other])
+        assert.deepEqual(await dayHeaderText(isoOf(date)), { date: ink, weekday: ink }, isoOf(date));
+      assert.ok(
+        await page.evaluate(`[...document.querySelectorAll(".border-today")].length === 2`),
+        "today's outline, header and body, is not there",
+      );
+    } finally {
+      for (const id of created) await api(APP_URL, `api/bank-holidays/${id}`, { method: "DELETE" });
+      await setOwnRegion(null);
+    }
+  }),
+);
+
 test(
   "[AUTH-8] [UI-9] signing out leaves nothing under the app's storage prefix",
   flow(async () => {

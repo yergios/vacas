@@ -98,13 +98,10 @@
             :data-tooltip="dayRenderInfo[i]!.headerTitle"
             role="columnheader"
           >
-            <div class="font-semibold" :class="day.isToday ? 'text-today' : 'text-ink'">
+            <div class="font-semibold" :class="dayRenderInfo[i]!.dayNumClass">
               {{ day.dayNum }}
             </div>
-            <div
-              class="text-xs"
-              :class="day.isToday ? 'text-today font-semibold' : 'text-secondary'"
-            >
+            <div class="text-xs" :class="dayRenderInfo[i]!.weekdayClass">
               {{ day.weekdayLabel }}
             </div>
           </div>
@@ -783,7 +780,15 @@ const holidayMap = computed(() => {
 const dayRenderInfo = computed(() =>
   days.value.map((day) => {
     const clickable = editableHoliday(day.iso) || canAddHoliday(day.iso);
+    // Text in a holiday's header is ink, today's date included: on the holiday's tint the
+    // secondary gray and today's red fall short of 4.5:1 (UI-13, docs/decisions/0025).
+    // Today is still told by its outline there, and by the weight of its weekday.
+    const holiday = holidayMap.value.has(day.iso);
+    let weekdayClass = day.isToday ? "text-today font-semibold" : "text-secondary";
+    if (holiday) weekdayClass = day.isToday ? "text-ink font-semibold" : "text-ink";
     return {
+      dayNumClass: day.isToday && !holiday ? "text-today" : "text-ink",
+      weekdayClass,
       headerClass:
         `${dayHeaderClass(day, "bg-background")} ${columnSideBorderClass(day)}` +
         (clickable ? " cursor-pointer hover:opacity-70" : ""),
@@ -1095,6 +1100,8 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
   background: color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
 
+/* styles/theme.spec.ts reads the percentage here, to hold the text and the fills under this
+   tint to UI-13 as they are drawn: keep it in this form, or that test fails. */
 .calendar-mine {
   background: color-mix(in srgb, var(--color-ink) 6%, transparent);
 }

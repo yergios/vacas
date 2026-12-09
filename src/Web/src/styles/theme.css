@@ -31,9 +31,6 @@
   --color-sidebar: light-dark(#e6eaf0, #272b31); /* the grid's names column and corner cell */
   --color-surface: light-dark(#eeeeee, #2a2a2a); /* weekends, inset panels, hovered controls */
   --color-row-alt: light-dark(#f5f8fc, #22252a); /* every second row of the grid */
-  /* What the viewer's own row comes to once its tint lies over the page. Opaque, so the
-     contrast test can hold the absence fills to it. */
-  --color-row-mine: light-dark(#f1f1f1, #2a2a2a);
 
   /* Text and lines */
   --color-ink: light-dark(#1a1a1a, #e6e6e6); /* text, filled buttons, focus */
@@ -45,8 +42,8 @@
      quietest of the three and never red: it is where illness is recorded. */
   --color-today: light-dark(#c8102e, #ff6b6b);
   --color-holiday: light-dark(#f7dc8f, #5e4514);
-  --color-absence-vacation: light-dark(#2f6fde, #4a8cf7);
-  --color-absence-other: light-dark(#858585, #8c8c8c);
+  --color-absence-vacation: light-dark(#2f6fde, #5c9cfa);
+  --color-absence-other: light-dark(#7a7a7a, #9a9a9a);
   --color-absence-appointment: light-dark(#147a36, #6cc644);
 
   /* Errors and success. error is tuned as text on the page and is too light in dark mode
@@ -58,11 +55,9 @@
   --color-green: light-dark(#047857, #34d399);
 
   /* 3 px for what is pressed or typed into (buttons, inputs, selects, swatches, kbd), 5 px
-     for what holds other things (the grid's frame, dialogs, popovers, panels). Fully round
-     is for dots and count badges only. */
+     for what holds other things (the grid's frame, dialogs, popovers, panels). */
   --radius-control: 3px;
   --radius-panel: 5px;
-  --radius-pill: 999px;
 
   /* The one shadow, for what floats above the page: popovers, dropdowns, dialogs. What
      sits on the page has a border and no shadow. Black at 10% and 5% in light, 55% and 35%

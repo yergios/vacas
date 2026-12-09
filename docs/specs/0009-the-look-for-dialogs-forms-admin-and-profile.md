@@ -1,6 +1,6 @@
 # 0009. The look carried to dialogs, forms, the admin pages and the profile
 
-- Status: Draft
+- Status: Done
 - Date: 2026-12-09
 - Requirements added or changed: none. UI-13 already requires 3:1 for every fill on bank
   holiday columns, which the viewer's own row does not yet meet in dark mode; A makes it

@@ -176,7 +176,8 @@ src/Web/src/
 ├── layouts/        the signed-in shell and the admin shell with its sidebar
 ├── types/          DTO and config types shared across the app
 ├── styles/         theme.css, the fixed palette, typeface and radii, with its contrast
-│                   test; index.css, the base rules and the absence fills
+│                   test; index.css, the base rules, the shared controls and the absence
+│                   fills
 ├── lib/            framework-free logic, unit tested: segments, geometry, caching, dates,
 │                   and theme.ts, the member's choice of light or dark
 ├── components/     CalendarGrid is the windowed grid; the rest are views' building blocks
@@ -208,6 +209,19 @@ and holds each text and fill pair to its contrast in both modes (UI-13). An abse
 filled by a class per type, hatched for part of a day
 ([0023](decisions/0023-absence-types-by-color-part-days-by-pattern.md)); those classes are
 in `index.css`, since markup can carry no inline style under the shell's policy.
+
+Every button, field, form, row of form actions and list table is drawn by a shared class in
+`index.css`: `.btn` with `.btn-default` or `.btn-destructive`, `.field`, `.form-grid`,
+`.form-actions` and `.list-table`. Components use them rather than rebuilding a control from
+utilities, and a utility beside one (a fixed width, room for an icon) still wins
+([0026](decisions/0026-shared-controls-and-the-rest-of-the-look.md)). Every button and field
+takes its height and horizontal padding from two properties on `:root`, `--control-h` and
+`--control-px`, which is where touch sizing for phones will go, as an override of those two
+([0027](decisions/0027-designing-for-phones-later.md)). `AppModal` alone decides a dialog's
+size and position, and keeps its title band, scrolling body and button band apart, so that
+full-screen dialogs on a phone are a change to it alone
+([0026](decisions/0026-shared-controls-and-the-rest-of-the-look.md),
+[0027](decisions/0027-designing-for-phones-later.md)).
 
 Light or dark follows the system through `color-scheme`, unless the member chooses one in
 the header. `lib/theme.ts` keeps that choice in `localStorage` and sets `data-theme` on the

@@ -3,7 +3,7 @@
     <button
       :id="id"
       type="button"
-      class="select-trigger h-9 w-48 flex items-center justify-between gap-2 border border-border-strong rounded-control pl-3 pr-2 text-sm bg-background hover:bg-surface/60"
+      class="field select-trigger w-48 flex items-center justify-between gap-2"
       data-tooltip="Filter by region"
       :aria-expanded="open"
       @click="togglePanel"

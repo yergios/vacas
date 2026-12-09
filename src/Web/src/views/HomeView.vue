@@ -24,7 +24,7 @@
               type="search"
               aria-label="Search people"
               placeholder="Search by name…"
-              class="h-9 w-56 border border-border-strong rounded-control pl-9 pr-12 text-sm bg-background hover:border-secondary"
+              class="field w-56 pl-9 pr-12"
               @keydown.escape="searchQuery = ''"
             />
             <svg
@@ -105,7 +105,7 @@
              that followed its text would move it as the web font arrives. -->
         <button
           type="button"
-          class="shrink-0 h-9 w-41 flex items-center justify-center bg-ink text-background border border-transparent rounded-control px-3 text-sm font-semibold transition-colors hover:bg-ink/85"
+          class="btn btn-default w-41 shrink-0"
           @click="showWhosOffModal = true"
         >
           Who's off today
@@ -120,7 +120,7 @@
           >
             <button
               type="button"
-              class="h-9 w-42 flex items-center justify-center bg-background border border-border-strong text-ink rounded-control px-3 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
+              class="btn w-42"
               :disabled="!personStore.person"
               @click="openAddAbsence()"
             >
@@ -135,7 +135,7 @@
           >
             <button
               type="button"
-              class="h-9 w-42 flex items-center justify-center bg-background border border-border-strong text-ink rounded-control px-3 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
+              class="btn w-42"
               :disabled="!personStore.person"
               @click="openAddBankHoliday()"
             >
@@ -197,13 +197,7 @@
         </div>
       </div>
 
-      <button
-        type="button"
-        class="text-sm font-semibold bg-background text-ink border border-border-strong rounded-control px-3.5 py-1.5 hover:bg-surface transition-colors"
-        @click="goToToday"
-      >
-        Go to today
-      </button>
+      <button type="button" class="btn" @click="goToToday">Go to today</button>
     </div>
 
     <AddAbsenceModal

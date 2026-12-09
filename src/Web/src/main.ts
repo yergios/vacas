@@ -42,7 +42,7 @@ bootstrap().catch((error: unknown) => {
   const root = document.getElementById("app");
   if (root) {
     root.innerHTML = `
-      <div class="min-h-screen flex flex-col items-center justify-center gap-4">
+      <div class="min-h-dvh flex flex-col items-center justify-center gap-4">
         <span class="font-bold text-6xl text-ink opacity-20">500</span>
         <p class="text-secondary text-sm">The application could not load its configuration.</p>
       </div>`;

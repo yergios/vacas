@@ -13,7 +13,7 @@
       :value="open ? query : selectedLabel"
       :placeholder="open ? selectedLabel || placeholder : placeholder"
       :disabled="disabled"
-      class="w-full border border-border-strong rounded-control pl-3 pr-9 py-2 bg-background disabled:opacity-40 disabled:cursor-not-allowed"
+      class="field select-trigger w-full pr-9 disabled:cursor-not-allowed"
       @focus="show"
       @click="show"
       @input="onInput"

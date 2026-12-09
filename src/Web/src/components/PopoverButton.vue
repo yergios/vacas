@@ -3,8 +3,8 @@
     <button
       ref="trigger"
       type="button"
-      class="h-9 w-full flex items-center justify-between gap-1.5 border border-border-strong rounded-control pl-3 pr-2 text-sm font-semibold text-ink whitespace-nowrap hover:bg-surface transition-colors"
-      :class="open ? 'bg-surface' : 'bg-background'"
+      class="btn w-full justify-between"
+      :class="open ? 'bg-surface' : undefined"
       :aria-expanded="open"
       @click="togglePanel"
     >

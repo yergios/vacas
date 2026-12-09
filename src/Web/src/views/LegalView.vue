@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex flex-col bg-background">
+  <div class="min-h-dvh flex flex-col bg-background">
     <div class="max-w-3xl mx-auto w-full flex-1 px-6 py-10">
       <RouterLink to="/" class="text-sm text-ink underline"> ← Back to the calendar </RouterLink>
 

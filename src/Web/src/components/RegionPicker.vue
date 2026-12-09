@@ -4,7 +4,7 @@
       <label :for="`${idPrefix}Country`" class="text-xs font-semibold text-secondary"
         >Country</label
       >
-      <AppSkeleton v-if="countriesLoading" class="h-10 w-full" />
+      <AppSkeleton v-if="countriesLoading" class="h-(--control-h) w-full" />
       <RegionSelect
         v-else
         :id="`${idPrefix}Country`"
@@ -20,7 +20,7 @@
          public holidays are all nationwide. -->
     <div class="flex flex-col gap-1.5">
       <label :for="`${idPrefix}Region`" class="text-xs font-semibold text-secondary">Region</label>
-      <AppSkeleton v-if="regionsLoading" class="h-10 w-full" />
+      <AppSkeleton v-if="regionsLoading" class="h-(--control-h) w-full" />
       <RegionSelect
         v-else
         :id="`${idPrefix}Region`"

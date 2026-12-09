@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex flex-col items-center justify-center gap-4">
+  <div class="min-h-dvh flex flex-col items-center justify-center gap-4">
     <span class="font-bold text-6xl text-ink opacity-20">{{ code }}</span>
     <p class="text-secondary text-sm">{{ message }}</p>
     <RouterLink

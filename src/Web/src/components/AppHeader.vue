@@ -5,6 +5,8 @@
         {{ orgName }}
       </RouterLink>
 
+      <!-- Everything right of the deployment's name stays in this one container: on a phone it
+           is what folds into a single menu button (docs/decisions/0027). -->
       <div class="flex items-center gap-3">
         <!-- Every control on this side has a fixed width, wide enough for its label in
              Source Sans 3 and in DejaVu Sans, the widest fallback the checks meet, bold
@@ -33,12 +35,7 @@
           </RouterLink>
         </nav>
 
-        <button
-          v-else
-          type="button"
-          class="w-36 bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 text-sm font-semibold hover:bg-surface transition-colors shrink-0"
-          @click="personStore.ensurePerson()"
-        >
+        <button v-else type="button" class="btn w-36 shrink-0" @click="personStore.ensurePerson()">
           Set up profile
         </button>
 
@@ -47,13 +44,13 @@
         <div
           role="group"
           aria-label="Theme"
-          class="flex shrink-0 border border-border-strong rounded-control"
+          class="flex h-(--control-h) shrink-0 border border-border-strong rounded-control"
         >
           <button
             v-for="option in THEME_OPTIONS"
             :key="option.value"
             type="button"
-            class="text-sm font-semibold px-2.5 py-1 text-center transition-colors not-first:border-l not-first:border-border-strong first:rounded-l-control last:rounded-r-control"
+            class="text-sm font-semibold px-2.5 text-center transition-colors not-first:border-l not-first:border-border-strong first:rounded-l-control last:rounded-r-control"
             :class="[
               option.width,
               theme === option.value

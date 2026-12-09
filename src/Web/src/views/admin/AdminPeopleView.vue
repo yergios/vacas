@@ -79,7 +79,7 @@
                     >Other</SortButton
                   >
                 </th>
-                <th></th>
+                <th v-if="canManagePeople"></th>
               </tr>
             </thead>
             <tbody>

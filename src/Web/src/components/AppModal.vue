@@ -9,6 +9,7 @@
            every dialog full screen on a phone is a change here and nowhere else
            (docs/decisions/0027). -->
       <div
+        ref="dialog"
         class="bg-background border border-border rounded-panel shadow-overlay flex flex-col w-full max-h-[80dvh] overflow-hidden"
         :class="size === 'md' ? 'max-w-md' : 'max-w-xl'"
         :role="role"
@@ -50,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from "vue";
+import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
 
 withDefaults(
   defineProps<{ title: string; size?: "md" | "lg"; role?: "dialog" | "alertdialog" }>(),
@@ -58,10 +59,32 @@ withDefaults(
 );
 const emit = defineEmits<{ close: [] }>();
 
+const dialogRef = useTemplateRef<HTMLElement>("dialog");
+
 // Escape closes, for every modal in the app at once - until now the only ways out were the
 // X and the backdrop. Same keydown pattern as PopoverButton's.
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === "Escape") emit("close");
+  else if (event.key === "Enter") pressDefaultButton(event);
+}
+
+// Return in one of the dialog's fields presses its default button, as on a Mac
+// (docs/decisions/0028), here once rather than in every dialog. Not in a textarea, where
+// Return is a new line; not while an input method is composing, where it confirms the
+// composition; not when the field has already taken the key, as the region picker does to
+// pick an option; and not on a button, which answers Return itself. A disabled default
+// button means the form is not ready, so Return then does nothing. A confirmation's
+// destructive action is never a default button, so Return there presses only what has
+// the focus, which starts as Cancel.
+function pressDefaultButton(event: KeyboardEvent) {
+  const field = event.target;
+  if (event.defaultPrevented || event.isComposing) return;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
+  if (!dialogRef.value?.contains(field)) return;
+  const button = dialogRef.value.querySelector<HTMLButtonElement>("button.btn-default");
+  if (!button || button.disabled) return;
+  event.preventDefault();
+  button.click();
 }
 
 onMounted(() => document.addEventListener("keydown", handleKeydown));

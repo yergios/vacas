@@ -221,7 +221,10 @@ takes its height and horizontal padding from two properties on `:root`, `--contr
 size and position, and keeps its title band, scrolling body and button band apart, so that
 full-screen dialogs on a phone are a change to it alone
 ([0026](decisions/0026-shared-controls-and-the-rest-of-the-look.md),
-[0027](decisions/0027-designing-for-phones-later.md)).
+[0027](decisions/0027-designing-for-phones-later.md)). It also holds a dialog's keys for
+every dialog at once: Escape closes it, and Return in one of its fields other than a
+textarea presses its `.btn-default` while that is enabled
+([0028](decisions/0028-dialog-keys-and-checks-after-review.md)).
 
 Light or dark follows the system through `color-scheme`, unless the member chooses one in
 the header. `lib/theme.ts` keeps that choice in `localStorage` and sets `data-theme` on the

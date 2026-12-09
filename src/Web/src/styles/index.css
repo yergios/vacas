@@ -68,7 +68,9 @@
     opacity: 0.4;
   }
 
-  /* With .btn: the action Return would take on a Mac, filled so the eye lands on it. */
+  /* With .btn: the action Return takes, as on a Mac, filled so the eye lands on it. In a
+     dialog, Return in a field other than a textarea presses it while it is enabled
+     (AppModal, docs/decisions/0028). One per dialog, and never a destructive action. */
   .btn-default {
     background: var(--color-ink);
     border-color: transparent;

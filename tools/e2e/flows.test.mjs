@@ -308,6 +308,69 @@ test(
   }),
 );
 
+/** Moves the focus to the first element matching `selector`. */
+function focusOn(selector) {
+  return page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+}
+
+/** Presses a key where the focus is, as the keyboard would: Return types its character too,
+ * so a focused button is pressed and a textarea gets a new line. */
+async function press(key) {
+  const { text, ...codes } = {
+    Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
+    Escape: { code: "Escape", windowsVirtualKeyCode: 27 },
+  }[key];
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, ...codes, text });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, ...codes });
+}
+
+/** Long enough for a press that went through to have closed its dialog: what a check that
+ * nothing happened waits before it looks. */
+const NOTHING_HAPPENED_MS = 500;
+
+test(
+  "[UI-14] Return in an absence's field presses its default button when enabled, never in the note",
+  flow(async () => {
+    await openCalendar();
+    const day = await ownDayInView();
+    assert.ok(day, "no weekday of this year is in view");
+    assert.deepEqual(await ownAbsencesOn(day.iso), [], `${day.iso} is not empty`);
+    const defaultButton = `document.querySelector("[aria-modal=true] .btn-default")`;
+    try {
+      await page.clickAt(day.x, day.y);
+      await page.waitFor(modalOpen, { what: "the add absence dialog" });
+
+      // In the note, Return is a new line.
+      await focusOn("#absenceNote");
+      await press("Enter");
+      await settle(NOTHING_HAPPENED_MS);
+      assert.equal(await page.evaluate(`document.querySelector("#absenceNote").value`), "\n");
+      assert.ok(await page.evaluate(modalOpen), "Return in the note closed the dialog");
+      assert.deepEqual(await ownAbsencesOn(day.iso), [], "Return in the note added the absence");
+
+      // With no start date the default button is disabled, and Return does nothing.
+      await setValue("#absenceStart", "");
+      await page.waitFor(`${defaultButton}.disabled`, { what: "the default button disabled" });
+      await focusOn("#absenceEnd");
+      await press("Enter");
+      await settle(NOTHING_HAPPENED_MS);
+      assert.ok(await page.evaluate(modalOpen), "Return closed the dialog");
+      assert.deepEqual(await ownAbsencesOn(day.iso), [], "Return pressed a disabled button");
+
+      await setValue("#absenceStart", day.iso);
+      await page.waitFor(`!${defaultButton}.disabled`, { what: "the default button enabled" });
+      await focusOn("#absenceStart");
+      await press("Enter");
+      await page.waitFor(modalClosed, { what: "Return to add the absence" });
+      const [added] = await ownAbsencesOn(day.iso);
+      assert.equal(added?.type, "Vacation");
+    } finally {
+      for (const { id } of await ownAbsencesOn(day.iso))
+        await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
 test(
   "[UI-10] with every permission the admin entry is shown",
   flow(async () => {

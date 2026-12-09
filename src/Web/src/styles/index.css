@@ -176,6 +176,11 @@
     text-align: left;
     @apply text-xs font-semibold text-secondary;
   }
+  /* A sortable header is a button, which the base layer makes bold; it reads as the
+     header row does, like the headers that cannot be sorted beside it. */
+  .list-table thead th button {
+    font-weight: inherit;
+  }
   .list-table tbody tr {
     background: var(--color-background);
   }

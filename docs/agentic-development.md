@@ -138,6 +138,42 @@ or an attribute back passed too, because the tests read those names from the con
 were meant to check. The fix reads the shipped file and writes the operator-facing names out
 in the tests (`bab4b63`), and the spec's grep now matches encoded forms.
 
+### A look checked where someone thought to look
+
+Change spec 0008 fixed the look and drew absences by color and pattern. Its independent
+review found four things the build's checks had no way to see:
+
+- **Forced colors.** Windows High Contrast replaces author backgrounds, and the fills, the
+  hatch, the legend's swatches and the own row's tint went with them: the calendar showed no
+  absences. The letters they replaced were text and had survived it. Neither the spec nor
+  ADR 0023 considered the mode, so no requirement asked and no test looked. UI-13 now says
+  they stay visible, and an e2e test emulates the mode and reads each one's color and
+  outline (`97a65b5`).
+- **The holiday surface.** The contrast test checked every pair it was given, and the list
+  was written from the tokens, not from where things are drawn: a run stays painted through
+  another region's holiday (HOL-9), so fills lie on its tint, which the list held only to
+  ink and today's marker. Other came to 2.74:1 there. The own row was checked against
+  `row-mine`, an opaque stand-in that nothing drew. The test now holds fills to the holiday
+  tint and composites the own row from the grid's own percentage, and fails on any color
+  token that is not a literal pair, listed or not (`fc4de45`).
+- **The font race.** The header's controls were as wide as their text, so they moved when
+  Source Sans 3 replaced the fallback, and the e2e driver, which measures an element in one
+  round trip and presses it in the next, pressed beside a button. It passed locally because
+  this machine's fallback, Noto Sans, is narrower than CI's DejaVu Sans, and four commits
+  went red on master (`2f1f01a`, `5a054e4`, `c72e005`, `dc33f6b`) before `8db5808` made the
+  click wait for fonts and left the movement. Nothing measured the layout, and a check that
+  passes on one machine's fonts says nothing about another's. The controls now have fixed
+  widths, and a test forces the fallback face and fails if anything in the header or
+  toolbar moves or a label stops fitting (`1806b77`); a click that times out on fonts says
+  so (`17ee23f`).
+- **The drawing no test read.** UI-2's tests checked which runs exist and what they hold,
+  never how they are painted: inverting the hatch, swapping two types' classes, dropping the
+  fills' background or giving every "Who's off today" swatch the holiday's passed every
+  test. The e2e suite now seeds each kind of absence and reads each run's and swatch's
+  computed style, and each of those mutations fails it (`634c7bf`).
+
+The owner's decisions on the first three are [ADR 0025](decisions/0025-look-adjustments-after-review.md).
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

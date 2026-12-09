@@ -13,10 +13,9 @@ This document says what that means in practice, so nobody has to guess.
   make available, and prepare derivative works. Fix bugs, add features, change the
   database, rip out half of it. You do not need permission and you do not owe anyone a
   patch.
-- **Restyle it to match your brand.** Colors, fonts, corner radius and light/dark default
-  all live in [`src/Web/src/styles/theme.css`](src/Web/src/styles/theme.css) and are meant
-  to be edited. That file's header lists the contrast rules to keep so the result stays
-  accessible.
+- **Restyle your fork.** Changing its look is a change like any other: no file is
+  arranged for it, and the look Vacas ships is fixed
+  ([0022](docs/decisions/0022-a-fixed-look.md)).
 - **Name your deployment after your team.** `Team:OrgName` puts your own name in the
   header. That is the deployment's name, and it is yours.
 - **Say what your fork is based on.** "Based on Vacas", "a fork of Vacas",

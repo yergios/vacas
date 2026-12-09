@@ -174,6 +174,39 @@ review found four things the build's checks had no way to see:
 
 The owner's decisions on the first three are [ADR 0025](decisions/0025-look-adjustments-after-review.md).
 
+### Dialogs nothing opened
+
+Change spec 0009 carried the look to the dialogs, forms, admin pages and profile. Its
+independent review broke the code in 24 ways, and the checks caught 3:
+
+- **How a dialog behaves.** A Cancel, ×, backdrop or Escape that closed nothing, a
+  confirmation that started with the focus on Delete, and one whose Cancel confirmed all
+  passed every check. The spec reworked every dialog and asked for no test of any, and the
+  only flows that opened one pressed its main button. UI-14 now asks, and end-to-end flows
+  close the onboarding, absence and bank holiday dialogs and the profile's confirmation each
+  way, check where the confirmation's focus starts and that nothing but its confirming
+  action confirms (`b0960ea`). The default button's comment said Return pressed it, and
+  nothing did; Return does now, with a flow that holds it (`11255e7`).
+- **Labels.** A label no longer tied to its field passed too: no test read a field's name.
+  The flows now read every visible field's name from the browser's accessibility tree, a
+  placeholder not counting. They found no dialog with a name at all (`b0960ea`), seven
+  fields on the admin pages with none (`77ff86e`), and the absence's time fields no longer
+  read with their time zone once it left their labels (`e04d0f2`).
+- **A Done-when that contradicted its own section.** The spec's grep for
+  `border-border-strong` allowed only swatches, the theme control and the scroll buttons,
+  while its section C kept the popovers' and selects' panels outlined. The build followed C,
+  so the grep found what the spec had asked for. A check written as a list of exceptions has
+  to be read against the sections it checks; the owner accepted the panels
+  ([ADR 0028](decisions/0028-dialog-keys-and-checks-after-review.md)).
+- **"Set up profile" moving as the font arrives.** UI-13's flow ran only once a profile
+  existed, so the one control shown before never was measured; a flow before onboarding now
+  measures it (`4c6a322`).
+
+The review also found text drawn in a faded token no contrast pair checks, now refused by
+the contrast test (`82c4eb1`), and the source list's current section lost under forced
+colors (`1861608`). The owner's decisions are
+[ADR 0028](decisions/0028-dialog-keys-and-checks-after-review.md).
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

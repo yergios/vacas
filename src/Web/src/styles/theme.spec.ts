@@ -7,6 +7,14 @@ import grid from "@/components/CalendarGrid.vue?raw";
 
 import css from "./theme.css?raw";
 
+// Every component's and module's own text, for the classes that draw text: a token at less
+// than full strength is a color the contrast test below never checked.
+const SOURCES = import.meta.glob<string>(["@/**/*.{vue,ts}", "!@/**/*.spec.ts"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
 type Mode = "light" | "dark";
 type Pair = Record<Mode, string>;
 
@@ -161,6 +169,16 @@ function shortfalls(pairs: [Drawn, Drawn[]][], minimum: number): string[] {
   return found;
 }
 
+/** Every text color in `sources` given with an opacity modifier (`text-secondary/70`), as
+ * "file: class". The contrast pairs above are the tokens at full strength; a fainter one is
+ * a color no pair checks. A line height (`text-sm/6`) names no token and is not one. */
+function fainterText(sources: Record<string, string>): string[] {
+  const fainter = new RegExp(`\\btext-(?:${TOKENS.join("|")})/[\\w.\\[\\]]+`, "g");
+  return Object.entries(sources).flatMap(([file, source]) =>
+    [...source.matchAll(fainter)].map((m) => `${file.replace(/^.*\/src\//, "")}: ${m[0]}`),
+  );
+}
+
 describe("theme.css", () => {
   it("[UI-13] defines every color as a literal light and dark pair", () => {
     expect(TOKENS.filter((token) => pairOf(css, token) === null)).toEqual([]);
@@ -204,6 +222,16 @@ describe("theme.css", () => {
 
   it("[UI-13] gives text 4.5:1 on every surface it is placed on, in both modes", () => {
     expect(shortfalls(TEXT, 4.5)).toEqual([]);
+  });
+
+  it("[UI-13] draws no text in a token made fainter, which the pairs above would not hold", () => {
+    expect(fainterText(SOURCES)).toEqual([]);
+    expect(
+      fainterText({
+        "a.vue": `<span class="text-secondary/70">x</span><b class="hover:text-ink/50 text-ink">y</b>`,
+        "b.ts": `const ok = "text-secondary bg-ink/8 text-sm/6";`,
+      }),
+    ).toEqual(["a.vue: text-secondary/70", "a.vue: text-ink/50"]);
   });
 
   it("[UI-13] gives absence fills, input outlines and today's marker 3:1, in both modes", () => {

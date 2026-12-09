@@ -171,7 +171,7 @@
                    "drag to reorder" while a search had the drag disabled would be
                    advertising something the drop then silently ignores. -->
               <span
-                class="drag-grip text-secondary/40 select-none text-xs leading-none shrink-0"
+                class="drag-grip text-secondary select-none text-xs leading-none shrink-0"
                 data-tooltip="Drag to reorder"
                 >⠿</span
               >

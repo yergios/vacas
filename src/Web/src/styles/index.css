@@ -136,9 +136,10 @@
 
   /* The row of buttons that ends a form or a dialog: right-aligned, in Mac order, Cancel
      before the default action. A destructive action beside a default one stands apart at
-     the left edge, whether it is in the row itself or in the element that carries its
-     tooltip. One that is the row's last is the action a confirmation asks about, and stays
-     where the default action would be, as a Mac's alerts have it. */
+     the left edge. One that is the row's last is the action a confirmation asks about, and
+     stays where the default action would be, as a Mac's alerts have it
+     (docs/decisions/0028). A destructive action is never wrapped for a tooltip, so only
+     one in the row itself is looked for. */
   .form-actions {
     display: flex;
     align-items: center;
@@ -148,8 +149,7 @@
   .form-actions .btn {
     min-width: 5.5rem;
   }
-  .form-actions > .btn-destructive:not(:last-child),
-  .form-actions > :has(> .btn-destructive):not(:last-child) {
+  .form-actions > .btn-destructive:not(:last-child) {
     margin-right: auto;
   }
 
@@ -264,8 +264,9 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible,
-  /* A <button> standing in for a select (RegionFilterSelect): it looks like one, so it
-     focuses like one. */
+  /* A control standing in for a select: RegionFilterSelect's <button>, which looks like
+     one and so focuses like one, and RegionSelect's <input>, which the rule above already
+     matches. */
   .select-trigger:focus-visible {
     /* Transparent rather than none: forced-colors mode repaints this outline in a system
        colour, and drops the box-shadow below entirely. Removing it outright would leave

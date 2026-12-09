@@ -356,6 +356,12 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   colors, absence fills and their hatch, bank holiday columns and the viewer's own row must
   stay visible. The header and the calendar's toolbar must not move when the web font
   arrives ([0025](docs/decisions/0025-look-adjustments-after-review.md)). `[test]`
+- **UI-14** A dialog must close with Escape, its ×, its backdrop, and its Cancel where it has
+  one, and must be named by its title. Return in one of its fields other than a textarea
+  must press its default button when that is enabled. A confirmation must open with the
+  focus on Cancel, and its Cancel must not confirm. Every visible field on the profile, the
+  admin pages and in dialogs must have an accessible name
+  ([0028](docs/decisions/0028-dialog-keys-and-checks-after-review.md)). `[test]`
 
 ## OBS: Telemetry
 
@@ -464,4 +470,6 @@ fails when a listed requirement gains a reference, so that list only shrinks.
    what `master` does once pending change specs are done.
 3. A decision with alternatives worth remembering also gets a decision record.
 
-Pending change specs, to be built in this order: none.
+Pending change specs, to be built in this order: none. The fixes to
+[0009](docs/specs/0009-the-look-for-dialogs-forms-admin-and-profile.md) add the tests of
+UI-14.

@@ -1,6 +1,7 @@
 # 26. Shared controls, and the look carried to dialogs, forms, admin and the profile
 
-- Status: Accepted
+- Status: Accepted, amended by [0028](0028-dialog-keys-and-checks-after-review.md) (a
+  confirmation's destructive action stays rightmost; Return presses the default button)
 - Date: 2026-12-09
 - Change spec: [0009](../specs/0009-the-look-for-dialogs-forms-admin-and-profile.md)
 - Amends: [0025](0025-look-adjustments-after-review.md) (the viewer's own row is tinted with

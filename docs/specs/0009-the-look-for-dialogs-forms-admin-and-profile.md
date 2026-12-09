@@ -1,6 +1,17 @@
 # 0009. The look carried to dialogs, forms, the admin pages and the profile
 
 - Status: Done
+- Amended after its review by [ADR 0028](../decisions/0028-dialog-keys-and-checks-after-review.md)
+  and the fixes that followed (2026-12-09):
+  - accepted as built: the panels of the popovers and selects keep their `border-strong`
+    outline, as C says, so the "Done when" grep finds them too; the large dialog is
+    `max-w-xl`; the admin pages and the profile have the header's side padding, and the
+    profile scrolls on its own;
+  - B, D: a `.btn-destructive` goes to the left of `.form-actions` unless it is the row's
+    last button, a confirmation's confirming action;
+  - D: Return in a dialog's field presses its enabled default button, and the tests of
+    UI-14 (added) hold how dialogs close, their names, a confirmation's focus and every
+    field's accessible name.
 - Date: 2026-12-09
 - Requirements added or changed: none. UI-13 already requires 3:1 for every fill on bank
   holiday columns, which the viewer's own row does not yet meet in dark mode; A makes it

@@ -471,11 +471,12 @@ function isoOf(date) {
 }
 
 /** What a color token of theme.css comes to on screen now, as the browser reports a
- * computed color: light-dark() resolved for the mode in effect. Set through CSSOM, which the
- * shell's style-src allows. */
+ * computed color: light-dark() resolved for the mode in effect, and not replaced under
+ * forced colors. Set through CSSOM, which the shell's style-src allows. */
 function tokenColor(token) {
   return page.evaluate(`(() => {
     const probe = document.createElement("div");
+    probe.style.forcedColorAdjust = "none";
     probe.style.color = "var(--color-${token})";
     document.body.append(probe);
     const color = getComputedStyle(probe).color;
@@ -536,6 +537,139 @@ test(
       );
     } finally {
       for (const id of created) await api(APP_URL, `api/bank-holidays/${id}`, { method: "DELETE" });
+      await setOwnRegion(null);
+    }
+  }),
+);
+
+/** Adds an absence of the signed-in member's and returns its id. */
+async function addOwnAbsence(absence) {
+  const { status, body } = await api(APP_URL, "api/absences", {
+    method: "POST",
+    body: JSON.stringify(absence),
+  });
+  assert.equal(status, 201, `adding ${JSON.stringify(absence)}`);
+  return body.id;
+}
+
+/** `count` weekdays of this year, two days apart or more and none of them today: dates for
+ * seeded absences that each come out as a run of its own. */
+function spacedWeekdays(count) {
+  const today = isoOf(new Date());
+  const found = [];
+  for (const d = new Date(new Date().getFullYear(), 1, 1); found.length < count; d.setDate(d.getDate() + 2))
+    if (d.getDay() !== 0 && d.getDay() !== 6 && isoOf(d) !== today) found.push(isoOf(d));
+  return found;
+}
+
+/** How the day `iso` of this year is drawn: the run in your own row there and the column
+ * under it, each as its computed style says, and your own row's overlay. Found by position,
+ * since the grid places everything by its geometry: the day's header gives the column, your
+ * row's overlay the row. */
+function drawnOn(iso) {
+  return page.evaluate(`(() => {
+    const [y, m, d] = ${JSON.stringify(iso)}.split("-").map(Number);
+    const index = Math.round((new Date(y, m - 1, d) - new Date(y, 0, 1)) / 86400000);
+    const header = document.querySelectorAll("[role=columnheader]")[1 + index].getBoundingClientRect();
+    const mine = document.querySelector(".calendar-mine");
+    const x = header.left + header.width / 2;
+    const y0 = mine.getBoundingClientRect().top + mine.getBoundingClientRect().height / 2;
+    const at = (selector) => [...document.querySelectorAll(selector)].find((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left <= x && x <= r.right && r.top <= y0 && y0 <= r.bottom;
+    });
+    const style = (e) => {
+      if (!e) return null;
+      const s = getComputedStyle(e);
+      return {
+        classes: e.className,
+        label: e.getAttribute("aria-label"),
+        backgroundColor: s.backgroundColor,
+        backgroundImage: s.backgroundImage,
+        borderColor: s.borderTopColor,
+        borderStyle: s.borderTopStyle,
+        outline: s.outlineStyle === "none" ? 0 : parseFloat(s.outlineWidth),
+        outlineColor: s.outlineColor,
+      };
+    };
+    return {
+      run: style(at(".calendar-row [role=gridcell]")),
+      // The day columns are the body's first children, before its lines and overlays.
+      column: style(at(".calendar-body > div")),
+      mine: style(mine),
+    };
+  })()`);
+}
+
+test(
+  "[UI-13] under forced colors, fills, the hatch, holiday columns and your own row stay visible",
+  flow(async () => {
+    const [solid, hatched, holiday] = spacedWeekdays(3);
+    const seeded = [];
+    let holidayId;
+    await setOwnRegion("FR");
+    try {
+      seeded.push(await addOwnAbsence({ startDate: solid, endDate: solid, type: "Vacation" }));
+      seeded.push(
+        await addOwnAbsence({
+          startDate: hatched,
+          endDate: hatched,
+          type: "Appointment",
+          startTime: "09:00:00",
+          endTime: "10:00:00",
+        }),
+      );
+      // In a region that is not yours, so your run would stay painted through it.
+      const { status, body } = await api(APP_URL, "api/bank-holidays", {
+        method: "POST",
+        body: JSON.stringify({ region: "FR", date: holiday, name: "E2E Holiday" }),
+      });
+      assert.equal(status, 201, "adding the holiday");
+      holidayId = body.id;
+
+      await openCalendar();
+      await page.waitFor(`document.querySelectorAll(".calendar-row .absence-vacation").length > 0`, {
+        what: "the seeded absences drawn",
+      });
+      await page.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "forced-colors", value: "active" }],
+      });
+      try {
+        assert.equal(await page.evaluate(`matchMedia("(forced-colors: active)").matches`), true);
+        const [vacation, appointment, holidayTint] = [
+          await tokenColor("absence-vacation"),
+          await tokenColor("absence-appointment"),
+          await tokenColor("holiday"),
+        ];
+
+        const run = (await drawnOn(solid)).run;
+        assert.equal(run?.backgroundColor, vacation, "a whole-day run lost its color");
+        assert.ok(run.outline >= 1, "a whole-day run has no outline");
+
+        const part = (await drawnOn(hatched)).run;
+        assert.ok(part?.backgroundImage.includes(appointment), "a hatched run lost its hatch");
+        assert.ok(part.outline >= 1, "a hatched run has no outline");
+
+        const { column, mine } = await drawnOn(holiday);
+        assert.equal(column?.backgroundColor, holidayTint, "a holiday column lost its color");
+        assert.ok(column.outline >= 1, "a holiday column has no outline");
+        assert.ok(mine.outline >= 1, "your own row has no outline");
+        assert.notEqual(mine.outlineColor, "rgba(0, 0, 0, 0)", "your own row's outline is transparent");
+
+        // The legend's swatches, drawn by the same classes as the runs.
+        const swatches = await page.evaluate(`[...document.querySelectorAll(
+          ":is(.absence-vacation, .absence-other, .absence-appointment, .absence-hatch, .bg-holiday):not(.calendar-row *, .calendar-body > *, [role=columnheader])"
+        )].map((e) => ({ classes: e.className, outline: getComputedStyle(e).outlineStyle,
+          adjust: getComputedStyle(e).forcedColorAdjust }))`);
+        assert.ok(swatches.length >= 5, "the legend's swatches are not there");
+        for (const { classes, outline, adjust } of swatches)
+          assert.deepEqual({ outline, adjust }, { outline: "solid", adjust: "none" }, classes);
+      } finally {
+        await page.send("Emulation.setEmulatedMedia", { features: [] });
+      }
+    } finally {
+      for (const id of seeded) await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+      if (holidayId) await api(APP_URL, `api/bank-holidays/${holidayId}`, { method: "DELETE" });
       await setOwnRegion(null);
     }
   }),

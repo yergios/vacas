@@ -70,6 +70,25 @@
       transparent 2px 5px
     );
   }
+
+  /* Under forced colors (Windows High Contrast and the like) the browser replaces author
+     backgrounds with the system's, and every fill and hatch would vanish, leaving the type
+     only in tooltips and accessible names. They keep their own colors instead, and a 1 px
+     outline in the system's text color gives each an edge against whatever background the
+     system's theme has (UI-13, docs/decisions/0025). The bank holiday tint does the same,
+     on the grid's columns and headers and on the swatches that stand for it. Inset, so a
+     run's outline stays inside its own column. */
+  @media (forced-colors: active) {
+    .absence-vacation,
+    .absence-appointment,
+    .absence-other,
+    .absence-hatch,
+    .bg-holiday {
+      forced-color-adjust: none;
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+  }
 }
 
 /* Every text field focuses the same way: its border becomes a solid 2px in ink. Set here

@@ -1106,6 +1106,16 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
   background: color-mix(in srgb, var(--color-ink) 6%, transparent);
 }
 
+/* Under forced colors the tint is dropped with every other author background, so the row
+   is outlined in a system color instead (UI-13, docs/decisions/0025). Inset, so the line
+   stays on the row and does not cover its neighbours' fills. */
+@media (forced-colors: active) {
+  .calendar-mine {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 /* The resize grip is a wide-ish hit target with a hairline of feedback: the line marks the
    edge being dragged without the grip itself having to be that visible at rest. Drawn on
    top of the column's own right-hand divider (the corner cell's shadow) rather than beside

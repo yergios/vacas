@@ -357,6 +357,39 @@ test(
   }),
 );
 
+test(
+  "[UI-12] Light chosen against a dark system is light, and still after a reload",
+  flow(async () => {
+    await page.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "dark" }],
+    });
+    try {
+      await openCalendar();
+      // Followed while nothing is chosen, so the choice below is what overrides it.
+      assert.equal((await page.evaluate(themeState)).background, DARK_BACKGROUND);
+
+      await page.click(themeButton, { text: "Light" });
+      await page.waitFor(`document.documentElement.dataset.theme === "light"`, { what: "light applied" });
+      assert.equal((await page.evaluate(themeState)).background, LIGHT_BACKGROUND);
+
+      await openCalendar();
+      assert.deepEqual(await page.evaluate(themeState), {
+        attribute: "light",
+        stored: JSON.stringify("light"),
+        background: LIGHT_BACKGROUND,
+        pressed: ["Light"],
+      });
+
+      await page.click(themeButton, { text: "System" });
+      await page.waitFor(`!document.documentElement.hasAttribute("data-theme")`, {
+        what: "the choice forgotten",
+      });
+    } finally {
+      await page.send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  }),
+);
+
 /** The header's and the calendar toolbar's controls: where each is, how wide, and whether
  * anything in it runs past its box. The deployment's name is left out: it is as wide as
  * Team:OrgName makes it, and nothing on its side of the header comes after it. Elements
@@ -669,6 +702,126 @@ test(
       }
     } finally {
       for (const id of seeded) await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+      if (holidayId) await api(APP_URL, `api/bank-holidays/${holidayId}`, { method: "DELETE" });
+      await setOwnRegion(null);
+    }
+  }),
+);
+
+/** The four kinds of absence the calendar tells apart, each on a date of `dates`: whether it
+ * is drawn hatched, and the absence to add. */
+function fourKinds(dates) {
+  const hours = { startTime: "09:00:00", endTime: "10:30:00" };
+  return [
+    { type: "Vacation", hatched: false, absence: { type: "Vacation" } },
+    { type: "Other", hatched: false, absence: { type: "Other" } },
+    { type: "Other", hatched: true, absence: { type: "Other", ...hours } },
+    { type: "Appointment", hatched: true, absence: { type: "Appointment", ...hours } },
+  ].map((kind, i) => ({
+    ...kind,
+    date: dates[i],
+    absence: { ...kind.absence, startDate: dates[i], endDate: dates[i] },
+  }));
+}
+
+/** What is wrong with how `drawn` (a computed style, as drawnOn gives it) shows a kind of
+ * absence whose type has the color `color`: nothing, solid in that color, or hatched in it
+ * inside a frame of it with the row showing through. */
+function fillProblems(drawn, color, hatched) {
+  if (!drawn) return ["nothing is drawn"];
+  const problems = [];
+  const gradient = drawn.backgroundImage.startsWith("repeating-linear-gradient(");
+  if (hatched) {
+    if (!gradient || !drawn.backgroundImage.includes(color)) problems.push(`not hatched in ${color}`);
+    if (drawn.backgroundColor !== "rgba(0, 0, 0, 0)") problems.push("the hatch's gaps are filled");
+    if (drawn.borderStyle !== "solid" || drawn.borderColor !== color) problems.push(`no frame in ${color}`);
+  } else {
+    if (gradient) problems.push("hatched");
+    if (drawn.backgroundColor !== color) problems.push(`filled ${drawn.backgroundColor}, not ${color}`);
+  }
+  return problems;
+}
+
+test(
+  "[UI-2] each run is filled in its type's color, solid for a whole day, hatched for part of one",
+  flow(async () => {
+    const kinds = fourKinds(spacedWeekdays(4));
+    const seeded = [];
+    try {
+      for (const kind of kinds) seeded.push(await addOwnAbsence(kind.absence));
+      await openCalendar();
+      await page.waitFor(`document.querySelectorAll(".calendar-row [role=gridcell][class]").length >= 4`, {
+        what: "the seeded absences drawn",
+      });
+      for (const kind of kinds) {
+        const { run } = await drawnOn(kind.date);
+        const color = await tokenColor(`absence-${kind.type.toLowerCase()}`);
+        const what = `${kind.hatched ? "part-day" : "whole-day"} ${kind.type} on ${kind.date}`;
+        assert.deepEqual(fillProblems(run, color, kind.hatched), [], what);
+        assert.match(run.label, new RegExp(`\\b${kind.type}\\b`), `${what}: the type is not in its name`);
+      }
+    } finally {
+      for (const id of seeded) await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
+/** The swatch beside each entry of "Who's off today", opened from the toolbar, as drawnOn
+ * gives a computed style. */
+async function whosOffSwatches() {
+  await openCalendar();
+  await page.click("header button", { text: "Who's off today" });
+  return page.waitFor(
+    `(() => {
+      const items = [...document.querySelectorAll("[aria-modal=true] li")];
+      if (items.length === 0) return null;
+      return items.map((li) => {
+        const s = getComputedStyle(li.querySelector("span"));
+        return {
+          backgroundColor: s.backgroundColor,
+          backgroundImage: s.backgroundImage,
+          borderColor: s.borderTopColor,
+          borderStyle: s.borderTopStyle,
+        };
+      });
+    })()`,
+    { what: "the entries of Who's off today" },
+  );
+}
+
+test(
+  "[UI-5] [UI-2] Who's off today shows each reason with the calendar's swatch for it",
+  flow(async () => {
+    const today = isoOf(new Date());
+    // One kind at a time: the list has each person once, and there is one of us.
+    for (const kind of fourKinds([today, today, today, today])) {
+      const id = await addOwnAbsence(kind.absence);
+      try {
+        const swatches = await whosOffSwatches();
+        assert.equal(swatches.length, 1, "entries in Who's off today");
+        const color = await tokenColor(`absence-${kind.type.toLowerCase()}`);
+        const what = `${kind.hatched ? "part-day" : "whole-day"} ${kind.type}`;
+        assert.deepEqual(fillProblems(swatches[0], color, kind.hatched), [], what);
+      } finally {
+        await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+      }
+    }
+
+    // A bank holiday of your own region today.
+    await setOwnRegion("FR");
+    let holidayId;
+    try {
+      const { status, body } = await api(APP_URL, "api/bank-holidays", {
+        method: "POST",
+        body: JSON.stringify({ region: "FR", date: today, name: "E2E Holiday" }),
+      });
+      assert.equal(status, 201, "adding the holiday");
+      holidayId = body.id;
+      const swatches = await whosOffSwatches();
+      assert.equal(swatches.length, 1, "entries in Who's off today");
+      assert.equal(swatches[0].backgroundColor, await tokenColor("holiday"), "the holiday's swatch");
+      assert.equal(swatches[0].backgroundImage, "none", "the holiday's swatch is hatched");
+    } finally {
       if (holidayId) await api(APP_URL, `api/bank-holidays/${holidayId}`, { method: "DELETE" });
       await setOwnRegion(null);
     }

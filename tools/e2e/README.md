@@ -2,9 +2,10 @@
 
 `flows.test.mjs` runs the app's main flows in a real browser: onboarding, adding, editing
 and deleting an absence from the calendar, what a member with and without permissions is
-offered, choosing light or dark, the header and toolbar holding still as the web font
-arrives, a bank holiday's header in ink, the calendar under forced colors, signing out,
-the API reference, the shell refusing an injected inline script, and signing in and out
+offered, choosing light or dark against either system mode, the header and toolbar holding
+still as the web font arrives, a bank holiday's header in ink, each kind of absence as the
+calendar and "Who's off today" draw it, the calendar under forced colors, signing out, the
+API reference, the shell refusing an injected inline script, and signing in and out
 through an OIDC provider on another origin.
 Every flow fails on any uncaught exception and on any Content-Security-Policy violation it
 does not name as expected; a flow that expects one matches it by what was refused and

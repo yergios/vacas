@@ -2,19 +2,13 @@
   <section>
     <h4>People</h4>
 
-    <div
-      class="grid gap-6 mt-4 items-start"
-      :class="canManagePeople ? 'grid-cols-[3fr_2fr]' : 'grid-cols-1'"
-    >
-      <div class="min-w-0 border border-border rounded-panel p-4">
-        <div class="flex items-center justify-between gap-3 flex-wrap min-h-9">
+    <!-- Side by side only while both fit: each has a basis, and the form wraps under the
+         list below it, with no breakpoint (docs/decisions/0027). -->
+    <div class="flex flex-wrap items-start gap-x-10 gap-y-8 mt-4">
+      <div class="min-w-0 flex-[3_1_36rem]">
+        <div class="flex items-center justify-between gap-3 flex-wrap min-h-(--control-h)">
           <div class="flex items-center gap-3 flex-wrap">
-            <input
-              v-model="search"
-              type="text"
-              placeholder="Search by name…"
-              class="h-9 w-56 border border-border-strong rounded-control px-3 text-sm bg-background"
-            />
+            <input v-model="search" type="text" placeholder="Search by name…" class="field w-56" />
             <RegionFilterSelect
               id="peopleRegionFilter"
               v-model="regionFilter"
@@ -30,88 +24,90 @@
           Loading…
         </p>
 
-        <table v-else-if="people.length > 0" class="w-full text-sm mt-3">
-          <thead>
-            <tr class="text-left text-xs font-semibold text-secondary border-b border-border">
-              <th class="py-2 pr-2">
-                <SortButton
-                  :active="sortBy === 'name'"
-                  :descending="descending"
-                  label="Person"
-                  @toggle="toggleSort('name')"
-                  >Person</SortButton
-                >
-              </th>
-              <th class="py-2 pr-2">
-                <SortButton
-                  :active="sortBy === 'username'"
-                  :descending="descending"
-                  label="Username"
-                  @toggle="toggleSort('username')"
-                  >Username</SortButton
-                >
-              </th>
-              <th class="py-2 pr-2">
-                <SortButton
-                  :active="sortBy === 'homeCity'"
-                  :descending="descending"
-                  label="Home city"
-                  @toggle="toggleSort('homeCity')"
-                  >Home city</SortButton
-                >
-              </th>
-              <th v-if="canReadReports" class="py-2 pr-2 text-center">
-                <SortButton
-                  :active="sortBy === 'vacation'"
-                  :descending="descending"
-                  label="Vacation"
-                  @toggle="toggleSort('vacation')"
-                  >Vacation</SortButton
-                >
-              </th>
-              <th v-if="canReadReports" class="py-2 pr-2 text-center">
-                <SortButton
-                  :active="sortBy === 'other'"
-                  :descending="descending"
-                  label="Other"
-                  @toggle="toggleSort('other')"
-                  >Other</SortButton
-                >
-              </th>
-              <th class="py-2 pr-2"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="person in people" :key="person.id" class="border-b border-border">
-              <td class="py-2 pr-2">{{ person.displayName ?? person.username }}</td>
-              <td class="py-2 pr-2 text-secondary">{{ person.username }}</td>
-              <td class="py-2 pr-2 text-secondary">{{ regionLabel(person.homeCity) }}</td>
-              <td v-if="canReadReports" class="py-2 pr-2 text-center text-secondary">
-                {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.vacationDays ?? 0) }}
-              </td>
-              <td v-if="canReadReports" class="py-2 pr-2 text-center text-secondary">
-                {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.otherDays ?? 0) }}
-              </td>
-              <td v-if="canManagePeople" class="py-2 pr-2 text-right whitespace-nowrap">
-                <button
-                  type="button"
-                  class="text-xs font-semibold text-ink underline"
-                  @click="startEdit(person)"
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  class="text-xs font-semibold text-error hover:opacity-70 transition-opacity ml-3"
-                  :disabled="deletingId === person.id"
-                  @click="personToDelete = person"
-                >
-                  {{ deletingId === person.id ? "Deleting…" : "Delete" }}
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-else-if="people.length > 0" class="list-table mt-3">
+          <table class="text-sm">
+            <thead>
+              <tr>
+                <th>
+                  <SortButton
+                    :active="sortBy === 'name'"
+                    :descending="descending"
+                    label="Person"
+                    @toggle="toggleSort('name')"
+                    >Person</SortButton
+                  >
+                </th>
+                <th>
+                  <SortButton
+                    :active="sortBy === 'username'"
+                    :descending="descending"
+                    label="Username"
+                    @toggle="toggleSort('username')"
+                    >Username</SortButton
+                  >
+                </th>
+                <th>
+                  <SortButton
+                    :active="sortBy === 'homeCity'"
+                    :descending="descending"
+                    label="Home city"
+                    @toggle="toggleSort('homeCity')"
+                    >Home city</SortButton
+                  >
+                </th>
+                <th v-if="canReadReports" class="num">
+                  <SortButton
+                    :active="sortBy === 'vacation'"
+                    :descending="descending"
+                    label="Vacation"
+                    @toggle="toggleSort('vacation')"
+                    >Vacation</SortButton
+                  >
+                </th>
+                <th v-if="canReadReports" class="num">
+                  <SortButton
+                    :active="sortBy === 'other'"
+                    :descending="descending"
+                    label="Other"
+                    @toggle="toggleSort('other')"
+                    >Other</SortButton
+                  >
+                </th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="person in people" :key="person.id">
+                <td>{{ person.displayName ?? person.username }}</td>
+                <td class="text-secondary">{{ person.username }}</td>
+                <td class="text-secondary">{{ regionLabel(person.homeCity) }}</td>
+                <td v-if="canReadReports" class="num text-secondary">
+                  {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.vacationDays ?? 0) }}
+                </td>
+                <td v-if="canReadReports" class="num text-secondary">
+                  {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.otherDays ?? 0) }}
+                </td>
+                <td v-if="canManagePeople" class="text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    class="text-xs font-semibold text-ink underline"
+                    @click="startEdit(person)"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="text-xs font-semibold text-error hover:opacity-70 transition-opacity ml-3"
+                    :disabled="deletingId === person.id"
+                    @click="personToDelete = person"
+                  >
+                    {{ deletingId === person.id ? "Deleting…" : "Delete" }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <p v-else class="text-sm text-secondary mt-3">No people yet.</p>
 
         <!-- Real, server-side pagination, not just a display slice: `people` here is only
@@ -119,18 +115,13 @@
              change - see loadPage below. Only shown once there's a second page, so a small
              team never sees it. -->
         <div v-if="total > PEOPLE_PAGE_SIZE" class="flex items-center justify-end gap-3 mt-3">
-          <button
-            type="button"
-            class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
-            :disabled="page === 1 || pageLoading"
-            @click="page--"
-          >
+          <button type="button" class="btn" :disabled="page === 1 || pageLoading" @click="page--">
             ‹ Prev
           </button>
           <span class="text-sm text-secondary">Page {{ page }} of {{ totalPages }}</span>
           <button
             type="button"
-            class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
+            class="btn"
             :disabled="page === totalPages || pageLoading"
             @click="page++"
           >
@@ -139,79 +130,70 @@
         </div>
       </div>
 
-      <div v-if="canManagePeople" class="min-w-0 border border-border rounded-panel p-4 mr-8">
-        <h5>{{ editingId ? "Edit person" : "Add person" }}</h5>
-        <div class="grid grid-cols-1 gap-3 mt-3">
-          <div v-if="!editingId" class="flex flex-col gap-1.5">
-            <label class="text-xs font-semibold text-secondary"
+      <div v-if="canManagePeople" class="min-w-0 flex-[2_1_20rem]">
+        <h5 class="text-sm">{{ editingId ? "Edit person" : "Add person" }}</h5>
+        <div class="form-grid mt-3">
+          <template v-if="!editingId">
+            <label for="adminUsername"
               >Username<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
             >
             <input
+              id="adminUsername"
               v-model="form.username"
               type="text"
               maxlength="100"
               placeholder="e.g. jdoe"
-              class="border border-border-strong rounded-control px-3 py-2"
+              class="field"
             />
-          </div>
-          <div v-if="!editingId" class="flex flex-col gap-1.5">
-            <label class="text-xs font-semibold text-secondary">First name</label>
+            <label for="adminFirstName">First name</label>
             <input
+              id="adminFirstName"
               v-model="form.firstName"
               type="text"
               maxlength="100"
               placeholder="e.g. Jane"
-              class="border border-border-strong rounded-control px-3 py-2"
+              class="field"
             />
-          </div>
-          <div v-if="!editingId" class="flex flex-col gap-1.5">
-            <label class="text-xs font-semibold text-secondary">Last name</label>
+            <label for="adminLastName">Last name</label>
             <input
+              id="adminLastName"
               v-model="form.lastName"
               type="text"
               maxlength="100"
               placeholder="e.g. Doe"
-              class="border border-border-strong rounded-control px-3 py-2"
+              class="field"
             />
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-semibold text-secondary"
-              >Display name<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
-            >
-            <input
-              v-model="form.displayName"
-              type="text"
-              maxlength="100"
-              placeholder="e.g. Jane D."
-              class="border border-border-strong rounded-control px-3 py-2"
-            />
-          </div>
+          </template>
+          <label for="adminDisplayName"
+            >Display name<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+          >
+          <input
+            id="adminDisplayName"
+            v-model="form.displayName"
+            type="text"
+            maxlength="100"
+            placeholder="e.g. Jane D."
+            class="field"
+          />
           <!-- Keyed so switching to another person, or back to the blank form, rebuilds
                the picker around their region instead of keeping the last one's. -->
           <RegionPicker :key="editingId ?? 'new'" v-model="form.homeCity" id-prefix="admin" />
-        </div>
 
-        <AppAlert v-if="formError" class="mt-3">
-          {{ formError }}
-        </AppAlert>
+          <AppAlert v-if="formError">
+            {{ formError }}
+          </AppAlert>
 
-        <div class="flex gap-3 mt-4">
-          <button
-            type="button"
-            class="bg-ink text-background border border-transparent rounded-control px-4 py-2 text-sm transition-colors hover:bg-ink/85 disabled:opacity-40 disabled:hover:bg-ink"
-            :disabled="!canSubmitForm || submittingForm"
-            @click="submitForm"
-          >
-            {{ submittingForm ? "Saving…" : editingId ? "Save changes" : "Add person" }}
-          </button>
-          <button
-            v-if="editingId"
-            type="button"
-            class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors"
-            @click="cancelEdit"
-          >
-            Cancel
-          </button>
+          <div class="form-actions">
+            <button v-if="editingId" type="button" class="btn" @click="cancelEdit">Cancel</button>
+            <button
+              type="button"
+              class="btn btn-default"
+              :disabled="!canSubmitForm || submittingForm"
+              @click="submitForm"
+            >
+              {{ submittingForm ? "Saving…" : editingId ? "Save changes" : "Add person" }}
+            </button>
+          </div>
         </div>
       </div>
     </div>

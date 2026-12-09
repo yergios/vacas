@@ -1,16 +1,15 @@
 <template>
-  <div class="h-full min-h-0 flex gap-8">
-    <nav class="w-44 shrink-0 flex flex-col gap-1">
+  <div class="h-full min-h-0 flex gap-8 px-6">
+    <!-- A source list, as on a Mac: the current section is inverted, never a pill. -->
+    <nav
+      class="w-44 shrink-0 flex flex-col gap-px p-1.5 bg-sidebar border border-border rounded-panel"
+    >
       <RouterLink
         v-for="item in navItems"
         :key="item.path"
         :to="`/admin/${item.path}`"
-        class="text-sm px-3 py-2 rounded-control transition-colors flex items-center justify-between gap-2"
-        :class="
-          isActive(item.path)
-            ? 'bg-surface text-ink font-semibold'
-            : 'text-secondary hover:text-ink hover:bg-surface/60'
-        "
+        class="text-sm px-2.5 py-1 rounded-control transition-colors flex items-center justify-between gap-2"
+        :class="isActive(item.path) ? 'bg-ink text-background' : 'text-ink hover:bg-ink/8'"
       >
         {{ item.label }}
       </RouterLink>

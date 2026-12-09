@@ -7,11 +7,7 @@
     </p>
 
     <div class="flex items-center gap-3 mt-3">
-      <input
-        v-model.number="syncYear"
-        type="number"
-        class="h-10 border border-border-strong rounded-control px-3 w-28"
-      />
+      <input v-model.number="syncYear" type="number" class="field w-28" />
       <RegionSelect
         id="bankHolidaySyncRegion"
         v-model="syncRegion"
@@ -20,12 +16,7 @@
         placeholder="Search regions…"
         class="w-64"
       />
-      <button
-        type="button"
-        class="h-10 bg-ink text-background border border-transparent rounded-control px-4 text-sm transition-colors hover:bg-ink/85 disabled:opacity-40 disabled:hover:bg-ink"
-        :disabled="syncing"
-        @click="handleSync"
-      >
+      <button type="button" class="btn btn-default" :disabled="syncing" @click="handleSync">
         {{ syncing ? "Syncing…" : "Sync" }}
       </button>
     </div>

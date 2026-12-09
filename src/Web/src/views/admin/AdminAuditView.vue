@@ -6,46 +6,30 @@
       thing it happened to is gone. Notes are never recorded.
     </p>
 
-    <div class="border border-border rounded-panel p-4 mt-4">
-      <div class="flex items-center gap-3 flex-wrap min-h-9">
-        <input
-          v-model="search"
-          type="text"
-          placeholder="Search by user…"
-          class="h-9 w-56 border border-border-strong rounded-control px-3 text-sm bg-background"
-        />
-        <select
-          v-model="actionFilter"
-          class="h-9 border border-border-strong rounded-control px-2 text-sm bg-background"
-        >
-          <option value="">All actions</option>
-          <option v-for="action in AUDIT_ACTIONS" :key="action" :value="action">
-            {{ action }}
-          </option>
-        </select>
-        <div class="flex items-center gap-2">
-          <input
-            v-model="fromDate"
-            type="date"
-            class="h-9 border border-border-strong rounded-control px-3 text-sm bg-background"
-          />
-          <span class="text-secondary text-sm">–</span>
-          <input
-            v-model="toDate"
-            type="date"
-            class="h-9 border border-border-strong rounded-control px-3 text-sm bg-background"
-          />
-        </div>
+    <div class="flex items-center gap-3 flex-wrap min-h-(--control-h) mt-4">
+      <input v-model="search" type="text" placeholder="Search by user…" class="field w-56" />
+      <select v-model="actionFilter" class="field">
+        <option value="">All actions</option>
+        <option v-for="action in AUDIT_ACTIONS" :key="action" :value="action">
+          {{ action }}
+        </option>
+      </select>
+      <div class="flex items-center gap-2">
+        <input v-model="fromDate" type="date" class="field" />
+        <span class="text-secondary text-sm">–</span>
+        <input v-model="toDate" type="date" class="field" />
       </div>
+    </div>
 
-      <p v-if="auditLoading && auditEntries.length === 0" class="text-sm text-secondary mt-3">
-        Loading…
-      </p>
+    <p v-if="auditLoading && auditEntries.length === 0" class="text-sm text-secondary mt-3">
+      Loading…
+    </p>
 
-      <table v-else-if="auditEntries.length > 0" class="w-full mt-3 text-sm">
+    <div v-else-if="auditEntries.length > 0" class="list-table mt-3">
+      <table class="text-sm">
         <thead>
-          <tr class="text-left text-xs font-semibold text-secondary border-b border-border">
-            <th class="py-2 pr-2 whitespace-nowrap">
+          <tr>
+            <th class="whitespace-nowrap">
               <SortButton
                 :active="sortBy === 'occurredAt'"
                 :descending="descending"
@@ -54,7 +38,7 @@
                 >When ({{ timeZone }})</SortButton
               >
             </th>
-            <th class="py-2 pr-2">
+            <th>
               <SortButton
                 :active="sortBy === 'actor'"
                 :descending="descending"
@@ -63,7 +47,7 @@
                 >Who</SortButton
               >
             </th>
-            <th class="py-2 pr-2">
+            <th>
               <SortButton
                 :active="sortBy === 'action'"
                 :descending="descending"
@@ -72,44 +56,39 @@
                 >Action</SortButton
               >
             </th>
-            <th class="py-2 pr-2">What</th>
+            <th>What</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="entry in auditEntries" :key="entry.id" class="border-b border-border">
-            <td class="py-2 pr-2 text-secondary whitespace-nowrap">
+          <tr v-for="entry in auditEntries" :key="entry.id">
+            <td class="text-secondary whitespace-nowrap">
               {{ formatOccurredAt(entry.occurredAt) }}
             </td>
-            <td class="py-2 pr-2">{{ entry.actor }}</td>
-            <td class="py-2 pr-2 text-secondary">{{ entry.action }}</td>
-            <td class="py-2 pr-2">
+            <td>{{ entry.actor }}</td>
+            <td class="text-secondary">{{ entry.action }}</td>
+            <td>
               {{ entry.target }}
               <span v-if="entry.details" class="text-secondary">— {{ entry.details }}</span>
             </td>
           </tr>
         </tbody>
       </table>
-      <p v-else class="text-sm text-secondary mt-3">Nothing has happened yet.</p>
+    </div>
+    <p v-else class="text-sm text-secondary mt-3">Nothing has happened yet.</p>
 
-      <div v-if="total > AUDIT_PAGE_SIZE" class="flex items-center justify-end gap-3 mt-3">
-        <button
-          type="button"
-          class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
-          :disabled="page === 1 || auditLoading"
-          @click="page--"
-        >
-          ‹ Prev
-        </button>
-        <span class="text-sm text-secondary">Page {{ page }} of {{ totalPages }}</span>
-        <button
-          type="button"
-          class="text-sm bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
-          :disabled="page === totalPages || auditLoading"
-          @click="page++"
-        >
-          Next ›
-        </button>
-      </div>
+    <div v-if="total > AUDIT_PAGE_SIZE" class="flex items-center justify-end gap-3 mt-3">
+      <button type="button" class="btn" :disabled="page === 1 || auditLoading" @click="page--">
+        ‹ Prev
+      </button>
+      <span class="text-sm text-secondary">Page {{ page }} of {{ totalPages }}</span>
+      <button
+        type="button"
+        class="btn"
+        :disabled="page === totalPages || auditLoading"
+        @click="page++"
+      >
+        Next ›
+      </button>
     </div>
   </section>
 </template>

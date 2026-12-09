@@ -582,6 +582,25 @@ test(
 );
 
 test(
+  "[UI-14] every field on the admin pages has a name",
+  flow(async () => {
+    // Each page, and a field that shows it has finished loading.
+    const pages = {
+      people: "#adminRegion",
+      audit: "input[type=date]",
+      "bank-holidays": "#bankHolidaySyncRegion",
+    };
+    for (const [path, loaded] of Object.entries(pages)) {
+      await page.navigate(new URL(`admin/${path}`, APP_URL).href);
+      await page.waitFor(`document.querySelector(${JSON.stringify(`main ${loaded}`)})`, {
+        what: `the ${path} page`,
+      });
+      await assertFieldsNamed("main", `the ${path} page`);
+    }
+  }),
+);
+
+test(
   "[UI-10] with every permission the admin entry is shown",
   flow(async () => {
     await openCalendar();

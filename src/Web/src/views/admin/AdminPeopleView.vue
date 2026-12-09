@@ -8,7 +8,13 @@
       <div class="min-w-0 flex-[3_1_36rem]">
         <div class="flex items-center justify-between gap-3 flex-wrap min-h-(--control-h)">
           <div class="flex items-center gap-3 flex-wrap">
-            <input v-model="search" type="text" placeholder="Search by name…" class="field w-56" />
+            <input
+              v-model="search"
+              type="text"
+              aria-label="Search people"
+              placeholder="Search by name…"
+              class="field w-56"
+            />
             <RegionFilterSelect
               id="peopleRegionFilter"
               v-model="regionFilter"

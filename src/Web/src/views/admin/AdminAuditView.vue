@@ -7,17 +7,23 @@
     </p>
 
     <div class="flex items-center gap-3 flex-wrap min-h-(--control-h) mt-4">
-      <input v-model="search" type="text" placeholder="Search by user…" class="field w-56" />
-      <select v-model="actionFilter" class="field">
+      <input
+        v-model="search"
+        type="text"
+        aria-label="Search by user"
+        placeholder="Search by user…"
+        class="field w-56"
+      />
+      <select v-model="actionFilter" aria-label="Action" class="field">
         <option value="">All actions</option>
         <option v-for="action in AUDIT_ACTIONS" :key="action" :value="action">
           {{ action }}
         </option>
       </select>
       <div class="flex items-center gap-2">
-        <input v-model="fromDate" type="date" class="field" />
+        <input v-model="fromDate" type="date" aria-label="From" class="field" />
         <span class="text-secondary text-sm">–</span>
-        <input v-model="toDate" type="date" class="field" />
+        <input v-model="toDate" type="date" aria-label="To" class="field" />
       </div>
     </div>
 

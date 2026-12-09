@@ -7,7 +7,11 @@
     </p>
 
     <div class="flex items-center gap-3 mt-3">
-      <input v-model.number="syncYear" type="number" class="field w-28" />
+      <input v-model.number="syncYear" type="number" aria-label="Year" class="field w-28" />
+      <!-- Named for a screen reader only: the row reads as "sync this year, this region"
+           without labels, and RegionSelect's own attributes go to its wrapper, not its
+           field. -->
+      <label for="bankHolidaySyncRegion" class="sr-only">Region</label>
       <RegionSelect
         id="bankHolidaySyncRegion"
         v-model="syncRegion"

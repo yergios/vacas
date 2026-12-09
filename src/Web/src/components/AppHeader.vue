@@ -6,29 +6,37 @@
       </RouterLink>
 
       <div class="flex items-center gap-3">
-        <!-- Text links. The current page is told by weight and a rule under it, never by a
+        <!-- Every control on this side has a fixed width, wide enough for its label in
+             Source Sans 3 and in DejaVu Sans, the widest fallback the checks meet, bold
+             included: as wide as its text, each would change width when the web font
+             replaces the fallback and move everything to its left (UI-13,
+             docs/decisions/0025).
+
+             Text links. The current page is told by weight and a rule under it, never by a
              fill: every link carries the 2 px border, transparent on the others, so none
-             of them moves when the page changes. -->
-        <nav v-if="personStore.person" class="flex items-center gap-5">
+             of them moves when the page changes. The rule is on the text, not the link,
+             so it stays as long as the word. -->
+        <nav v-if="personStore.person" class="flex items-center">
           <RouterLink
             v-for="item in navItems"
             :key="item.to"
             :to="item.to"
-            class="text-sm py-1 border-b-2 transition-colors"
-            :class="
-              isActive(item.to)
-                ? 'border-ink text-ink font-bold'
-                : 'border-transparent text-secondary hover:text-ink'
-            "
+            class="w-15 flex justify-center text-sm transition-colors"
+            :class="isActive(item.to) ? 'text-ink font-bold' : 'text-secondary hover:text-ink'"
           >
-            {{ item.label }}
+            <span
+              class="py-1 border-b-2"
+              :class="isActive(item.to) ? 'border-ink' : 'border-transparent'"
+            >
+              {{ item.label }}
+            </span>
           </RouterLink>
         </nav>
 
         <button
           v-else
           type="button"
-          class="bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 text-sm font-semibold hover:bg-surface transition-colors shrink-0"
+          class="w-36 bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 text-sm font-semibold hover:bg-surface transition-colors shrink-0"
           @click="personStore.ensurePerson()"
         >
           Set up profile
@@ -45,12 +53,13 @@
             v-for="option in THEME_OPTIONS"
             :key="option.value"
             type="button"
-            class="text-sm font-semibold px-2.5 py-1 transition-colors not-first:border-l not-first:border-border-strong first:rounded-l-control last:rounded-r-control"
-            :class="
+            class="text-sm font-semibold px-2.5 py-1 text-center transition-colors not-first:border-l not-first:border-border-strong first:rounded-l-control last:rounded-r-control"
+            :class="[
+              option.width,
               theme === option.value
                 ? 'bg-ink text-background'
-                : 'bg-background text-ink hover:bg-surface'
-            "
+                : 'bg-background text-ink hover:bg-surface',
+            ]"
             :aria-pressed="theme === option.value"
             @click="chooseTheme(option.value)"
           >
@@ -61,7 +70,7 @@
         <!-- Outside the profile check: someone who never set one up can still sign out. -->
         <button
           type="button"
-          class="text-sm font-normal py-1 border-b-2 border-transparent text-secondary hover:text-ink transition-colors shrink-0"
+          class="w-17 text-right text-sm font-normal py-1 border-b-2 border-transparent text-secondary hover:text-ink transition-colors shrink-0"
           @click="onSignOut"
         >
           Sign out
@@ -105,10 +114,12 @@ function isActive(to: string): boolean {
   return route.path === to || route.path.startsWith(`${to}/`);
 }
 
-const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+// Each segment as wide as its own label needs, rather than all as wide as the longest:
+// a fixed width is what keeps the header still, and equal ones would add width for nothing.
+const THEME_OPTIONS: { value: ThemeChoice; label: string; width: string }[] = [
+  { value: "system", label: "System", width: "w-22" },
+  { value: "light", label: "Light", width: "w-17" },
+  { value: "dark", label: "Dark", width: "w-16" },
 ];
 
 // Read once: this header is the only thing that changes the choice, and sign-out, which

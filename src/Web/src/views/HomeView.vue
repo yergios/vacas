@@ -51,9 +51,16 @@
           </div>
 
           <!-- data-perf: the hooks tools/perf/harness.mjs finds these controls by, which
-               stay put when a tooltip or a label is reworded. -->
+               stay put when a tooltip or a label is reworded.
+
+               Both are a fixed width, so the web font's arrival moves nothing after them
+               (UI-13, docs/decisions/0025): Sort's holds its longest option, Filter's a
+               year and a two-digit count of regions, in Source Sans 3 and in DejaVu Sans,
+               the widest fallback the checks meet. Sort cannot run longer; Filter can, with
+               a hundred regions, so it is cut and says it all in its tooltip. -->
           <PopoverButton
             ref="sortPopover"
+            class="w-77"
             :label="`Sort: ${sortLabel}`"
             data-perf="sort"
             :min-width="230"
@@ -74,7 +81,9 @@
 
           <PopoverButton
             ref="regionPopover"
+            class="w-62"
             :label="filterLabel"
+            :data-tooltip="filterLabel === 'Filter' ? undefined : filterLabel"
             data-perf="filter"
             :min-width="260"
           >
@@ -92,9 +101,11 @@
           </PopoverButton>
         </div>
 
+        <!-- Fixed, like Sort and Filter: it sits centred between the two groups, so a width
+             that followed its text would move it as the web font arrives. -->
         <button
           type="button"
-          class="shrink-0 h-9 flex items-center justify-center bg-ink text-background border border-transparent rounded-control px-3 text-sm font-semibold transition-colors hover:bg-ink/85"
+          class="shrink-0 h-9 w-41 flex items-center justify-center bg-ink text-background border border-transparent rounded-control px-3 text-sm font-semibold transition-colors hover:bg-ink/85"
           @click="showWhosOffModal = true"
         >
           Who's off today

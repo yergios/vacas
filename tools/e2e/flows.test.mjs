@@ -357,6 +357,111 @@ test(
   }),
 );
 
+/** The header's and the calendar toolbar's controls: where each is, how wide, and whether
+ * anything in it runs past its box. The deployment's name is left out: it is as wide as
+ * Team:OrgName makes it, and nothing on its side of the header comes after it. Elements
+ * laid out inline are not asked, since their scroll and client widths are always 0. */
+const headerControls = `[...document.querySelectorAll("header :is(a, button, input)")]
+  .filter((e) => !e.matches("header > div > a:first-child"))
+  .map((e) => {
+    const r = e.getBoundingClientRect();
+    return {
+      name: e.textContent.trim() || e.getAttribute("aria-label"),
+      left: r.left,
+      width: r.width,
+      overflowing: [e, ...e.querySelectorAll("*")]
+        .filter((x) => getComputedStyle(x).display !== "inline")
+        .some((x) => x.scrollWidth > x.clientWidth),
+    };
+  })`;
+
+/** Waits for the web font, then runs `fn` with it, and again with the face the page falls
+ * back to until it arrives: the stack's families after the first, set through CSSOM, which
+ * the shell's style-src allows. Returns what each run returned. */
+async function inBothFaces(fn) {
+  const loaded = await page.evaluate(`document.fonts.ready.then(() => [...document.fonts]
+    .some((f) => f.family.replaceAll('"', "") === "Source Sans 3" && f.status === "loaded"))`);
+  assert.ok(loaded, "Source Sans 3 never loaded");
+  const stack = await page.evaluate(`getComputedStyle(document.documentElement).fontFamily`);
+  assert.match(stack, /^"Source Sans 3", /, "the web font is not first in the stack");
+  const webFont = await fn();
+  await page.evaluate(
+    `document.documentElement.style.fontFamily = ${JSON.stringify(stack.slice(stack.indexOf(",") + 1).trim())}`,
+  );
+  try {
+    await page.frames(2);
+    return { webFont, fallback: await fn() };
+  } finally {
+    await page.evaluate(`document.documentElement.style.fontFamily = ""`);
+  }
+}
+
+/** The names of the controls in `controls` whose label runs past their box. */
+const overflowing = (controls) => controls.filter((c) => c.overflowing).map((c) => c.name);
+
+test(
+  "[UI-13] the header and the toolbar do not move when the web font arrives",
+  flow(async () => {
+    await openCalendar();
+    const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
+    const boxes = (controls) => controls.map(({ name, left, width }) => ({ name, left, width }));
+    assert.deepEqual(boxes(fallback), boxes(webFont));
+    assert.deepEqual(overflowing(webFont), [], "labels that do not fit in the web font");
+    assert.deepEqual(overflowing(fallback), [], "labels that do not fit in the fallback face");
+  }),
+);
+
+test(
+  "[UI-13] the Sort and Filter buttons say what they are set to, and every label fits in either face",
+  flow(async () => {
+    await openCalendar();
+    const sortButton = `[data-perf="sort"] > button`;
+    const sortLabel = `document.querySelector(${JSON.stringify(sortButton)}).textContent.trim()`;
+    const initial = await page.evaluate(sortLabel);
+
+    // Each option in turn, so the longest of them is among the labels that have to fit.
+    await page.click(sortButton);
+    const options = await page.evaluate(`[...document.querySelectorAll('[data-perf^="sort-"]')]
+      .map((b) => ({ hook: b.dataset.perf, label: b.lastChild.textContent.trim() }))`);
+    await page.click(sortButton);
+    assert.ok(options.length > 1, "the sort panel offered no options");
+    for (const { hook, label } of options) {
+      await page.click(sortButton);
+      await page.click(`[data-perf="${hook}"]`);
+      await page.waitFor(`${sortLabel} === ${JSON.stringify(`Sort: ${label}`)}`, {
+        what: `the Sort button to say "Sort: ${label}"`,
+      });
+      const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
+      assert.deepEqual([...overflowing(webFont), ...overflowing(fallback)], [], `with "Sort: ${label}"`);
+    }
+    // Back to what it was, which the browser keeps for the flows after this one.
+    await page.click(sortButton);
+    await page.click(`[data-perf="${options.find((o) => initial === `Sort: ${o.label}`).hook}"]`);
+    await page.waitFor(`${sortLabel} === ${JSON.stringify(initial)}`, { what: "the sort put back" });
+
+    // Twelve regions, kept by the browser as a choice in the panel is, and the next year.
+    const filterKey = `${STORAGE_PREFIX}teamRegionFilter`;
+    const regions = Array.from({ length: 12 }, (_, i) => `R${i}`);
+    await page.evaluate(`localStorage.setItem(${JSON.stringify(filterKey)}, ${JSON.stringify(JSON.stringify(regions))})`);
+    try {
+      await page.navigate(APP_URL.href);
+      const filterButton = `[data-perf="filter"] > button`;
+      const filterLabel = `document.querySelector(${JSON.stringify(filterButton)})?.textContent.trim()`;
+      await page.waitFor(`${filterLabel} === "Filter: 12 regions"`, { what: "the region count on Filter" });
+      await page.click(filterButton);
+      await page.click(`button[aria-label="Next year"]`);
+      const next = new Date().getFullYear() + 1;
+      await page.waitFor(`${filterLabel} === "Filter: ${next}, 12 regions"`, {
+        what: "the year and the region count on Filter",
+      });
+      const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
+      assert.deepEqual([...overflowing(webFont), ...overflowing(fallback)], [], `with "Filter: ${next}, 12 regions"`);
+    } finally {
+      await page.evaluate(`localStorage.removeItem(${JSON.stringify(filterKey)})`);
+    }
+  }),
+);
+
 test(
   "[AUTH-8] [UI-9] signing out leaves nothing under the app's storage prefix",
   flow(async () => {

@@ -3,15 +3,21 @@
     <button
       ref="trigger"
       type="button"
-      class="h-9 flex items-center gap-1.5 border border-border-strong rounded-control pl-3 pr-2 text-sm font-semibold text-ink whitespace-nowrap hover:bg-surface transition-colors"
+      class="h-9 w-full flex items-center justify-between gap-1.5 border border-border-strong rounded-control pl-3 pr-2 text-sm font-semibold text-ink whitespace-nowrap hover:bg-surface transition-colors"
       :class="open ? 'bg-surface' : 'bg-background'"
       :aria-expanded="open"
       @click="togglePanel"
     >
       <!-- The control behind this button is out of sight while the panel is closed, so the
            label is where a setting away from its default has to show. The caller writes
-           it: this button says what it is and what it is set to, in words. -->
-      {{ label }}
+           it: this button says what it is and what it is set to, in words.
+
+           The button is as wide as the caller makes this component, never as its label:
+           a label sized by its text would change width when the web font replaces the
+           fallback, and move whatever comes after it (UI-13, docs/decisions/0025). The
+           caller's width holds the longest label in either face; one longer than that is
+           cut with an ellipsis rather than spilling out. -->
+      <span class="truncate">{{ label }}</span>
       <svg
         class="w-4 h-4 text-secondary shrink-0"
         viewBox="0 0 24 24"
@@ -60,8 +66,7 @@ const trigger = ref<HTMLButtonElement | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const open = ref(false);
 
-// The button is as wide as its label, so without a minimum a short one ("Filter") would
-// give a panel too narrow for what it holds.
+// The panel is as wide as the button unless that is too narrow for what it holds.
 const {
   style: panelStyle,
   track: trackPanel,

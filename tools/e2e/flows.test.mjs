@@ -296,7 +296,24 @@ async function assertFieldsNamed(scope, what) {
   assert.deepEqual(unnamed, [], `fields with no name in ${what}`);
 }
 
-// Before onboarding, the one point at which the dev identity has no profile.
+// Before onboarding, the one point at which the dev identity has no profile: the header
+// offers "Set up profile" where the navigation will be.
+test(
+  "[UI-13] before a profile is set up, the header does not move when the web font arrives",
+  flow(async () => {
+    // A rerun against the same database starts from no profile too.
+    await api(APP_URL, "api/people/me", { method: "DELETE" });
+    await page.navigate(APP_URL.href);
+    await page.waitFor(
+      `[...document.querySelectorAll("header button")]
+        .some((b) => b.textContent.trim() === "Set up profile")`,
+      { what: "Set up profile in the header" },
+    );
+    const measured = await assertHeaderHoldsStill();
+    assert.ok(measured.includes("Set up profile"), `measured ${measured}, not Set up profile`);
+  }),
+);
+
 test(
   "[UI-14] the onboarding dialog is named by its title, names its fields, and closes each way it offers",
   flow(async () => {
@@ -782,15 +799,22 @@ async function inBothFaces(fn) {
 /** The names of the controls in `controls` whose label runs past their box. */
 const overflowing = (controls) => controls.filter((c) => c.overflowing).map((c) => c.name);
 
+/** Measures the header's and the toolbar's controls in both faces, asserts that none moves,
+ * changes width or overflows, and returns the names of those measured. */
+async function assertHeaderHoldsStill() {
+  const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
+  const boxes = (controls) => controls.map(({ name, left, width }) => ({ name, left, width }));
+  assert.deepEqual(boxes(fallback), boxes(webFont));
+  assert.deepEqual(overflowing(webFont), [], "labels that do not fit in the web font");
+  assert.deepEqual(overflowing(fallback), [], "labels that do not fit in the fallback face");
+  return webFont.map((c) => c.name);
+}
+
 test(
   "[UI-13] the header and the toolbar do not move when the web font arrives",
   flow(async () => {
     await openCalendar();
-    const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
-    const boxes = (controls) => controls.map(({ name, left, width }) => ({ name, left, width }));
-    assert.deepEqual(boxes(fallback), boxes(webFont));
-    assert.deepEqual(overflowing(webFont), [], "labels that do not fit in the web font");
-    assert.deepEqual(overflowing(fallback), [], "labels that do not fit in the fallback face");
+    await assertHeaderHoldsStill();
   }),
 );
 

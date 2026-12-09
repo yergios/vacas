@@ -1,37 +1,31 @@
 <template>
-  <div class="flex flex-col gap-5">
-    <div class="flex flex-col gap-1.5">
-      <label :for="`${idPrefix}Country`" class="text-xs font-semibold text-secondary"
-        >Country</label
-      >
-      <AppSkeleton v-if="countriesLoading" class="h-(--control-h) w-full" />
-      <RegionSelect
-        v-else
-        :id="`${idPrefix}Country`"
-        v-model="country"
-        :options="countries"
-        empty-label="Not set"
-        placeholder="Search countries…"
-      />
-    </div>
+  <!-- No element of its own around the two rows: each label and field is a row of the form
+       grid this is placed in (.form-grid), so its labels line up with the form's own. -->
+  <label :for="`${idPrefix}Country`">Country</label>
+  <AppSkeleton v-if="countriesLoading" class="h-(--control-h) w-full" />
+  <RegionSelect
+    v-else
+    :id="`${idPrefix}Country`"
+    v-model="country"
+    :options="countries"
+    empty-label="Not set"
+    placeholder="Search countries…"
+  />
 
-    <!-- Always present, so the form doesn't grow a field the moment a country is picked.
-         There is nothing to pick until then, nor for the majority of countries, whose
-         public holidays are all nationwide. -->
-    <div class="flex flex-col gap-1.5">
-      <label :for="`${idPrefix}Region`" class="text-xs font-semibold text-secondary">Region</label>
-      <AppSkeleton v-if="regionsLoading" class="h-(--control-h) w-full" />
-      <RegionSelect
-        v-else
-        :id="`${idPrefix}Region`"
-        v-model="region"
-        :options="regions"
-        :disabled="regions.length === 0"
-        empty-label="Nationwide holidays only"
-        :placeholder="regionPlaceholder"
-      />
-    </div>
-  </div>
+  <!-- Always present, so the form doesn't grow a field the moment a country is picked.
+       There is nothing to pick until then, nor for the majority of countries, whose
+       public holidays are all nationwide. -->
+  <label :for="`${idPrefix}Region`">Region</label>
+  <AppSkeleton v-if="regionsLoading" class="h-(--control-h) w-full" />
+  <RegionSelect
+    v-else
+    :id="`${idPrefix}Region`"
+    v-model="region"
+    :options="regions"
+    :disabled="regions.length === 0"
+    empty-label="Nationwide holidays only"
+    :placeholder="regionPlaceholder"
+  />
 </template>
 
 <script setup lang="ts">

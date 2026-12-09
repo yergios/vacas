@@ -1,75 +1,79 @@
 <template>
-  <div class="mx-auto">
-    <h4 class="text-center">Your profile</h4>
+  <section class="min-h-0 overflow-y-auto px-6">
+    <div class="max-w-xl">
+      <h4>Your profile</h4>
 
-    <div v-if="initialLoading" class="flex gap-12 -w-xlg mx-auto py-8">
-      <div class="flex flex-col gap-5 w-full max-w-md">
-        <AppSkeleton class="h-4 w-24" />
-        <AppSkeleton class="h-10 w-full" />
-        <AppSkeleton class="h-4 w-16" />
-        <AppSkeleton class="h-10 w-full" />
-        <AppSkeleton class="h-24 w-full" />
-        <AppSkeleton class="h-10 w-full" />
-      </div>
-      <div class="flex-1">
-        <AppSkeleton class="h-6 w-40" />
-        <div class="grid grid-cols-3 gap-3 mt-3">
-          <AppSkeleton class="h-20" />
-          <AppSkeleton class="h-20" />
-          <AppSkeleton class="h-20" />
+      <div v-if="initialLoading" class="flex flex-col gap-8 mt-6">
+        <div class="form-grid items-center">
+          <template v-for="row in 3" :key="row">
+            <AppSkeleton class="col-start-1 h-4 w-24" />
+            <AppSkeleton class="h-(--control-h) w-full" />
+          </template>
+          <AppSkeleton class="h-(--control-h) w-28 justify-self-end" />
+        </div>
+        <div class="flex flex-col gap-3">
+          <AppSkeleton class="h-6 w-48" />
+          <AppSkeleton class="h-5 w-40" />
+          <AppSkeleton class="h-5 w-40" />
         </div>
       </div>
-    </div>
 
-    <div v-else-if="person" class="flex gap-12 -w-xlg mx-auto py-8">
-      <div>
-        <ProfileForm
-          :initial-display-name="person.displayName"
-          :initial-home-city="person.homeCity"
-          submit-label="Save changes"
-          @submit="handleSave"
-        />
-        <button
-          type="button"
-          class="mt-5 w-full text-error border border-error rounded-control px-3 py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
-          :disabled="deleting"
-          @click="confirmingDelete = true"
-        >
-          {{ deleting ? "Deleting…" : "Delete profile" }}
+      <div v-else-if="person" class="flex flex-col gap-8 mt-6">
+        <div>
+          <ProfileForm
+            :initial-display-name="person.displayName"
+            :initial-home-city="person.homeCity"
+            submit-label="Save changes"
+            @submit="handleSave"
+          />
+          <AppAlert v-if="saved" variant="success" class="justify-end text-sm mt-2">
+            Profile saved.
+          </AppAlert>
+        </div>
+
+        <section>
+          <YearPicker v-model="statsYear">
+            <h5 class="text-base">Absences in {{ statsYear }}</h5>
+          </YearPicker>
+          <div v-if="statsLoading" class="flex flex-col gap-1.5 mt-3">
+            <AppSkeleton class="h-5 w-40" />
+            <AppSkeleton class="h-5 w-40" />
+          </div>
+          <dl
+            v-else-if="stats"
+            class="grid grid-cols-[max-content_max-content] gap-x-8 gap-y-1.5 mt-3 text-sm text-ink"
+          >
+            <dt>Vacation</dt>
+            <dd class="text-right tabular-nums">{{ dayCount(stats.vacationDays) }}</dd>
+            <dt>Other</dt>
+            <dd class="text-right tabular-nums">{{ dayCount(stats.otherDays) }}</dd>
+          </dl>
+        </section>
+
+        <!-- Apart from the form and below a rule, so deleting is never next to saving. -->
+        <section class="border-t border-border pt-6">
+          <h5 class="text-base">Delete profile</h5>
+          <p class="text-sm text-secondary mt-1">
+            This removes your profile and your absences from the calendar, and cannot be undone.
+          </p>
+          <button
+            type="button"
+            class="btn btn-destructive mt-3"
+            :disabled="deleting"
+            @click="confirmingDelete = true"
+          >
+            {{ deleting ? "Deleting…" : "Delete profile" }}
+          </button>
+          <AppAlert v-if="deleteError" class="mt-2">{{ deleteError }}</AppAlert>
+        </section>
+      </div>
+
+      <div v-else class="flex flex-col items-start gap-3 mt-6">
+        <p class="text-sm text-secondary">You don't have a profile yet.</p>
+        <button type="button" class="btn" @click="personStore.ensurePerson()">
+          Set up profile
         </button>
-        <AppAlert v-if="saved" variant="success" class="text-sm mt-2">Profile saved.</AppAlert>
-        <AppAlert v-if="deleteError" class="mt-2">{{ deleteError }}</AppAlert>
       </div>
-      <div>
-        <YearPicker v-model="statsYear" class="justify-center">
-          <h5>Absence stats {{ statsYear }}</h5>
-        </YearPicker>
-        <div v-if="statsLoading" class="grid grid-cols-2 gap-3 mt-3">
-          <AppSkeleton class="h-20" />
-          <AppSkeleton class="h-20" />
-        </div>
-        <div v-else-if="stats" class="grid grid-cols-2 gap-3 mt-3">
-          <div class="bg-surface rounded-panel p-4 text-center">
-            <div class="text-2xl font-bold text-ink">{{ stats.vacationDays }}</div>
-            <div class="text-xs text-secondary mt-1">Vacation</div>
-          </div>
-          <div class="bg-surface rounded-panel p-4 text-center">
-            <div class="text-2xl font-bold text-ink">{{ stats.otherDays }}</div>
-            <div class="text-xs text-secondary mt-1">Other</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div v-else class="max-w-md mx-auto py-12 text-center flex flex-col items-center gap-3">
-      <p class="text-sm text-secondary">You don't have a profile yet.</p>
-      <button
-        type="button"
-        class="bg-background border border-border-strong text-ink rounded-control px-3 py-1.5 text-sm font-semibold hover:bg-surface transition-colors"
-        @click="personStore.ensurePerson()"
-      >
-        Set up profile
-      </button>
     </div>
 
     <ConfirmDialog
@@ -83,7 +87,7 @@
       @confirm="confirmDelete"
       @cancel="confirmingDelete = false"
     />
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -164,6 +168,10 @@ async function handleSave(payload: UpdatePersonRequest, done: (error?: string | 
       error instanceof Error ? error.message : "Failed to save profile changes. Please try again.",
     );
   }
+}
+
+function dayCount(days: number): string {
+  return days === 1 ? "1 day" : `${days} days`;
 }
 
 // Two steps now that the confirmation is a dialog rather than a blocking confirm().

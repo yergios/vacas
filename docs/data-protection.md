@@ -80,7 +80,8 @@ under the `vacas:` key prefix:
 - the people list and the year's absences and bank holidays, as the API served them to
   that member (so with their own notes only);
 - their own profile;
-- interface preferences: how they sort, filter and order the team.
+- interface preferences: how they sort, filter and order the team, and whether they chose
+  light or dark.
 
 In `sessionStorage`, under the same prefix, the page to return to after signing in. The
 OIDC library (`oidc-client-ts`) keeps the sign-in session, tokens included, in

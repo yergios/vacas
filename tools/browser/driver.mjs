@@ -228,12 +228,30 @@ class Page {
    * web font arriving in between reflows the text and moves the element from under it. That
    * happens when the app mounts after the load event, as it does coming back from the
    * provider, since the load event is what otherwise waits for fonts. The status is read
-   * after the rectangle because measuring is what lays the text out and starts the loads. */
-  async click(selector, { text, timeout } = {}) {
-    const box = await this.waitFor(
-      `(()=>{const e=[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>!e.disabled&&(${JSON.stringify(text ?? null)}===null||e.textContent.trim()===${JSON.stringify(text ?? null)}));if(!e)return null;e.scrollIntoView({block:"center",inline:"center"});const r=e.getBoundingClientRect();return r.width&&r.height&&document.fonts.status==="loaded"?{x:r.left+r.width/2,y:r.top+r.height/2}:null})()`,
-      { what: text ? `${selector} "${text}"` : selector, timeout },
-    );
+   * after the rectangle because measuring is what lays the text out and starts the loads.
+   * A wait that ends with the fonts still loading says so: the element may well have been
+   * there all along, and reporting it missing would send whoever reads the failure looking
+   * for the wrong thing. */
+  async click(selector, { text, timeout = 10_000 } = {}) {
+    const what = text ? `${selector} "${text}"` : selector;
+    const find = `[...document.querySelectorAll(${JSON.stringify(selector)})].find(e=>!e.disabled&&(${JSON.stringify(text ?? null)}===null||e.textContent.trim()===${JSON.stringify(text ?? null)}))`;
+    let box;
+    try {
+      box = await this.waitFor(
+        `(()=>{const e=${find};if(!e)return null;e.scrollIntoView({block:"center",inline:"center"});const r=e.getBoundingClientRect();return r.width&&r.height&&document.fonts.status==="loaded"?{x:r.left+r.width/2,y:r.top+r.height/2}:null})()`,
+        { what, timeout },
+      );
+    } catch (error) {
+      const state = await this.evaluate(`({found:!!${find},fonts:document.fonts.status})`).catch(() => null);
+      if (state?.fonts === "loading")
+        throw new Error(
+          state.found
+            ? `timed out after ${timeout} ms waiting to click ${what}: it is there, but the page's fonts were still loading`
+            : `timed out after ${timeout} ms waiting for ${what}, with the page's fonts still loading`,
+          { cause: error },
+        );
+      throw error;
+    }
     await this.clickAt(box.x, box.y);
   }
 

@@ -13,7 +13,7 @@
         :key="a.id"
         role="button"
         tabindex="0"
-        class="flex items-center justify-between gap-2 border border-border-strong rounded-control px-3 py-2 hover:bg-surface transition-colors text-left cursor-pointer"
+        class="flex items-center justify-between gap-2 border border-border rounded-control px-3 py-2 hover:bg-surface transition-colors text-left cursor-pointer"
         @click="openForEdit(a)"
         @keydown.enter="openForEdit(a)"
       >
@@ -21,14 +21,14 @@
           {{ formatTimeRange(a.startTime, a.endTime)
           }}<span v-if="a.note" class="text-secondary"> · {{ a.note }}</span>
         </span>
+        <!-- A word, not a x: the window's own x is the only one in it, and closes it. -->
         <button
           type="button"
-          class="text-error shrink-0 px-1.5 text-lg leading-none hover:opacity-70 disabled:opacity-40"
-          data-tooltip="Delete"
+          class="shrink-0 text-xs font-semibold text-error hover:opacity-70 transition-opacity disabled:opacity-40"
           :disabled="deletingId !== null"
           @click.stop="deleteFromList(a)"
         >
-          ×
+          Delete
         </button>
       </div>
 
@@ -45,132 +45,103 @@
       </AppAlert>
     </div>
 
-    <div v-else class="flex flex-col gap-4">
-      <div class="flex flex-col gap-1.5">
-        <label for="absenceType" class="text-xs font-semibold text-secondary"
-          >Type<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
-        >
-        <!-- The swatch is how this absence will be drawn on the calendar: the type's color,
-             hatched once it takes part of a day. It is where the colors are learned, so it
-             follows the two fields that decide it as they change. -->
-        <div class="flex items-center gap-2">
-          <select
-            id="absenceType"
-            v-model="type"
-            class="flex-1 min-w-0 border border-border-strong rounded-control px-3 py-2 bg-background"
-          >
-            <option value="Vacation">Vacation</option>
-            <option value="Appointment">Appointment</option>
-            <option value="Other">Other</option>
-          </select>
-          <span
-            class="shrink-0 w-6 h-6 rounded-control"
-            :class="[ABSENCE_FILL_CLASS[type], showTimeFields ? 'absence-hatch' : undefined]"
-            aria-hidden="true"
-          />
-        </div>
+    <div v-else class="form-grid">
+      <label for="absenceType"
+        >Type<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+      >
+      <!-- The swatch is how this absence will be drawn on the calendar: the type's color,
+           hatched once it takes part of a day. It is where the colors are learned, so it
+           follows the two fields that decide it as they change. -->
+      <div class="flex items-center gap-2">
+        <select id="absenceType" v-model="type" class="field flex-1 min-w-0">
+          <option value="Vacation">Vacation</option>
+          <option value="Appointment">Appointment</option>
+          <option value="Other">Other</option>
+        </select>
+        <span
+          class="shrink-0 w-6 h-6 rounded-control"
+          :class="[ABSENCE_FILL_CLASS[type], showTimeFields ? 'absence-hatch' : undefined]"
+          aria-hidden="true"
+        />
       </div>
 
-      <label v-if="type === 'Other'" class="flex items-center gap-2 text-sm">
-        <input v-model="otherIsTimeBased" type="checkbox" class="rounded-control" />
-        Specific time instead of full days
-      </label>
+      <div v-if="type === 'Other'">
+        <label class="inline-flex items-center gap-2 text-sm text-ink">
+          <input v-model="otherIsTimeBased" type="checkbox" class="rounded-control" />
+          Specific time instead of full days
+        </label>
+      </div>
 
       <template v-if="!showTimeFields">
-        <div class="flex flex-col gap-1.5">
-          <label for="absenceStart" class="text-xs font-semibold text-secondary"
-            >Start date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
-          >
-          <input
-            id="absenceStart"
-            v-model="startDate"
-            type="date"
-            class="border border-border-strong rounded-control px-3 py-2"
-          />
-        </div>
+        <label for="absenceStart"
+          >Start date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >
+        <input id="absenceStart" v-model="startDate" type="date" class="field justify-self-start" />
 
-        <div class="flex flex-col gap-1.5">
-          <label for="absenceEnd" class="text-xs font-semibold text-secondary"
-            >End date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
-          >
-          <input
-            id="absenceEnd"
-            v-model="endDate"
-            type="date"
-            class="border border-border-strong rounded-control px-3 py-2"
-          />
-        </div>
+        <label for="absenceEnd"
+          >End date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >
+        <input id="absenceEnd" v-model="endDate" type="date" class="field justify-self-start" />
       </template>
 
       <template v-else>
-        <div class="flex flex-col gap-1.5">
-          <label for="apptDate" class="text-xs font-semibold text-secondary"
-            >When?<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
-          >
-          <input
-            id="apptDate"
-            v-model="apptDate"
-            type="date"
-            class="border border-border-strong rounded-control px-3 py-2"
-          />
+        <label for="apptDate"
+          >When?<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >
+        <div class="flex flex-col items-start gap-1">
+          <input id="apptDate" v-model="apptDate" type="date" class="field" />
           <p class="text-xs text-secondary">{{ formatLongDate(apptDate) }}</p>
         </div>
 
-        <div class="flex gap-3">
-          <div class="flex flex-col gap-1.5 flex-1">
-            <label for="apptStart" class="text-xs font-semibold text-secondary">
-              Start time<span class="text-error ml-0.5" data-tooltip="Required">*</span>
-              <span class="font-normal text-secondary/70">
-                ({{ configStore.config?.homeTimeZone }})</span
-              >
-            </label>
-            <input
-              id="apptStart"
-              v-model="apptStartTime"
-              type="time"
-              class="border border-border-strong rounded-control px-3 py-2"
-            />
-          </div>
+        <!-- The zone after each time, not in its label, so the label column stays as narrow
+             as its words (UI-6). -->
+        <label for="apptStart"
+          >Start time<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >
+        <div class="flex items-center gap-2">
+          <input id="apptStart" v-model="apptStartTime" type="time" class="field" />
+          <span class="text-xs text-secondary">{{ configStore.config?.homeTimeZone }}</span>
+        </div>
 
-          <div class="flex flex-col gap-1.5 flex-1">
-            <label for="apptEnd" class="text-xs font-semibold text-secondary">
-              End time<span class="text-error ml-0.5" data-tooltip="Required">*</span>
-              <span class="font-normal text-secondary/70">
-                ({{ configStore.config?.homeTimeZone }})</span
-              >
-            </label>
-            <input
-              id="apptEnd"
-              v-model="apptEndTime"
-              type="time"
-              class="border border-border-strong rounded-control px-3 py-2"
-            />
-          </div>
+        <label for="apptEnd"
+          >End time<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >
+        <div class="flex items-center gap-2">
+          <input id="apptEnd" v-model="apptEndTime" type="time" class="field" />
+          <span class="text-xs text-secondary">{{ configStore.config?.homeTimeZone }}</span>
         </div>
       </template>
 
-      <div class="flex flex-col gap-1.5">
-        <label for="absenceNote" class="text-xs font-semibold text-secondary">Note</label>
-        <textarea
-          id="absenceNote"
-          v-model="note"
-          rows="3"
-          maxlength="500"
-          placeholder="e.g. Traveling to see family, back to full availability the following Monday."
-          class="border border-border-strong rounded-control px-3 py-2 resize-y w-full"
-        />
-      </div>
+      <label for="absenceNote">Note</label>
+      <textarea
+        id="absenceNote"
+        v-model="note"
+        rows="3"
+        maxlength="500"
+        placeholder="e.g. Traveling to see family, back to full availability the following Monday."
+        class="field resize-y w-full"
+      />
     </div>
 
     <template v-if="view === 'form'" #footer>
       <AppAlert v-if="error" class="mb-3">
         {{ error }}
       </AppAlert>
-      <div class="flex items-center gap-3">
+      <div class="form-actions">
+        <button
+          v-if="isEditing"
+          type="button"
+          class="btn btn-destructive"
+          :disabled="submitting || deleting"
+          @click="handleDelete"
+        >
+          {{ deleting ? "Deleting…" : "Delete" }}
+        </button>
+        <button type="button" class="btn" @click="$emit('close')">Cancel</button>
         <!-- Wrapper carries the tooltip: a disabled button fires no pointer events, so the
              explanation of why it's disabled would never be readable on the button itself. -->
         <span
-          class="flex-1 flex"
+          class="inline-flex"
           :data-tooltip="
             canSubmit
               ? undefined
@@ -181,22 +152,13 @@
         >
           <button
             type="button"
-            class="w-full bg-ink text-background border border-transparent rounded-control py-2.5 transition-colors hover:bg-ink/85 disabled:opacity-40 disabled:hover:bg-ink"
+            class="btn btn-default"
             :disabled="!canSubmit || submitting || deleting"
             @click="submit"
           >
             {{ submitting ? "Saving…" : isEditing ? "Save changes" : "Add absence" }}
           </button>
         </span>
-        <button
-          v-if="isEditing"
-          type="button"
-          class="flex-1 text-error border border-error rounded-control py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
-          :disabled="submitting || deleting"
-          @click="handleDelete"
-        >
-          {{ deleting ? "Deleting…" : "Delete" }}
-        </button>
       </div>
     </template>
   </AppModal>

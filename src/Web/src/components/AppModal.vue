@@ -14,13 +14,17 @@
         :class="size === 'md' ? 'max-w-md' : 'max-w-xl'"
         :role="role"
         aria-modal="true"
+        :aria-labelledby="titleId"
+        :aria-describedby="describedBy"
       >
         <!-- The empty first column is as wide as the x, so the title is centered on the
              window and not on what is left of the band. -->
         <div
           class="grid grid-cols-[var(--control-h)_minmax(0,1fr)_var(--control-h)] items-center gap-2 px-1.5 py-1 bg-chrome border-b border-border shrink-0"
         >
-          <h5 class="col-start-2 text-center text-sm font-bold text-ink truncate">{{ title }}</h5>
+          <h5 :id="titleId" class="col-start-2 text-center text-sm font-bold text-ink truncate">
+            {{ title }}
+          </h5>
           <button
             type="button"
             class="w-(--control-h) h-(--control-h) flex items-center justify-center rounded-control text-secondary hover:text-ink hover:bg-surface transition-colors"
@@ -51,13 +55,24 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
+import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
 
 withDefaults(
-  defineProps<{ title: string; size?: "md" | "lg"; role?: "dialog" | "alertdialog" }>(),
-  { size: "lg", role: "dialog" },
+  defineProps<{
+    title: string;
+    size?: "md" | "lg";
+    role?: "dialog" | "alertdialog";
+    /** The id of what a screen reader reads after the title, such as a confirmation's
+     * question. */
+    describedBy?: string;
+  }>(),
+  { size: "lg", role: "dialog", describedBy: undefined },
 );
 const emit = defineEmits<{ close: [] }>();
+
+// A dialog is named by its title, which is what anyone looking at it reads first. One id
+// per dialog, since a confirmation can open over another.
+const titleId = useId();
 
 const dialogRef = useTemplateRef<HTMLElement>("dialog");
 

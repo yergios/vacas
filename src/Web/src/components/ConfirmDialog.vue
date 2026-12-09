@@ -1,6 +1,12 @@
 <template>
-  <AppModal :title="title" size="md" role="alertdialog" @close="$emit('cancel')">
-    <p id="confirm-dialog-message" class="text-sm text-ink">{{ message }}</p>
+  <AppModal
+    :title="title"
+    size="md"
+    role="alertdialog"
+    :described-by="messageId"
+    @close="$emit('cancel')"
+  >
+    <p :id="messageId" class="text-sm text-ink">{{ message }}</p>
 
     <template #footer>
       <div class="form-actions">
@@ -26,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from "vue";
+import { onMounted, useId, useTemplateRef } from "vue";
 
 import AppModal from "@/components/AppModal.vue";
 
@@ -48,6 +54,10 @@ withDefaults(
 );
 
 defineEmits<{ confirm: []; cancel: [] }>();
+
+// The question is read with the title, so a screen reader announces what is being
+// confirmed as the dialog opens, not only once the focus wanders onto it.
+const messageId = useId();
 
 const cancelRef = useTemplateRef<HTMLButtonElement>("cancelRef");
 

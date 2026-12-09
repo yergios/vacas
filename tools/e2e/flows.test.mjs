@@ -228,6 +228,108 @@ async function accessibility(expression) {
   }
 }
 
+/** Moves the focus to the first element matching `selector`. */
+function focusOn(selector) {
+  return page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+}
+
+/** Presses a key where the focus is, as the keyboard would: Return types its character too,
+ * so a focused button is pressed and a textarea gets a new line. */
+async function press(key) {
+  const { text, ...codes } = {
+    Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
+    Escape: { code: "Escape", windowsVirtualKeyCode: 27 },
+  }[key];
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, ...codes, text });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, ...codes });
+}
+
+const closeButton = `[aria-modal=true] button[aria-label="Close"]`;
+
+/** The open dialog as a screen reader meets it: its role, name and description, beside the
+ * text of its title, and the name of the button in its title band. */
+async function openDialogAsRead() {
+  const [dialog] = await accessibility(`[document.querySelector("[aria-modal=true]")]`);
+  const [close] = await accessibility(`[document.querySelector("[aria-modal=true] h5 ~ button")]`);
+  const title = await page.evaluate(
+    `document.querySelector("[aria-modal=true] h5").textContent.trim()`,
+  );
+  const { role, name, description } = dialog;
+  return { role, name, description, title, close: close.name };
+}
+
+/** Closes a dialog each way it offers, opening it with `open` before each: Escape, its ×, its
+ * backdrop, and its Cancel when it has one. After each the dialog is gone, and `unchanged`
+ * checks that closing it did nothing else. */
+async function closesEachWay(open, { cancel, unchanged }) {
+  const ways = {
+    Escape: () => press("Escape"),
+    "its ×": () => page.click(closeButton),
+    // The backdrop's corner, which the window never covers.
+    "its backdrop": () => page.clickAt(5, 5),
+  };
+  if (cancel) ways["its Cancel"] = () => page.click("[aria-modal=true] button", { text: "Cancel" });
+  for (const [way, close] of Object.entries(ways)) {
+    await open();
+    await close();
+    await page.waitFor(modalClosed, { what: `${way} to close the dialog` });
+    await unchanged(way);
+  }
+}
+
+/** The visible inputs, selects and textareas under `scope` (a selector), and those of them a
+ * screen reader would announce with no name: none at all, or only their placeholder, which
+ * is an example of what to type rather than what the field is. */
+async function fieldNames(scope) {
+  const selector = JSON.stringify(`${scope} :is(input, select, textarea)`);
+  const fields = await accessibility(
+    `[...document.querySelectorAll(${selector})].filter((e) => e.checkVisibility())`,
+  );
+  const unnamed = fields.filter((f) => !f.name.trim() || f.nameFrom === "placeholder");
+  return { count: fields.length, unnamed: unnamed.map((f) => f.element) };
+}
+
+/** Asserts that `scope` has visible fields and that every one of them has a name. */
+async function assertFieldsNamed(scope, what) {
+  const { count, unnamed } = await fieldNames(scope);
+  assert.ok(count > 0, `no fields in ${what}`);
+  assert.deepEqual(unnamed, [], `fields with no name in ${what}`);
+}
+
+// Before onboarding, the one point at which the dev identity has no profile.
+test(
+  "[UI-14] the onboarding dialog is named by its title, names its fields, and closes each way it offers",
+  flow(async () => {
+    // A rerun against the same database starts from no profile too.
+    await api(APP_URL, "api/people/me", { method: "DELETE" });
+    await page.navigate(APP_URL.href);
+    const open = async () => {
+      await page.click("header button", { text: "Set up profile" });
+      await page.waitFor(`document.querySelector("[aria-modal=true] #displayName")`, {
+        what: "the onboarding dialog",
+      });
+    };
+
+    await open();
+    assert.deepEqual(await openDialogAsRead(), {
+      role: "dialog",
+      name: "Welcome",
+      description: "",
+      title: "Welcome",
+      close: "Close",
+    });
+    await assertFieldsNamed("[aria-modal=true]", "the onboarding dialog");
+    await press("Escape");
+    await page.waitFor(modalClosed, { what: "the dialog to close" });
+
+    await closesEachWay(open, {
+      cancel: false,
+      unchanged: async (way) =>
+        assert.equal((await api(APP_URL, "api/people/me")).status, 404, `${way} set up a profile`),
+    });
+  }),
+);
+
 test(
   "[PPL-1] onboarding: the first visit sets up a profile",
   flow(async () => {
@@ -308,22 +410,6 @@ test(
   }),
 );
 
-/** Moves the focus to the first element matching `selector`. */
-function focusOn(selector) {
-  return page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
-}
-
-/** Presses a key where the focus is, as the keyboard would: Return types its character too,
- * so a focused button is pressed and a textarea gets a new line. */
-async function press(key) {
-  const { text, ...codes } = {
-    Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
-    Escape: { code: "Escape", windowsVirtualKeyCode: 27 },
-  }[key];
-  await page.send("Input.dispatchKeyEvent", { type: "keyDown", key, ...codes, text });
-  await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, ...codes });
-}
-
 /** Long enough for a press that went through to have closed its dialog: what a check that
  * nothing happened waits before it looks. */
 const NOTHING_HAPPENED_MS = 500;
@@ -368,6 +454,130 @@ test(
       for (const { id } of await ownAbsencesOn(day.iso))
         await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
     }
+  }),
+);
+
+test(
+  "[UI-14] the absence dialog is named by its title, names its fields, and closes each way it offers",
+  flow(async () => {
+    await openCalendar();
+    const day = await ownDayInView();
+    assert.ok(day, "no weekday of this year is in view");
+    assert.deepEqual(await ownAbsencesOn(day.iso), [], `${day.iso} is not empty`);
+    const open = async () => {
+      await page.clickAt(day.x, day.y);
+      await page.waitFor(`document.querySelector("[aria-modal=true] #absenceType")`, {
+        what: "the add absence dialog",
+      });
+    };
+
+    await open();
+    assert.deepEqual(await openDialogAsRead(), {
+      role: "dialog",
+      name: "Add absence",
+      description: "",
+      title: "Add absence",
+      close: "Close",
+    });
+    // Each type shows other fields: the dates, the checkbox that makes Other part of a day,
+    // and the day and times.
+    const checkbox = `!!document.querySelector("[aria-modal=true] [type=checkbox]")`;
+    for (const type of ["Vacation", "Other", "Appointment"]) {
+      await setValue("#absenceType", type);
+      await page.waitFor(
+        type === "Appointment"
+          ? `document.querySelector("#apptStart")`
+          : `document.querySelector("#absenceStart") && ${checkbox} === ${type === "Other"}`,
+        { what: `the fields for ${type}` },
+      );
+      await assertFieldsNamed("[aria-modal=true]", `the absence dialog, for ${type}`);
+    }
+    await press("Escape");
+    await page.waitFor(modalClosed, { what: "the dialog to close" });
+
+    await closesEachWay(open, {
+      cancel: true,
+      unchanged: async (way) =>
+        assert.deepEqual(await ownAbsencesOn(day.iso), [], `${way} added an absence`),
+    });
+  }),
+);
+
+test(
+  "[UI-14] the bank holiday dialog is named by its title, names its fields, and closes each way it offers",
+  flow(async () => {
+    await openCalendar();
+    const open = async () => {
+      await page.click("header button", { text: "+ Add bank holiday" });
+      await page.waitFor(`document.querySelector("[aria-modal=true] #holidayName")`, {
+        what: "the add bank holiday dialog",
+      });
+    };
+    const year = new Date().getFullYear();
+    const holidays = async () =>
+      (await api(APP_URL, `api/bank-holidays/catalog?from=${year}-01-01&to=${year}-12-31`)).body;
+    const before = await holidays();
+
+    await open();
+    assert.deepEqual(await openDialogAsRead(), {
+      role: "dialog",
+      name: "Add bank holiday",
+      description: "",
+      title: "Add bank holiday",
+      close: "Close",
+    });
+    await assertFieldsNamed("[aria-modal=true]", "the bank holiday dialog");
+    await press("Escape");
+    await page.waitFor(modalClosed, { what: "the dialog to close" });
+
+    await closesEachWay(open, {
+      cancel: true,
+      unchanged: async (way) =>
+        assert.deepEqual(await holidays(), before, `${way} changed the bank holidays`),
+    });
+  }),
+);
+
+test(
+  "[UI-14] a confirmation opens with the focus on Cancel, and nothing but its confirming action confirms",
+  flow(async () => {
+    await page.navigate(new URL("profile", APP_URL).href);
+    const open = async () => {
+      await page.click("main button", { text: "Delete profile" });
+      await page.waitFor(`document.querySelector("[aria-modal=true]")`, {
+        what: "the confirmation",
+      });
+    };
+    // Confirming deletes after the dialog has closed, so a check made at once could pass
+    // while the deletion is still on its way.
+    const profileKept = async (way) => {
+      await settle(NOTHING_HAPPENED_MS);
+      assert.equal((await api(APP_URL, "api/people/me")).status, 200, `${way} deleted the profile`);
+    };
+
+    await page.waitFor(`document.querySelector("main #homeRegion")`, { what: "the profile form" });
+    await assertFieldsNamed("main", "the profile page");
+
+    await open();
+    assert.deepEqual(await openDialogAsRead(), {
+      role: "alertdialog",
+      name: "Delete profile",
+      description: "Delete your profile? This cannot be undone.",
+      title: "Delete profile",
+      close: "Close",
+    });
+    assert.equal(
+      await page.evaluate(`document.activeElement.closest("[aria-modal=true]") &&
+        document.activeElement.textContent.trim()`),
+      "Cancel",
+      "the focus on open",
+    );
+    // What has the focus answers Return, and that is Cancel.
+    await press("Enter");
+    await page.waitFor(modalClosed, { what: "Return on Cancel to close the confirmation" });
+    await profileKept("Return on Cancel");
+
+    await closesEachWay(open, { cancel: true, unchanged: profileKept });
   }),
 );
 

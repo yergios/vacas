@@ -708,6 +708,43 @@ test(
   }),
 );
 
+// No requirement names the source list's current item yet: this holds what the review of
+// change spec 0009 found broken, until one does.
+test(
+  "under forced colors, the admin source list still marks the current section",
+  flow(async () => {
+    await page.navigate(new URL("admin/people", APP_URL).href);
+    const links = `[...document.querySelectorAll("main nav a")]`;
+    await page.waitFor(
+      `${links}.length > 1 && ${links}.some((a) => a.getAttribute("aria-current") === "page")`,
+      { what: "the source list, with the current section" },
+    );
+    await page.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "forced-colors", value: "active" }],
+    });
+    try {
+      // How each item reads: its text's color and weight, on whatever is drawn behind it,
+      // its own background or the first one under it that is not transparent. Forced
+      // colors keep a transparent background's alpha but not its color.
+      const items = await page.evaluate(`${links}.map((a) => {
+        let behind = a;
+        while (behind.parentElement && /, 0\\)$/.test(getComputedStyle(behind).backgroundColor))
+          behind = behind.parentElement;
+        const s = getComputedStyle(a);
+        return {
+          current: a.getAttribute("aria-current") === "page",
+          look: [s.color, s.fontWeight, getComputedStyle(behind).backgroundColor].join(" / "),
+        };
+      })`);
+      const current = items.find((i) => i.current);
+      for (const other of items.filter((i) => !i.current))
+        assert.notEqual(current.look, other.look, "the current section reads like the others");
+    } finally {
+      await page.send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  }),
+);
+
 /** The four kinds of absence the calendar tells apart, each on a date of `dates`: whether it
  * is drawn hatched, and the absence to add. */
 function fourKinds(dates) {

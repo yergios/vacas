@@ -1,6 +1,9 @@
 <template>
   <div class="h-full min-h-0 flex gap-8 px-6">
-    <!-- A source list, as on a Mac: the current section is inverted, never a pill. -->
+    <!-- A source list, as on a Mac: the current section is inverted, never a pill. Forced
+         colors replace the inversion with the system's own, which would leave the current
+         section looking like the others, so there it takes the system's colors for a
+         selection instead. -->
     <nav
       class="w-44 shrink-0 flex flex-col gap-px p-1.5 bg-sidebar border border-border rounded-panel"
     >
@@ -9,7 +12,11 @@
         :key="item.path"
         :to="`/admin/${item.path}`"
         class="text-sm px-2.5 py-1 rounded-control transition-colors flex items-center justify-between gap-2"
-        :class="isActive(item.path) ? 'bg-ink text-background' : 'text-ink hover:bg-ink/8'"
+        :class="
+          isActive(item.path)
+            ? 'bg-ink text-background forced-colors:forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]'
+            : 'text-ink hover:bg-ink/8'
+        "
       >
         {{ item.label }}
       </RouterLink>

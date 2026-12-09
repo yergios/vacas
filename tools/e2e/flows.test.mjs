@@ -405,6 +405,52 @@ test(
 );
 
 test(
+  "[UI-4] a day's list names each Delete by its absence's times, and deletes that absence",
+  flow(async () => {
+    await openCalendar();
+    const { iso } = await ownDayInView();
+    assert.deepEqual(await ownAbsencesOn(iso), [], `${iso} is not empty`);
+    // Two on one day is what opens the list; the notes are what a name must never carry.
+    const seeded = [
+      { startTime: "09:00:00", endTime: "10:00:00", note: "E2E first" },
+      { startTime: "11:00:00", endTime: "12:30:00", note: "E2E second" },
+    ];
+    try {
+      for (const times of seeded)
+        await addOwnAbsence({ startDate: iso, endDate: iso, type: "Appointment", ...times });
+      await openCalendar();
+      const day = await ownDayInView();
+      assert.equal(day.iso, iso, "the calendar opened on another day");
+      await page.clickAt(day.x, day.y);
+      await page.waitFor(
+        `document.querySelector("[aria-modal=true] h5")?.textContent.trim() === "Choose an absence"`,
+        { what: "the day's list" },
+      );
+
+      const deletes = await accessibility(
+        `[...document.querySelectorAll("[aria-modal=true] [role=button] button")]`,
+      );
+      assert.deepEqual(
+        deletes.map((d) => d.name),
+        ["Delete 09:00–10:00", "Delete 11:00–12:30"],
+      );
+
+      await page.click(`[aria-modal=true] button[aria-label="Delete 11:00–12:30"]`);
+      await page.waitFor(modalClosed, { what: "the dialog to close after deleting" });
+      const left = await ownAbsencesOn(iso);
+      assert.deepEqual(
+        left.map((a) => a.startTime),
+        ["09:00:00"],
+        "the absence left",
+      );
+    } finally {
+      for (const { id } of await ownAbsencesOn(iso))
+        await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
+test(
   "[UI-6] an absence's start and end times are described by the time zone they are in",
   flow(async () => {
     await openCalendar();

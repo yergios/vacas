@@ -1,15 +1,15 @@
 # End-to-end tests
 
 `flows.test.mjs` runs the app's main flows in a real browser: onboarding, adding, editing
-and deleting an absence from the calendar, its times described by their time zone, how the
-dialogs are named, close and answer Return, where a confirmation's focus starts, every field
-in the dialogs, the profile and the admin pages having a name, what a member with and
-without permissions is offered, choosing light or dark against either system mode, the
-header and toolbar holding still as the web font arrives, before a profile is set up and
-after, a bank holiday's header in ink, each kind of absence as the calendar and "Who's off
-today" draw it, the calendar and the admin source list under forced colors, signing out, the
-API reference, the shell refusing an injected inline script, and signing in and out through
-an OIDC provider on another origin.
+and deleting an absence from the calendar, and one of a day's from its list, its times
+described by their time zone, how the dialogs are named, close and answer Return, where a
+confirmation's focus starts, every field in the dialogs, the profile and the admin pages
+having a name, what a member with and without permissions is offered, choosing light or dark
+against either system mode, the header and toolbar holding still as the web font arrives,
+before a profile is set up and after, a bank holiday's header in ink, each kind of absence
+as the calendar and "Who's off today" draw it, the calendar and the admin source list under
+forced colors, signing out, the API reference, the shell refusing an injected inline script,
+and signing in and out through an OIDC provider on another origin.
 Every flow fails on any uncaught exception and on any Content-Security-Policy violation it
 does not name as expected; a flow that expects one matches it by what was refused and
 where, so it cannot hide another

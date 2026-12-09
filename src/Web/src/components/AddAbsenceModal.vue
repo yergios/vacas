@@ -19,9 +19,12 @@
           {{ formatTimeRange(a.startTime, a.endTime)
           }}<span v-if="a.note" class="text-secondary"> · {{ a.note }}</span>
         </span>
-        <!-- A word, not a x: the window's own x is the only one in it, and closes it. -->
+        <!-- A word, not a x: the window's own x is the only one in it, and closes it. Named
+             by the times it deletes, since every row's button reads "Delete" and the times
+             are what tell a day's absences apart. -->
         <button
           type="button"
+          :aria-label="`Delete ${formatTimeRange(a.startTime, a.endTime)}`"
           class="shrink-0 text-xs font-semibold text-error hover:opacity-70 transition-opacity disabled:opacity-40"
           :disabled="deletingId !== null"
           @click.stop="deleteFromList(a)"

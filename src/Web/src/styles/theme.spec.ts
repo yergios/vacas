@@ -124,14 +124,21 @@ const TEXT: [Drawn, Drawn[]][] = [
 ];
 // Fills, outlines and the marker carry no text, so they need 3:1, not 4.5:1. A run stays
 // painted through another region's bank holiday (HOL-9), so fills lie on its tint too; in
-// the viewer's own row the tint covers fill and surface alike.
+// the viewer's own row the tint covers fill and surface alike, and so a run of the viewer's
+// own crossing that holiday is drawn on the holiday under the tint.
 const NON_TEXT: [Drawn, Drawn[]][] = [
   ["absence-vacation", ["background", "row-alt", "holiday"]],
   ["absence-other", ["background", "row-alt", "holiday"]],
   ["absence-appointment", ["background", "row-alt", "holiday"]],
-  ["mine over absence-vacation", ["mine over background", "mine over row-alt"]],
-  ["mine over absence-other", ["mine over background", "mine over row-alt"]],
-  ["mine over absence-appointment", ["mine over background", "mine over row-alt"]],
+  [
+    "mine over absence-vacation",
+    ["mine over background", "mine over row-alt", "mine over holiday"],
+  ],
+  ["mine over absence-other", ["mine over background", "mine over row-alt", "mine over holiday"]],
+  [
+    "mine over absence-appointment",
+    ["mine over background", "mine over row-alt", "mine over holiday"],
+  ],
   ["border-strong", ["background", "chrome"]],
   ["today", ["holiday"]],
 ];

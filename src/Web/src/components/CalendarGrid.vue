@@ -1101,9 +1101,11 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
 }
 
 /* styles/theme.spec.ts reads the percentage here, to hold the text and the fills under this
-   tint to UI-13 as they are drawn: keep it in this form, or that test fails. */
+   tint to UI-13 as they are drawn: keep it in this form, or that test fails. 4%, not more:
+   where a run of the viewer's own crosses another region's holiday the tint darkens both,
+   and at 6% Vacation and Other fell under 3:1 there in dark mode (docs/decisions/0026). */
 .calendar-mine {
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 4%, transparent);
 }
 
 /* Under forced colors the tint is dropped with every other author background, so the row

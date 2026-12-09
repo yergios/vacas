@@ -1,6 +1,7 @@
 # 25. Look adjustments after the review of change spec 0008
 
-- Status: Accepted (implementation in the fixes to [change spec 0008](../specs/0008-a-fixed-look-and-absences-by-color.md))
+- Status: Accepted (implementation in the fixes to [change spec 0008](../specs/0008-a-fixed-look-and-absences-by-color.md)),
+  amended by [0026](0026-shared-controls-and-the-rest-of-the-look.md) (the own row's tint)
 - Date: 2026-12-09
 - Amends: [0023](0023-absence-types-by-color-part-days-by-pattern.md) (two fill values in
   each mode, and forced colors) and [0016](0016-own-devtools-driver-for-browser-checks.md)

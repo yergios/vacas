@@ -10,7 +10,7 @@
     <p v-else-if="entries.length === 0" class="text-sm text-secondary py-2">Nobody's off today.</p>
 
     <ul v-else class="divide-y divide-border">
-      <li v-for="entry in entries" :key="entry.key" class="flex items-center gap-3 py-2.5">
+      <li v-for="entry in entries" :key="entry.key" class="flex items-center gap-3 py-2">
         <span class="inline-flex shrink-0 w-5 h-5 rounded-control" :class="swatchClass(entry)" />
         <div class="min-w-0 flex-1">
           <p class="text-sm text-ink truncate">

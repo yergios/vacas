@@ -3,27 +3,18 @@
     <p id="confirm-dialog-message" class="text-sm text-ink">{{ message }}</p>
 
     <template #footer>
-      <div class="flex items-center gap-3">
-        <!-- Cancel first, and focused on open. Both buttons are outlined and so carry the
-             same visual weight; what keeps a destructive action from happening by reflex is
-             where the focus starts and the fact that Escape cancels, not colour. -->
-        <button
-          ref="cancelRef"
-          type="button"
-          class="flex-1 bg-background border border-border-strong text-ink rounded-control py-2.5 text-sm font-semibold hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background"
-          :disabled="busy"
-          @click="$emit('cancel')"
-        >
+      <div class="form-actions">
+        <!-- Cancel, then the confirming action, rightmost, as on a Mac. Cancel takes the
+             focus on open. A destructive confirmation is outlined, never filled, so it
+             draws the eye no more than Cancel does; what keeps it from happening by reflex
+             is where the focus starts and the fact that Escape cancels, not colour. -->
+        <button ref="cancelRef" type="button" class="btn" :disabled="busy" @click="$emit('cancel')">
           Cancel
         </button>
         <button
           type="button"
-          class="flex-1 rounded-control border py-2.5 text-sm font-semibold transition-colors disabled:opacity-40 disabled:hover:bg-background"
-          :class="
-            destructive
-              ? 'text-error border-error hover:bg-error/10'
-              : 'bg-background text-ink border-border-strong hover:bg-surface'
-          "
+          class="btn"
+          :class="destructive ? 'btn-destructive' : 'btn-default'"
           :disabled="busy"
           @click="$emit('confirm')"
         >

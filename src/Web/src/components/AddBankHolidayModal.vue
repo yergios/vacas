@@ -1,86 +1,74 @@
 <template>
   <AppModal :title="isEditing ? 'Edit bank holiday' : 'Add bank holiday'" @close="$emit('close')">
-    <div class="flex flex-col gap-4">
-      <div class="flex flex-col gap-1.5">
-        <label for="holidayDate" class="text-xs font-semibold text-secondary"
-          >Date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
-        >
-        <input
-          id="holidayDate"
-          v-model="date"
-          type="date"
-          class="border border-border-strong rounded-control px-3 py-2"
-        />
-      </div>
+    <div class="form-grid">
+      <label for="holidayDate"
+        >Date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+      >
+      <input id="holidayDate" v-model="date" type="date" class="field justify-self-start" />
 
-      <div class="flex flex-col gap-1.5">
-        <label for="holidayRegion" class="text-xs font-semibold text-secondary"
-          >Region<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
-        >
-        <select
-          id="holidayRegion"
-          v-model="region"
-          class="border border-border-strong rounded-control px-3 py-2 bg-background"
-        >
-          <option value="" disabled>Select a region</option>
-          <optgroup v-for="country in regionGroups" :key="country.code" :label="country.label">
-            <option :value="country.code">{{ country.label }} (nationwide)</option>
-            <option v-for="opt in country.regions" :key="opt.code" :value="opt.code">
-              {{ opt.label }}
-            </option>
-          </optgroup>
-        </select>
-      </div>
+      <label for="holidayRegion"
+        >Region<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+      >
+      <select id="holidayRegion" v-model="region" class="field">
+        <option value="" disabled>Select a region</option>
+        <optgroup v-for="country in regionGroups" :key="country.code" :label="country.label">
+          <option :value="country.code">{{ country.label }} (nationwide)</option>
+          <option v-for="opt in country.regions" :key="opt.code" :value="opt.code">
+            {{ opt.label }}
+          </option>
+        </optgroup>
+      </select>
 
-      <div class="flex flex-col gap-1.5">
-        <label for="holidayName" class="text-xs font-semibold text-secondary"
-          >Name<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
-        >
-        <input
-          id="holidayName"
-          v-model="name"
-          type="text"
-          maxlength="200"
-          placeholder="e.g. Founder's Day"
-          class="border border-border-strong rounded-control px-3 py-2"
-        />
-      </div>
+      <label for="holidayName"
+        >Name<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+      >
+      <input
+        id="holidayName"
+        v-model="name"
+        type="text"
+        maxlength="200"
+        placeholder="e.g. Founder's Day"
+        class="field"
+      />
 
-      <label class="flex items-center gap-2 text-sm text-secondary">
-        <input v-model="isRecurringAnnually" type="checkbox" class="rounded-control" />
-        Repeats every year
-      </label>
+      <div>
+        <label class="inline-flex items-center gap-2 text-sm text-ink">
+          <input v-model="isRecurringAnnually" type="checkbox" class="rounded-control" />
+          Repeats every year
+        </label>
+      </div>
     </div>
 
     <template #footer>
       <AppAlert v-if="error" class="mb-3">
         {{ error }}
       </AppAlert>
-      <div class="flex items-center gap-3">
+      <div class="form-actions">
+        <button
+          v-if="isEditing"
+          type="button"
+          class="btn btn-destructive"
+          :disabled="submitting || deleting"
+          @click="handleDelete"
+        >
+          {{ deleting ? "Deleting…" : "Delete" }}
+        </button>
+        <button type="button" class="btn" @click="$emit('close')">Cancel</button>
         <!-- Wrapper carries the tooltip: a disabled button fires no pointer events, so the
              explanation of why it's disabled would never be readable on the button itself. -->
         <span
-          class="flex-1 flex"
+          class="inline-flex"
           :data-tooltip="canSubmit ? undefined : 'Select a region, date, and name first.'"
         >
           <button
             type="button"
-            class="w-full bg-ink text-background border border-transparent rounded-control py-2.5 transition-colors hover:bg-ink/85 disabled:opacity-40 disabled:hover:bg-ink"
+            class="btn btn-default"
             :disabled="!canSubmit || submitting || deleting"
             @click="submit"
           >
             {{ submitting ? "Saving…" : isEditing ? "Save changes" : "Add bank holiday" }}
           </button>
         </span>
-        <button
-          v-if="isEditing"
-          type="button"
-          class="flex-1 text-error border border-error rounded-control py-2.5 hover:bg-error/10 transition-colors disabled:opacity-40 disabled:hover:bg-background"
-          :disabled="submitting || deleting"
-          @click="handleDelete"
-        >
-          {{ deleting ? "Deleting…" : "Delete" }}
-        </button>
       </div>
     </template>
   </AppModal>

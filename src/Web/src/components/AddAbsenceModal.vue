@@ -92,21 +92,38 @@
         </div>
 
         <!-- The zone after each time, not in its label, so the label column stays as narrow
-             as its words (UI-6). -->
+             as its words (UI-6). Out of the label, it is no longer read with the field, so
+             each field is described by it. -->
         <label for="apptStart"
           >Start time<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
         >
         <div class="flex items-center gap-2">
-          <input id="apptStart" v-model="apptStartTime" type="time" class="field" />
-          <span class="text-xs text-secondary">{{ configStore.config?.homeTimeZone }}</span>
+          <input
+            id="apptStart"
+            v-model="apptStartTime"
+            type="time"
+            aria-describedby="apptStartZone"
+            class="field"
+          />
+          <span id="apptStartZone" class="text-xs text-secondary">{{
+            configStore.config?.homeTimeZone
+          }}</span>
         </div>
 
         <label for="apptEnd"
           >End time<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
         >
         <div class="flex items-center gap-2">
-          <input id="apptEnd" v-model="apptEndTime" type="time" class="field" />
-          <span class="text-xs text-secondary">{{ configStore.config?.homeTimeZone }}</span>
+          <input
+            id="apptEnd"
+            v-model="apptEndTime"
+            type="time"
+            aria-describedby="apptEndZone"
+            class="field"
+          />
+          <span id="apptEndZone" class="text-xs text-secondary">{{
+            configStore.config?.homeTimeZone
+          }}</span>
         </div>
       </template>
 

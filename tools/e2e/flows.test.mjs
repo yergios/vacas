@@ -193,6 +193,41 @@ function setValue(selector, value) {
 const modalOpen = `document.querySelector("[aria-modal=true]")`;
 const modalClosed = `!document.querySelector("[aria-modal=true]")`;
 
+/** What a screen reader is told about each element `expression` evaluates to (an array of
+ * elements): its role, accessible name and description as the browser computes them, and
+ * where the name came from. Read from the browser's own accessibility tree, so a label no
+ * longer tied to its field shows here as it would to a reader, not as markup suggests. */
+async function accessibility(expression) {
+  const { result, exceptionDetails } = await page.send("Runtime.evaluate", { expression });
+  if (exceptionDetails) throw new Error(`page threw: ${JSON.stringify(exceptionDetails).slice(0, 500)}`);
+  try {
+    const { result: entries } = await page.send("Runtime.getProperties", {
+      objectId: result.objectId,
+      ownProperties: true,
+    });
+    const found = [];
+    for (const { name, value } of entries.filter((e) => /^\d+$/.test(e.name))) {
+      const {
+        nodes: [node],
+      } = await page.send("Accessibility.getPartialAXTree", {
+        objectId: value.objectId,
+        fetchRelatives: false,
+      });
+      const source = node.name?.sources?.find((s) => s.value?.value && !s.superseded);
+      found[Number(name)] = {
+        element: value.description,
+        role: node.role?.value ?? "",
+        name: node.name?.value ?? "",
+        nameFrom: source?.type ?? null,
+        description: node.description?.value ?? "",
+      };
+    }
+    return found;
+  } finally {
+    await page.send("Runtime.releaseObject", { objectId: result.objectId });
+  }
+}
+
 test(
   "[PPL-1] onboarding: the first visit sets up a profile",
   flow(async () => {
@@ -246,6 +281,29 @@ test(
     });
     await page.click("[aria-modal=true] button", { text: "Delete" });
     await page.waitFor(modalClosed, { what: "the dialog to close after deleting" });
+    assert.deepEqual(await ownAbsencesOn(day.iso), []);
+  }),
+);
+
+test(
+  "[UI-6] an absence's start and end times are described by the time zone they are in",
+  flow(async () => {
+    await openCalendar();
+    const day = await ownDayInView();
+    assert.ok(day, "no weekday of this year is in view");
+    assert.deepEqual(await ownAbsencesOn(day.iso), [], `${day.iso} is not empty`);
+
+    await page.clickAt(day.x, day.y);
+    await page.waitFor(modalOpen, { what: "the add absence dialog" });
+    await setValue("#absenceType", "Appointment");
+    await page.waitFor(`document.querySelector("#apptStart")`, { what: "the time fields" });
+    const { body: config } = await api(APP_URL, "api/config");
+    const times = await accessibility(`[...document.querySelectorAll("#apptStart, #apptEnd")]`);
+    assert.equal(times.length, 2, "the start and end time fields");
+    for (const time of times) assert.equal(time.description, config.homeTimeZone, time.element);
+
+    await page.click(`[aria-modal=true] button[aria-label="Close"]`);
+    await page.waitFor(modalClosed, { what: "the dialog to close" });
     assert.deepEqual(await ownAbsencesOn(day.iso), []);
   }),
 );

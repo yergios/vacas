@@ -25,7 +25,7 @@
         <button
           type="button"
           :aria-label="`Delete ${formatTimeRange(a.startTime, a.endTime)}`"
-          class="shrink-0 text-xs font-semibold text-error hover:opacity-70 transition-opacity disabled:opacity-40"
+          class="shrink-0 text-xs font-semibold text-error hover:underline disabled:opacity-40"
           :disabled="deletingId !== null"
           @click.stop="deleteFromList(a)"
         >

@@ -63,6 +63,8 @@
 
 ### Fixed
 
+- Escape while a country or region list is open in a dialog closes only the list. It used to close the dialog as well.
+- The text "Delete" buttons and a clickable day's header no longer fade when hovered, which put their text below the contrast the look requires; they are underlined instead.
 - Opening `/admin` directly, by a bookmark or a reload, no longer fails with "could not load its configuration".
 - A request that should carry a body but has none answers 400. It used to be a 500.
 - A signed-in request whose token lacks the claim `Auth:ClaimTypes:UserName` names answers 500 on the routes that need to know who is asking, and the logged error names the claim and the setting to change. It used to be a 409, or a profile created with no username.

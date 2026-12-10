@@ -103,7 +103,7 @@
                   </button>
                   <button
                     type="button"
-                    class="text-xs font-semibold text-error hover:opacity-70 transition-opacity ml-3"
+                    class="text-xs font-semibold text-error hover:underline ml-3"
                     :disabled="deletingId === person.id"
                     @click="personToDelete = person"
                   >

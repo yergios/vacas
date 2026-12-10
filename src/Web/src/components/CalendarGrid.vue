@@ -791,7 +791,7 @@ const dayRenderInfo = computed(() =>
       weekdayClass,
       headerClass:
         `${dayHeaderClass(day, "bg-background")} ${columnSideBorderClass(day)}` +
-        (clickable ? " cursor-pointer hover:opacity-70" : ""),
+        (clickable ? " cursor-pointer hover:underline" : ""),
       headerTitle: headerTitle(day),
       columnClass: `${dayHeaderClass(day)} ${columnSideBorderClass(day)}`,
       holidayTitle: holidayName(day.iso),

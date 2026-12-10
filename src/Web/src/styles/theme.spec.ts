@@ -179,6 +179,17 @@ function fainterText(sources: Record<string, string>): string[] {
   );
 }
 
+/** Every class in `sources` that fades an element while it is hovered, focused or pressed
+ * (`hover:opacity-70`), as "file: class". Its text, whatever color it is drawn in, then
+ * falls below the pairs above in that state. A disabled control is exempt from contrast and
+ * may fade: `disabled:opacity-40` is not one. */
+function fadedOnInteraction(sources: Record<string, string>): string[] {
+  const faded = /\b(?:hover|focus|focus-visible|active):opacity-[\w.[\]]+/g;
+  return Object.entries(sources).flatMap(([file, source]) =>
+    [...source.matchAll(faded)].map((m) => `${file.replace(/^.*\/src\//, "")}: ${m[0]}`),
+  );
+}
+
 describe("theme.css", () => {
   it("[UI-13] defines every color as a literal light and dark pair", () => {
     expect(TOKENS.filter((token) => pairOf(css, token) === null)).toEqual([]);
@@ -232,6 +243,16 @@ describe("theme.css", () => {
         "b.ts": `const ok = "text-secondary bg-ink/8 text-sm/6";`,
       }),
     ).toEqual(["a.vue: text-secondary/70", "a.vue: text-ink/50"]);
+  });
+
+  it("[UI-13] fades no text while it is hovered, focused or pressed", () => {
+    expect(fadedOnInteraction(SOURCES)).toEqual([]);
+    expect(
+      fadedOnInteraction({
+        "a.vue": `<button class="text-error hover:opacity-70 disabled:opacity-40">x</button>`,
+        "b.ts": `const ok = "opacity-20 disabled:opacity-40 hover:underline";`,
+      }),
+    ).toEqual(["a.vue: hover:opacity-70"]);
   });
 
   it("[UI-13] gives absence fills, input outlines and today's marker 3:1, in both modes", () => {

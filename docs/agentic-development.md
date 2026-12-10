@@ -207,6 +207,21 @@ the contrast test (`82c4eb1`), and the source list's current section lost under 
 colors (`1861608`). The owner's decisions are
 [ADR 0028](decisions/0028-dialog-keys-and-checks-after-review.md).
 
+The faded-token check looked only at text colors. Text faded with the whole element on hover
+(`hover:opacity-70` on the "Delete" buttons and a clickable day's header) passed it, until a
+test refusing any hover, focus or active opacity was added (`f5dd6a3`). Escape with the
+region list open in a dialog closed the dialog too; a flow now holds that it closes only the
+list (`ed601ef`).
+
+**A commit with another's message.** `e04d0f2` holds the time fields' description by their
+time zone; its message is an old one, from step 3 of spec 0008. Its subject should read
+`fix(web): describe an absence's time fields by their time zone`. The fix session wrote its
+message file and committed in one shell command. The privacy hook refused the whole command,
+so the file was never written, and the commit that followed read an older file of the same
+name. Its `Privacy-Review` trailer is right for its diff. The owner chose to leave
+`master`'s history as it is and correct the record here. Write a message file in a step of
+its own, and read it, before the commit that uses it.
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

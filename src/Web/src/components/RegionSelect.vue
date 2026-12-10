@@ -204,6 +204,9 @@ function onInput(event: Event) {
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === "Escape") {
+    // An open list takes the Escape, so a dialog around it stays open (UI-14); a closed one
+    // leaves it to the dialog.
+    if (open.value) event.preventDefault();
     hide();
     return;
   }

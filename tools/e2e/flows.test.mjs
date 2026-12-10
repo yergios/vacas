@@ -348,6 +348,31 @@ test(
 );
 
 test(
+  "[UI-14] Escape in an open region list closes the list and leaves the dialog open",
+  flow(async () => {
+    // A rerun against the same database starts from no profile too.
+    await api(APP_URL, "api/people/me", { method: "DELETE" });
+    await page.navigate(APP_URL.href);
+    await page.click("header button", { text: "Set up profile" });
+    await page.waitFor(`document.querySelector("[aria-modal=true] #homeCountry")`, {
+      what: "the country field in the onboarding dialog",
+    });
+
+    // The field opens its list when it takes the focus.
+    await focusOn("#homeCountry");
+    const listOpen = `document.querySelector("#homeCountry-list")`;
+    await page.waitFor(listOpen, { what: "the country list to open" });
+    await press("Escape");
+    await page.waitFor(`!${listOpen}`, { what: "Escape to close the country list" });
+    assert.ok(await page.evaluate(modalOpen), "Escape in the country list closed the dialog too");
+
+    // With the list closed, Escape is the dialog's again.
+    await press("Escape");
+    await page.waitFor(modalClosed, { what: "the second Escape to close the dialog" });
+  }),
+);
+
+test(
   "[PPL-1] onboarding: the first visit sets up a profile",
   flow(async () => {
     // A rerun against the same database starts from no profile too.

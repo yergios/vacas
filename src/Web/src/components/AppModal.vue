@@ -77,9 +77,10 @@ const titleId = useId();
 const dialogRef = useTemplateRef<HTMLElement>("dialog");
 
 // Escape closes, for every modal in the app at once - until now the only ways out were the
-// X and the backdrop. Same keydown pattern as PopoverButton's.
+// X and the backdrop. Same keydown pattern as PopoverButton's. Not when a field inside has
+// already taken the key, as the region picker does to close its open list.
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") emit("close");
+  if (event.key === "Escape" && !event.defaultPrevented) emit("close");
   else if (event.key === "Enter") pressDefaultButton(event);
 }
 

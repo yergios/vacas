@@ -1,6 +1,7 @@
 # 27. Designing for phones, later, and what is decided for it now
 
-- Status: Accepted
+- Status: Accepted, amended by [0030](0030-after-the-review-of-change-spec-0010.md) (the theme
+  choice is no longer among the header's items)
 - Date: 2026-12-09
 - Change spec: [0009](../specs/0009-the-look-for-dialogs-forms-admin-and-profile.md) (the
   preparations below)

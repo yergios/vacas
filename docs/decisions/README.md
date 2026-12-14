@@ -31,8 +31,9 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [24](0024-light-and-dark-chosen-in-the-browser.md) | Light and dark follow the system, with a choice kept in the browser | 2026-12-08 | Accepted, amended by 29 |
 | [25](0025-look-adjustments-after-review.md) | Look adjustments after the review of change spec 0008 | 2026-12-09 | Accepted, amended by 26 and 29 |
 | [26](0026-shared-controls-and-the-rest-of-the-look.md) | Shared controls, and the look carried to dialogs, forms, admin and the profile | 2026-12-09 | Accepted, amended by 28 |
-| [27](0027-designing-for-phones-later.md) | Designing for phones, later, and what is decided for it now | 2026-12-09 | Accepted |
+| [27](0027-designing-for-phones-later.md) | Designing for phones, later, and what is decided for it now | 2026-12-09 | Accepted, amended by 30 |
 | [28](0028-dialog-keys-and-checks-after-review.md) | Dialog keys, and the checks that hold them, after the review of change spec 0009 | 2026-12-09 | Accepted |
-| [29](0029-light-and-dark-chosen-on-the-profile.md) | Light and dark chosen on the profile page, and the toolbar's controls at one width | 2026-12-14 | Accepted |
+| [29](0029-light-and-dark-chosen-on-the-profile.md) | Light and dark chosen on the profile page, and the toolbar's controls at one width | 2026-12-14 | Accepted, amended by 30 |
+| [30](0030-after-the-review-of-change-spec-0010.md) | The profile link for everyone, the wide-screen edges, placeholders, and the checks after the review of change spec 0010 | 2026-12-14 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

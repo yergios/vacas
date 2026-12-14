@@ -17,7 +17,7 @@ This document says what that means in practice, so nobody has to guess.
   arranged for it, and the look Vacas ships is fixed
   ([0022](docs/decisions/0022-a-fixed-look.md)).
 - **Name your deployment after your team.** `Team:OrgName` puts your own name in the
-  header. That is the deployment's name, and it is yours.
+  header, beside the product's icon. That is the deployment's name, and it is yours.
 - **Say what your fork is based on.** "Based on Vacas", "a fork of Vacas",
   "compatible with Vacas" are all accurate and all fine.
 - **Redistribute your fork**, under these same terms, with prominent notices saying you
@@ -27,7 +27,8 @@ This document says what that means in practice, so nobody has to guess.
 
 - **Rename the product.** There is no setting that changes the app's name, and removing
   the name from the code is not a rebrand: it is removing the licensor's notice. What the
-  header shows is `Team:OrgName`; what the footer shows is the product.
+  header shows is the product's icon beside `Team:OrgName`; what the footer shows is the
+  product's attribution.
 - **Remove or hide the footer attribution.** The product name, mark and copyright line in
   the footer are one of the licensor's notices in the software, within the meaning of the
   license's Notices section.
@@ -52,7 +53,8 @@ They are constants, not configuration, in exactly two places:
 with the mark itself in [`src/Web/src/components/BrandMark.vue`](src/Web/src/components/BrandMark.vue)
 (monochrome, for the footer) and the favicon in
 [`src/Web/index.html`](src/Web/index.html) and
-[`src/Web/public/favicon.svg`](src/Web/public/favicon.svg) (full color).
+[`src/Web/public/favicon.svg`](src/Web/public/favicon.svg) (full color, which the header also
+shows as the app's icon).
 
 ## Asking
 

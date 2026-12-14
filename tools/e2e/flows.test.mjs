@@ -993,11 +993,45 @@ async function assertHoldsStill(controls = headerControls) {
   return webFont.map((c) => c.name);
 }
 
+/** The header's home link: whether the app's icon comes first in it, as what, loaded and
+ * how big, and where it and the deployment's name start. */
+const headerHome = `(() => {
+  const link = document.querySelector("header > div > a");
+  const icon = link.firstElementChild;
+  const r = icon?.getBoundingClientRect();
+  const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT, (n) => n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP);
+  const range = document.createRange();
+  range.selectNodeContents(walker.nextNode());
+  return {
+    icon: icon && {
+      tag: icon.tagName,
+      alt: icon.getAttribute("alt"),
+      src: icon.src === new URL("favicon.svg", document.baseURI).href ? "the favicon, under the base" : icon.src,
+      loaded: icon.complete && icon.naturalWidth > 0,
+      width: r.width,
+      height: r.height,
+    },
+    iconLeft: r?.left,
+    nameLeft: range.getBoundingClientRect().left,
+  };
+})()`;
+
 test(
   "[UI-13] the header and the toolbar do not move when the web font arrives; search, Sort and Filter are one width, and the toolbar is one row at 1366 px",
   flow(async () => {
     await openCalendar();
     await assertHoldsStill();
+
+    // The app's icon before the deployment's name, sized in the markup so that the name
+    // stays put whichever face it is in (docs/decisions/0031).
+    const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerHome));
+    assert.deepEqual(
+      webFont.icon,
+      { tag: "IMG", alt: "", src: "the favicon, under the base", loaded: true, width: 28, height: 28 },
+      "the header's icon",
+    );
+    assert.ok(webFont.nameLeft > webFont.iconLeft + webFont.icon.width, "the name does not follow the icon");
+    assert.deepEqual(fallback, webFont, "the header's icon and name in the fallback face");
 
     // One width for the three, which keeps them in one row on a 1920 px window
     // (docs/decisions/0029).

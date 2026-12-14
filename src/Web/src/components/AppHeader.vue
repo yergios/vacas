@@ -3,7 +3,11 @@
     <!-- The side padding inside the 1920 px limit, as the toolbar's, the calendar's and the
          pages' are, so that on a wider window their edges still agree (docs/decisions/0030). -->
     <div class="max-w-[1920px] mx-auto px-6 flex items-center justify-between gap-6">
-      <RouterLink to="/" class="font-bold text-2xl text-ink shrink-0">
+      <!-- The icon is sized here, not by the drawing, so the name beside it is where it will
+           stay before the file arrives, and whichever face the name is in (UI-13). Empty
+           alt: the name that follows says it all. -->
+      <RouterLink to="/" class="flex items-center gap-2 font-bold text-2xl text-ink shrink-0">
+        <img :src="iconUrl" alt="" class="w-7 h-7 shrink-0" />
         {{ orgName }}
       </RouterLink>
 
@@ -68,6 +72,7 @@ import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
 import { signOut, useAuthStore } from "@/auth";
+import { appUrl } from "@/lib/appUrl";
 import { bootstrapConfig } from "@/lib/bootstrapConfig";
 import { PRODUCT_NAME } from "@/lib/productInfo";
 import { usePersonStore } from "@/stores/person";
@@ -75,10 +80,13 @@ import { usePersonStore } from "@/stores/person";
 const personStore = usePersonStore();
 const authStore = useAuthStore();
 const route = useRoute();
-// The header is the deployment's own: a team that has set Team:OrgName sees itself
-// here. The product's attribution lives in the footer instead, where it isn't something
-// a deployment can configure away.
+// The header names the deployment: a team that has set Team:OrgName sees itself here. The
+// product's icon beside it says which app this is (docs/decisions/0031), and the product's
+// attribution stays in the footer, where it isn't something a deployment can configure away.
 const orgName = bootstrapConfig().orgName || PRODUCT_NAME;
+// The full-color drawing the favicon is. appUrl(), not a bare "/favicon.svg": a deployment
+// behind ReverseProxy:PathBase serves its static files under that sub-path too.
+const iconUrl = appUrl("/favicon.svg");
 
 const navItems = computed(() => {
   const items = [

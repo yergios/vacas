@@ -34,7 +34,7 @@ The API serves that configuration two ways. Whatever the app needs *before* anyo
 
 | Setting | Purpose |
 | ------------------------------ | ------------------------------------------------------------------------- |
-| `Team:OrgName` | Your team's name, in the header. Empty falls back to the product's name. |
+| `Team:OrgName` | Your team's name, in the header beside the product's icon. Empty falls back to the product's name. |
 | `Team:SupportUrl` | Required outside Development, with nothing shipped in its place. The contact the in-app privacy notice and terms name as the operator's, and the footer's Contact link. An absolute URL in any scheme, with nothing around it: a trailing newline from a secret file stops startup. A `mailto:` contact shows in the notices as its address. |
 | `Team:IssueUrl` | The "Raise an issue" link on the error page. |
 | `Team:SecurityContact` | Served as `Contact` in `/.well-known/security.txt`. Optional: falls back to `Team:SupportUrl`. |
@@ -64,7 +64,7 @@ dotnet run --project src/Api
 
 The same applies to the rest of the `Team` section (`Team:HomeRegion` is covered in [Regions and holidays](regions-and-holidays.md)), and to `Telemetry`, see [Observability](#observability).
 
-What no setting changes is the product's own name and mark. Those are constants in `ProductInfo.cs` and `lib/productInfo.ts` — your name goes in the header, the product's stays in the footer. See [TRADEMARK.md](../TRADEMARK.md).
+What no setting changes is the product's own name and mark. Those are constants in `ProductInfo.cs` and `lib/productInfo.ts` — the header shows the product's icon beside your name, and the footer the product's attribution. See [TRADEMARK.md](../TRADEMARK.md).
 
 ## Deploying
 

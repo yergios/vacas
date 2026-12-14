@@ -36,5 +36,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [29](0029-light-and-dark-chosen-on-the-profile.md) | Light and dark chosen on the profile page, and the toolbar's controls at one width | 2026-12-14 | Accepted, amended by 30 |
 | [30](0030-after-the-review-of-change-spec-0010.md) | The profile link for everyone, the wide-screen edges, placeholders, and the checks after the review of change spec 0010 | 2026-12-14 | Accepted |
 | [31](0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md) | One toolbar row, the app icon in the header, and a shorter footer | 2026-12-15 | Accepted |
+| [32](0032-after-the-review-of-change-spec-0011.md) | A requirement for the footer, and the changelog, after the review of change spec 0011 | 2026-12-15 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

@@ -1,6 +1,13 @@
 # 0011. One toolbar row, "Off today", the header icon, and a shorter footer
 
 - Status: Done
+- Amended after its review by [ADR 0032](../decisions/0032-after-the-review-of-change-spec-0011.md)
+  and the fixes that followed (2026-12-15):
+  - accepted as built: the component's file names kept, the header icon checked in UI-13's
+    header flow, and `/LICENSE.txt` checked as still served;
+  - a requirement of its own for the footer, UI-15, in place of the UI-11 tag; the
+    unreleased changelog edited in place; the load error reworded; tests for the right
+    group's wrapping and the icon's address under a sub-path.
 - Date: 2026-12-15
 - Requirements added or changed: UI-5 (the list is called "Off today"). See
   [SPEC.md](../../SPEC.md).

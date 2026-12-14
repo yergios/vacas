@@ -222,6 +222,35 @@ name. Its `Privacy-Review` trailer is right for its diff. The owner chose to lea
 `master`'s history as it is and correct the record here. Write a message file in a step of
 its own, and read it, before the commit that uses it.
 
+### A hover no headless check could see
+
+Change spec 0010 was six small details: margins, widths, the theme choice on the profile
+page, label alignment, the required asterisk, and a hover on the search box. Its review
+broke the code in 15 ways and the checks caught 7. Four of the eight it missed were the
+spec's own Done-when items, measured by the build session and then held by no test: the
+widths, the margins, the labels' line height, the theme control's absence from the header. Measuring a Done-when
+item once is not checking it; the fixes made each a flow (`d6896fa`).
+
+Two of the unnoticed probes went deeper than a missing assertion:
+
+- **Hover styles never applied in the browser checks.** Headless Chrome reports
+  `(hover: none)`, and Tailwind 4 puts every `hover:` utility inside `@media (hover: hover)`.
+  No hover style was active in any end-to-end flow, so no flow could ever have seen one,
+  right or wrong. DevTools cannot emulate that media feature; the e2e suite now launches
+  Chrome with Blink settings that report a mouse, and the perf harness keeps the default so
+  it stays comparable with its baseline (`d6896fa`).
+- **A placeholder no contrast test read.** The browser's default placeholder is the text
+  color at 50%, about 3.2:1 on `surface`, under UI-13's 4.5:1 since the first look. The
+  contrast test read only tokens. Placeholders now take `secondary`, and a test refuses any
+  placeholder color that is not a token held as text (`7d2b2bf`). Vitest handed the test
+  an empty stylesheet until `vite.config.ts` let `index.css` through.
+
+The review also found the theme choice out of reach without a profile, since the header
+showed its Profile link only once one existed. The owner's decisions are
+[ADR 0030](decisions/0030-after-the-review-of-change-spec-0010.md). During the build, CI's
+restore began failing on a .NET advisory published that day against a transitive package;
+it is pinned (`550a209`), as the SQLite build already was.
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

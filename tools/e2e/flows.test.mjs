@@ -12,7 +12,7 @@
 // The tests run in order and build on each other: onboarding creates the profile the
 // calendar flows use.
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -1130,6 +1130,47 @@ test(
     } finally {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     }
+  }),
+);
+
+/** The footer as a member reads it: whether the mark is drawn in the attribution, the
+ * attribution's text, and each link after it, by its text and where it goes. */
+const footerAsRead = `(() => {
+  const [attribution, links] = document.querySelector("footer > div").children;
+  return {
+    mark: attribution.querySelector("svg") !== null,
+    attribution: attribution.textContent.replace(/\\s+/g, " ").trim(),
+    links: [...links.querySelectorAll("a")].map((a) => ({ text: a.textContent.trim(), href: a.href })),
+  };
+})()`;
+
+// The footer keeps the product's attribution, which is one of the licensor's notices
+// (NOTICE.txt), then the links a member of a hosted app needs, in this order; Contact is
+// Team:SupportUrl's. The license is no longer linked, and is still served
+// (docs/decisions/0031).
+test(
+  "[UI-11] the footer keeps the attribution, then Help, Privacy, Terms, Contact and the version",
+  flow(async () => {
+    await openCalendar();
+    const footer = await page.evaluate(footerAsRead);
+    assert.ok(footer.mark, "no mark in the footer's attribution");
+    assert.equal(footer.attribution, `Vacas · © ${new Date().getFullYear()} Sergio Y. Lee`, "the footer's attribution");
+    const { version } = JSON.parse(readFileSync(new URL("../../src/Web/package.json", import.meta.url), "utf8"));
+    const repository = "https://github.com/yergios/vacas/blob/master/";
+    assert.deepEqual(
+      footer.links,
+      [
+        { text: "Help", href: `${repository}docs/user-guide.md` },
+        { text: "Privacy", href: new URL("privacy", APP_URL).href },
+        { text: "Terms", href: new URL("terms", APP_URL).href },
+        { text: "Contact", href: "mailto:support@example.local" },
+        { text: `v${version}`, href: `${repository}CHANGELOG.md` },
+      ],
+      "the footer's links",
+    );
+    const license = await fetch(new URL("LICENSE.txt", APP_URL));
+    assert.equal(license.status, 200, "/LICENSE.txt");
+    assert.match(await license.text(), /^Elastic License 2\.0\n/, "/LICENSE.txt");
   }),
 );
 

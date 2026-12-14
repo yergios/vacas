@@ -10,21 +10,16 @@
         <BrandMark class="w-3.5 h-3.5" />
         {{ PRODUCT_NAME }} · © {{ year }} {{ PRODUCT_COPYRIGHT_HOLDER }}
       </span>
+      <!-- What a member of a hosted app needs, and no more: help, this deployment's notices,
+           its operator, and the version to quote when reporting a problem. Installing the app
+           and its source are for whoever deploys it, one click from Help, and the license
+           needs no link from a hosted app; it is still served at /LICENSE.txt
+           (docs/decisions/0031). -->
       <div class="flex items-center gap-4 flex-wrap">
-        <a
-          v-for="link in repositoryLinks"
-          :key="link.label"
-          :class="linkClass"
-          :href="link.href"
-          target="_blank"
-          rel="noopener"
-        >
-          {{ link.label }}
-        </a>
+        <a :class="linkClass" :href="helpUrl" target="_blank" rel="noopener">Help</a>
         <RouterLink v-for="link in legalLinks" :key="link.label" :class="linkClass" :to="link.to">
           {{ link.label }}
         </RouterLink>
-        <a :class="linkClass" :href="licenseUrl" target="_blank" rel="noopener">License</a>
         <a v-if="supportUrl" :class="linkClass" :href="supportUrl" target="_blank" rel="noopener">
           Contact
         </a>
@@ -38,7 +33,6 @@
 
 <script setup lang="ts">
 import BrandMark from "@/components/BrandMark.vue";
-import { appUrl } from "@/lib/appUrl";
 import { bootstrapConfig } from "@/lib/bootstrapConfig";
 import { PRODUCT_COPYRIGHT_HOLDER, PRODUCT_NAME, REPOSITORY_URL } from "@/lib/productInfo";
 
@@ -48,11 +42,7 @@ const linkClass = "text-xs text-secondary hover:underline";
 
 // The documentation lives in the repository (ADR 0019); only the notices this deployment
 // fills in with its own operator are served by the app.
-const repositoryLinks = [
-  { label: "Documentation", href: `${REPOSITORY_URL}/blob/master/docs/user-guide.md` },
-  { label: "Install", href: `${REPOSITORY_URL}/blob/master/docs/deployment.md#quickstart` },
-  { label: "GitHub", href: REPOSITORY_URL },
-];
+const helpUrl = `${REPOSITORY_URL}/blob/master/docs/user-guide.md`;
 const changelogUrl = `${REPOSITORY_URL}/blob/master/CHANGELOG.md`;
 const legalLinks = [
   { label: "Privacy", to: "/privacy" },
@@ -62,8 +52,4 @@ const legalLinks = [
 const { supportUrl } = bootstrapConfig();
 const version = __APP_VERSION__;
 const year = new Date().getFullYear();
-
-// appUrl(), not a bare "/LICENSE.txt": a deployment behind ReverseProxy:PathBase serves
-// its static files under that sub-path too.
-const licenseUrl = appUrl("/LICENSE.txt");
 </script>

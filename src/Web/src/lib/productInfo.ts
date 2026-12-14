@@ -11,6 +11,6 @@
 export const PRODUCT_NAME = "Vacas";
 export const PRODUCT_COPYRIGHT_HOLDER = "Sergio Y. Lee";
 
-// Where the documentation lives (ADR 0019): the footer links here for the user guide, the
-// deployment guide and the changelog, besides the source itself.
+// Where the documentation lives (ADR 0019): the footer links here for the user guide, as
+// Help, and for the changelog (docs/decisions/0031).
 export const REPOSITORY_URL = "https://github.com/yergios/vacas";

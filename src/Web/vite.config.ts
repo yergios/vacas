@@ -32,19 +32,18 @@ export default defineConfig(({ mode }) => {
       },
       {
         // The one file the build needs from outside src/Web: the repository's own
-        // LICENSE.txt, so the footer's License link has something to serve without a
-        // second copy of the license text living in the frontend tree to drift out of
-        // sync. Two directories up is the repository root in the source tree; the
-        // Dockerfile stages the same file at the matching path for the containerized
-        // build, where that nesting doesn't otherwise exist.
+        // LICENSE.txt, so the app serves the license it ships under at /LICENSE.txt,
+        // though the footer no longer links it (docs/decisions/0031), without a second
+        // copy of the license text living in the frontend tree to drift out of sync. Two
+        // directories up is the repository root in the source tree; the Dockerfile stages
+        // the same file at the matching path for the containerized build, where that
+        // nesting doesn't otherwise exist.
         name: "copy-license",
         apply: "build",
         closeBundle() {
           const licensePath = path.resolve(rootDir, "../../LICENSE.txt");
           if (!existsSync(licensePath)) {
-            this.warn(
-              `LICENSE.txt not found at ${licensePath}; the footer's License link will 404.`,
-            );
+            this.warn(`LICENSE.txt not found at ${licensePath}; /LICENSE.txt will 404.`);
             return;
           }
           // resolve, not join: VITE_BUILD_OUT_DIR may be absolute (env.VITE_BUILD_OUT_DIR

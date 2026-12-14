@@ -1,7 +1,7 @@
 <template>
   <div class="form-grid">
     <label for="displayName"
-      >Display name<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+      >Display name<span class="required-mark" data-tooltip="Required">*</span></label
     >
     <input
       id="displayName"

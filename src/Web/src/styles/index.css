@@ -127,11 +127,27 @@
   .form-grid > * {
     grid-column: 2;
   }
+  /* The line height comes after the @apply: text-sm brings a line height of its own, which
+     would otherwise win and leave the label at the top of its row. */
   .form-grid > label {
+    position: relative;
     grid-column: 1;
     text-align: right;
-    line-height: var(--control-h);
     @apply text-sm text-ink;
+    line-height: var(--control-h);
+  }
+
+  /* A required field's asterisk. It stays inside the label, so the field's accessible name
+     is unchanged, but is placed in the column gap past the label's edge: as part of the
+     label it made the column as wide as "Display name*", so its words no longer lined up
+     with the other labels', and it sat a full gap from its field. */
+  .required-mark {
+    color: var(--color-error);
+  }
+  .form-grid > label > .required-mark {
+    position: absolute;
+    left: 100%;
+    margin-left: 1px;
   }
 
   /* The row of buttons that ends a form or a dialog: right-aligned, in Mac order, Cancel

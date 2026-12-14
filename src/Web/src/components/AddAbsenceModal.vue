@@ -48,7 +48,7 @@
 
     <div v-else class="form-grid">
       <label for="absenceType"
-        >Type<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >Type<span class="required-mark" data-tooltip="Required">*</span></label
       >
       <!-- The swatch is how this absence will be drawn on the calendar: the type's color,
            hatched once it takes part of a day. It is where the colors are learned, so it
@@ -75,19 +75,19 @@
 
       <template v-if="!showTimeFields">
         <label for="absenceStart"
-          >Start date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+          >Start date<span class="required-mark" data-tooltip="Required">*</span></label
         >
         <input id="absenceStart" v-model="startDate" type="date" class="field justify-self-start" />
 
         <label for="absenceEnd"
-          >End date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+          >End date<span class="required-mark" data-tooltip="Required">*</span></label
         >
         <input id="absenceEnd" v-model="endDate" type="date" class="field justify-self-start" />
       </template>
 
       <template v-else>
         <label for="apptDate"
-          >When?<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+          >When?<span class="required-mark" data-tooltip="Required">*</span></label
         >
         <div class="flex flex-col items-start gap-1">
           <input id="apptDate" v-model="apptDate" type="date" class="field" />
@@ -98,7 +98,7 @@
              as its words (UI-6). Out of the label, it is no longer read with the field, so
              each field is described by it. -->
         <label for="apptStart"
-          >Start time<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+          >Start time<span class="required-mark" data-tooltip="Required">*</span></label
         >
         <div class="flex items-center gap-2">
           <input
@@ -114,7 +114,7 @@
         </div>
 
         <label for="apptEnd"
-          >End time<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+          >End time<span class="required-mark" data-tooltip="Required">*</span></label
         >
         <div class="flex items-center gap-2">
           <input

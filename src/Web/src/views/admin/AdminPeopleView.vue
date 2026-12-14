@@ -141,7 +141,7 @@
         <div class="form-grid mt-3">
           <template v-if="!editingId">
             <label for="adminUsername"
-              >Username<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+              >Username<span class="required-mark" data-tooltip="Required">*</span></label
             >
             <input
               id="adminUsername"
@@ -171,7 +171,7 @@
             />
           </template>
           <label for="adminDisplayName"
-            >Display name<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+            >Display name<span class="required-mark" data-tooltip="Required">*</span></label
           >
           <input
             id="adminDisplayName"

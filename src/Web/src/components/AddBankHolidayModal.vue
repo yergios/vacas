@@ -2,12 +2,12 @@
   <AppModal :title="isEditing ? 'Edit bank holiday' : 'Add bank holiday'" @close="$emit('close')">
     <div class="form-grid">
       <label for="holidayDate"
-        >Date<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >Date<span class="required-mark" data-tooltip="Required">*</span></label
       >
       <input id="holidayDate" v-model="date" type="date" class="field justify-self-start" />
 
       <label for="holidayRegion"
-        >Region<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >Region<span class="required-mark" data-tooltip="Required">*</span></label
       >
       <select id="holidayRegion" v-model="region" class="field">
         <option value="" disabled>Select a region</option>
@@ -20,7 +20,7 @@
       </select>
 
       <label for="holidayName"
-        >Name<span class="text-error ml-0.5" data-tooltip="Required">*</span></label
+        >Name<span class="required-mark" data-tooltip="Required">*</span></label
       >
       <input
         id="holidayName"

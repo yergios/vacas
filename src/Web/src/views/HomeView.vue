@@ -14,7 +14,12 @@
              words, what it is set to, since a filter you can't see is otherwise a filter
              you can't tell is on. -->
         <div class="flex-1 flex items-center gap-2 flex-wrap">
-          <div class="relative">
+          <!-- On hover the field eases to surface and its magnifier to ink, a little larger.
+               Only the background and the icon's color and scale are transitioned: .field
+               transitions nothing so that focus, drawn with border-color and box-shadow,
+               stays instant, and a transition on either would animate it too. The icon does
+               not grow under reduced motion; its color still changes, which is not motion. -->
+          <div class="group relative">
             <!-- The icon and the shortcut hint are absolutely positioned over the input's own
                  padding, so neither costs any layout and the input stays one element. -->
             <input
@@ -24,11 +29,11 @@
               type="search"
               aria-label="Search people"
               placeholder="Search by name…"
-              class="field w-66 pl-9 pr-12"
+              class="field w-66 pl-9 pr-12 transition-[background-color] duration-150 group-hover:bg-surface"
               @keydown.escape="searchQuery = ''"
             />
             <svg
-              class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none"
+              class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color,scale] duration-150 group-hover:text-ink group-hover:scale-110 motion-reduce:group-hover:scale-100"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"

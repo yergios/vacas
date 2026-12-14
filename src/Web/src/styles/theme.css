@@ -73,9 +73,9 @@
   --default-transition-timing-function: var(--ease-out);
 }
 
-/* Light or dark follows the operating system, unless the member chose one in the header:
-   lib/theme.ts, and the shell's inline script before the first paint, set data-theme
-   (docs/decisions/0024). Nothing else differs between the modes: every value above comes
+/* Light or dark follows the operating system, unless the member chose one on the profile
+   page: lib/theme.ts, and the shell's inline script before the first paint, set data-theme
+   (docs/decisions/0024, 0029). Nothing else differs between the modes: every value above comes
    from its light-dark() pair. */
 :root {
   color-scheme: light dark;

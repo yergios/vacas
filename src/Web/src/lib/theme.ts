@@ -1,7 +1,7 @@
 import { clearCache, readCache, writeCache } from "@/lib/browserCache";
 
-/** Light or dark as the member chose it in the header, or as the operating system has it
- * (docs/decisions/0024). */
+/** Light or dark as the member chose it on the profile page, or as the operating system has
+ * it (docs/decisions/0024, 0029). */
 export type ThemeChoice = "system" | "light" | "dark";
 
 // Spelled a second time, with the prefix, in the script the API inlines into the shell

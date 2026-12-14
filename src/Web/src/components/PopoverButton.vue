@@ -14,9 +14,10 @@
 
            The button is as wide as the caller makes this component, never as its label:
            a label sized by its text would change width when the web font replaces the
-           fallback, and move whatever comes after it (UI-13, docs/decisions/0025). The
-           caller's width holds the longest label in either face; one longer than that is
-           cut with an ellipsis rather than spilling out. -->
+           fallback, and move whatever comes after it (UI-13, docs/decisions/0025). A label
+           longer than the caller's width, in either face, is cut with an ellipsis rather
+           than spilling out, and the caller then gives it in full as the tooltip
+           (docs/decisions/0029). -->
       <span class="truncate">{{ label }}</span>
       <svg
         class="w-4 h-4 text-secondary shrink-0"

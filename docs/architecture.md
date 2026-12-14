@@ -226,10 +226,12 @@ in common: it is named by its title, Escape closes it, and Return in one of its 
 other than a textarea presses its `.btn-default` while that is enabled
 ([0028](decisions/0028-dialog-keys-and-checks-after-review.md)).
 
-Light or dark follows the system through `color-scheme`, unless the member chooses one in
-the header. `lib/theme.ts` keeps that choice in `localStorage` and sets `data-theme` on the
-root element; the shell's inline script sets it first, before anything paints
-([0024](decisions/0024-light-and-dark-chosen-in-the-browser.md)).
+Light or dark follows the system through `color-scheme`, unless the member chooses one on
+the profile page, which `ThemePicker` offers with or without a profile. `lib/theme.ts` keeps
+that choice in `localStorage` and sets `data-theme` on the root element; the shell's inline
+script sets it first, before anything paints
+([0024](decisions/0024-light-and-dark-chosen-in-the-browser.md),
+[0029](decisions/0029-light-and-dark-chosen-on-the-profile.md)).
 
 The shell runs under a strict Content-Security-Policy: scripts only from the app's origin
 plus the inlined bootstrap script by its hash, styles only from the app's origin,

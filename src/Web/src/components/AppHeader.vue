@@ -17,8 +17,12 @@
              Text links. The current page is told by weight and a rule under it, never by a
              fill: every link carries the 2 px border, transparent on the others, so none
              of them moves when the page changes. The rule is on the text, not the link,
-             so it stays as long as the word. -->
-        <nav v-if="personStore.person" class="flex items-center">
+             so it stays as long as the word.
+
+             Outside the profile check, like signing out: the profile page is where light
+             and dark are chosen, which someone who never set one up needs as well
+             (docs/decisions/0030). -->
+        <nav class="flex items-center">
           <RouterLink
             v-for="item in navItems"
             :key="item.to"
@@ -35,7 +39,12 @@
           </RouterLink>
         </nav>
 
-        <button v-else type="button" class="btn w-36 shrink-0" @click="personStore.ensurePerson()">
+        <button
+          v-if="!personStore.person"
+          type="button"
+          class="btn w-36 shrink-0"
+          @click="personStore.ensurePerson()"
+        >
           Set up profile
         </button>
 

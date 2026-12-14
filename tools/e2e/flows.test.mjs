@@ -310,7 +310,7 @@ async function assertFieldsNamed(scope, what) {
 }
 
 // Before onboarding, the one point at which the dev identity has no profile: the header
-// offers "Set up profile" where the navigation will be.
+// offers "Set up profile" beside the navigation.
 test(
   "[UI-13] before a profile is set up, the header does not move when the web font arrives",
   flow(async () => {
@@ -335,7 +335,13 @@ test(
   flow(async () => {
     // A rerun against the same database starts from no profile too.
     await api(APP_URL, "api/people/me", { method: "DELETE" });
-    await openProfile();
+    // Reached as a member would, by the header's Profile link, which is there with or
+    // without a profile (docs/decisions/0030).
+    await page.navigate(APP_URL.href);
+    await page.click("header nav a", { text: "Profile" });
+    await page.waitFor(`document.querySelector(${JSON.stringify(themeButton)})`, {
+      what: "the Appearance section",
+    });
     await page.waitFor(`document.querySelector("main").innerText.includes("You don't have a profile yet")`, {
       what: "the profile page without a profile",
     });
@@ -737,13 +743,8 @@ test(
 test(
   "[UI-10] with no permission there is no admin entry, and /admin is the 403 page",
   flow(async () => {
-    // The navigation shows once there is a profile, so there must be one to look at it.
-    const created = await api(NO_PERMISSIONS_URL, "api/people", {
-      method: "POST",
-      body: JSON.stringify({ displayName: "E2E No Permissions" }),
-    });
-    assert.ok([201, 409].includes(created.status), `creating the profile: ${created.status}`);
-
+    // With no profile set up here: the navigation is every member's, with one or without
+    // (docs/decisions/0030).
     await page.navigate(NO_PERMISSIONS_URL.href);
     const links = await page.waitFor(
       `(() => {

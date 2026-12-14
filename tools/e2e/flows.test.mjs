@@ -1149,7 +1149,7 @@ const footerAsRead = `(() => {
 // Team:SupportUrl's. The license is no longer linked, and is still served
 // (docs/decisions/0031).
 test(
-  "[UI-11] the footer keeps the attribution, then Help, Privacy, Terms, Contact and the version",
+  "[UI-15] the footer keeps the attribution, then Help, Privacy, Terms, Contact and the version",
   flow(async () => {
     await openCalendar();
     const footer = await page.evaluate(footerAsRead);

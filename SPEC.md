@@ -365,6 +365,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   focus on Cancel, and its Cancel must not confirm. Every visible field on the profile, the
   admin pages and in dialogs must have an accessible name
   ([0028](docs/decisions/0028-dialog-keys-and-checks-after-review.md)). `[test]`
+- **UI-15** The footer must show the product's mark, name and copyright line, which no
+  setting removes, then Help, Privacy, Terms, Contact and the version, in that order
+  ([0031](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md),
+  [0032](docs/decisions/0032-after-the-review-of-change-spec-0011.md)). `[test]`
 
 ## OBS: Telemetry
 

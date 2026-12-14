@@ -1,6 +1,7 @@
 <template>
-  <footer class="sticky bottom-0 border-t border-border px-6 py-4 bg-background">
-    <div class="max-w-[1920px] mx-auto flex items-center justify-between flex-wrap gap-y-2">
+  <footer class="sticky bottom-0 border-t border-border py-4 bg-background">
+    <!-- The side padding inside the 1920 px limit, as the header's is (docs/decisions/0030). -->
+    <div class="max-w-[1920px] mx-auto px-6 flex items-center justify-between flex-wrap gap-y-2">
       <!-- The product's own attribution, not the deployment's. Nothing in configuration
            reaches these values: the name, the mark and the copyright holder are constants
            (lib/productInfo.ts), and a deployment that wants to show its own name does that

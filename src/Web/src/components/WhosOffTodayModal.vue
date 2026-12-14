@@ -80,7 +80,7 @@ onMounted(async () => {
     holidays.value = holidaysRes.holidays;
   } catch (err: unknown) {
     console.error("ERROR => Failed to load today's absences:", err);
-    error.value = "Failed to load who's off today. Please try again.";
+    error.value = "Failed to load today's absences. Please try again.";
   } finally {
     loading.value = false;
   }

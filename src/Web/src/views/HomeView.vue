@@ -8,12 +8,17 @@
          out of this page's column. The inner row holds the controls to the header's own
          width and padding. -->
     <header class="-mt-8 w-screen ml-[calc(50%-50vw)] bg-chrome border-b border-border">
+      <!-- Two groups at the row's two ends: what changes the grid at the left, and what
+           opens a dialog at the right. All six fit one row from a 1366 px window up
+           (docs/decisions/0031). Below that the row wraps, and the right group carries no
+           flex-wrap and keeps its content width, so it moves to the next line whole rather
+           than one button at a time, still at the right. -->
       <div class="max-w-[1920px] mx-auto px-6 py-2 flex items-center gap-3 flex-wrap">
         <!-- Everything that changes what the grid shows, or in what order. Only the search
              box is always out: sort and filter each sit behind a button that says, in
              words, what it is set to, since a filter you can't see is otherwise a filter
              you can't tell is on. -->
-        <div class="flex-1 flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
           <!-- On hover the field eases to surface and its magnifier to ink, a little larger.
                Only the background and the icon's color and scale are transitioned: .field
                transitions nothing so that focus, drawn with border-color and box-shadow,
@@ -59,12 +64,13 @@
           <!-- data-perf: the hooks tools/perf/harness.mjs finds these controls by, which
                stay put when a tooltip or a label is reworded.
 
-               Both are as wide as the search box, one width for the three, so that all
-               three sit in one row at a 1920 px window (docs/decisions/0029). Every label
-               fits in Source Sans 3. Under DejaVu Sans, the widest fallback the checks
-               meet, Sort's longest option is cut, and Filter is with a hundred regions in
-               either face, so each says it all in its tooltip. The width is still fixed,
-               so the web font's arrival moves nothing after them (UI-13). -->
+               Both are as wide as the search box, one width for the three
+               (docs/decisions/0029), which leaves room for the right group beside them from a
+               1366 px window up (docs/decisions/0031). Every label fits in Source Sans 3.
+               Under DejaVu Sans, the widest fallback the checks meet, Sort's longest option
+               is cut, and Filter is with a hundred regions in either face, so each says it
+               all in its tooltip. The width is still fixed, so the web font's arrival moves
+               nothing after them (UI-13). -->
           <PopoverButton
             ref="sortPopover"
             class="w-66"
@@ -109,17 +115,14 @@
           </PopoverButton>
         </div>
 
-        <!-- Fixed, like Sort and Filter: it sits centred between the two groups, so a width
-             that followed its text would move it as the web font arrives. -->
-        <button
-          type="button"
-          class="btn btn-default w-41 shrink-0"
-          @click="showWhosOffModal = true"
-        >
-          Off today
-        </button>
+        <div class="ml-auto flex items-center gap-2">
+          <!-- Fixed, like Sort and Filter: as wide as its label needs in Source Sans 3 and in
+               DejaVu Sans, bold, with its padding, so the web font's arrival changes no
+               width in the row (UI-13). -->
+          <button type="button" class="btn btn-default w-26" @click="showWhosOffModal = true">
+            Off today
+          </button>
 
-        <div class="flex-1 flex items-center justify-end gap-2">
           <!-- Wrapper carries the tooltip: a disabled button fires no pointer events, so the
                explanation of why it's disabled would never be readable on the button itself. -->
           <span

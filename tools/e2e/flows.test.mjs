@@ -994,7 +994,7 @@ async function assertHoldsStill(controls = headerControls) {
 }
 
 test(
-  "[UI-13] the header and the toolbar do not move when the web font arrives; search, Sort and Filter are one width, in one row at 1920 px",
+  "[UI-13] the header and the toolbar do not move when the web font arrives; search, Sort and Filter are one width, and the toolbar is one row at 1366 px",
   flow(async () => {
     await openCalendar();
     await assertHoldsStill();
@@ -1009,6 +1009,39 @@ test(
       })`);
     const [{ width, top }] = boxes;
     assert.deepEqual(boxes, boxes.map(({ selector }) => ({ selector, width, top })), "search, Sort and Filter");
+
+    // From a 1366 px window up, all six controls share one row, from one edge of the toolbar
+    // to the other, and nothing runs past the window (docs/decisions/0031).
+    const height = await page.evaluate(`innerHeight`);
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 1366, height, deviceScaleFactor: 1, mobile: false });
+    try {
+      await page.frames(2);
+      const row = await page.evaluate(`(() => {
+        const controls = [...document.querySelector("#personSearch").closest("header").querySelectorAll("input, button")]
+          .filter((e) => e.offsetParent !== null)
+          .map((e) => {
+            const r = e.getBoundingClientRect();
+            return { name: e.textContent.trim() || e.getAttribute("aria-label"), top: r.top, left: r.left, right: r.right };
+          });
+        return { controls, innerWidth, scrollWidth: document.documentElement.scrollWidth };
+      })()`);
+      const { controls } = row;
+      assert.deepEqual(
+        controls.slice(3).map((c) => c.name),
+        ["Off today", "+ Add absence", "+ Add bank holiday"],
+        "the toolbar's right group",
+      );
+      assert.equal(controls.length, 6, `the toolbar's controls: ${controls.map((c) => c.name)}`);
+      assert.deepEqual(
+        controls.map(({ name, top }) => ({ name, top })),
+        controls.map(({ name }) => ({ name, top: controls[0].top })),
+        "the toolbar's controls on one row at 1366 px",
+      );
+      assert.equal(row.innerWidth - controls.at(-1).right, controls[0].left, "the toolbar's right margin");
+      assert.ok(row.scrollWidth <= row.innerWidth, `the page is ${row.scrollWidth} px wide in a ${row.innerWidth} px window`);
+    } finally {
+      await page.send("Emulation.setDeviceMetricsOverride", { width: 1920, height, deviceScaleFactor: 1, mobile: false });
+    }
   }),
 );
 

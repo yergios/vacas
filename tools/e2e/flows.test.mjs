@@ -993,8 +993,11 @@ async function assertHoldsStill(controls = headerControls) {
   return webFont.map((c) => c.name);
 }
 
-/** The header's home link: whether the app's icon comes first in it, as what, loaded and
- * how big, and where it and the deployment's name start. */
+/** The header's home link: whether the app's icon comes first in it, as what, from where,
+ * loaded and how big, and where it and the deployment's name start. The address is read
+ * from the attribute, as the app wrote it: the src property resolves a bare "/favicon.svg"
+ * to the same URL as appUrl()'s at the root base, and only the attribute tells the
+ * absolute address under the base from one that would skip a ReverseProxy:PathBase. */
 const headerHome = `(() => {
   const link = document.querySelector("header > div > a");
   const icon = link.firstElementChild;
@@ -1006,7 +1009,7 @@ const headerHome = `(() => {
     icon: icon && {
       tag: icon.tagName,
       alt: icon.getAttribute("alt"),
-      src: icon.src === new URL("favicon.svg", document.baseURI).href ? "the favicon, under the base" : icon.src,
+      src: icon.getAttribute("src") === new URL("favicon.svg", document.baseURI).href ? "the favicon, under the base" : icon.getAttribute("src"),
       loaded: icon.complete && icon.naturalWidth > 0,
       width: r.width,
       height: r.height,
@@ -1016,8 +1019,20 @@ const headerHome = `(() => {
   };
 })()`;
 
+/** The toolbar's visible controls in order, each by its name and box, with the window's and
+ * the page's widths. */
+const toolbarRow = `(() => {
+  const controls = [...document.querySelector("#personSearch").closest("header").querySelectorAll("input, button")]
+    .filter((e) => e.offsetParent !== null)
+    .map((e) => {
+      const r = e.getBoundingClientRect();
+      return { name: e.textContent.trim() || e.getAttribute("aria-label"), top: r.top, left: r.left, right: r.right };
+    });
+  return { controls, innerWidth, scrollWidth: document.documentElement.scrollWidth };
+})()`;
+
 test(
-  "[UI-13] the header and the toolbar do not move when the web font arrives; search, Sort and Filter are one width, and the toolbar is one row at 1366 px",
+  "[UI-13] the header and the toolbar do not move when the web font arrives; search, Sort and Filter are one width, and the toolbar is one row at 1366 px whose right group wraps whole at 1280 px",
   flow(async () => {
     await openCalendar();
     await assertHoldsStill();
@@ -1050,15 +1065,7 @@ test(
     await page.send("Emulation.setDeviceMetricsOverride", { width: 1366, height, deviceScaleFactor: 1, mobile: false });
     try {
       await page.frames(2);
-      const row = await page.evaluate(`(() => {
-        const controls = [...document.querySelector("#personSearch").closest("header").querySelectorAll("input, button")]
-          .filter((e) => e.offsetParent !== null)
-          .map((e) => {
-            const r = e.getBoundingClientRect();
-            return { name: e.textContent.trim() || e.getAttribute("aria-label"), top: r.top, left: r.left, right: r.right };
-          });
-        return { controls, innerWidth, scrollWidth: document.documentElement.scrollWidth };
-      })()`);
+      const row = await page.evaluate(toolbarRow);
       const { controls } = row;
       assert.deepEqual(
         controls.slice(3).map((c) => c.name),
@@ -1073,6 +1080,20 @@ test(
       );
       assert.equal(row.innerWidth - controls.at(-1).right, controls[0].left, "the toolbar's right margin");
       assert.ok(row.scrollWidth <= row.innerWidth, `the page is ${row.scrollWidth} px wide in a ${row.innerWidth} px window`);
+
+      // Below 1366 px the row wraps, and the right group goes to the next line as a whole,
+      // still at the right, rather than one button at a time (docs/decisions/0031).
+      await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height, deviceScaleFactor: 1, mobile: false });
+      await page.frames(2);
+      const wrapped = await page.evaluate(toolbarRow);
+      const [left, right] = [wrapped.controls.slice(0, 3), wrapped.controls.slice(3)];
+      assert.deepEqual(
+        wrapped.controls.map(({ name, top }) => ({ name, top })),
+        wrapped.controls.map(({ name }, i) => ({ name, top: (i < 3 ? left : right)[0].top })),
+        "the toolbar's two groups, each on one row, at 1280 px",
+      );
+      assert.ok(right[0].top > left[0].top, `the right group at top ${right[0].top}, not below the left group at ${left[0].top}`);
+      assert.equal(wrapped.innerWidth - right.at(-1).right, left[0].left, "the toolbar's right margin at 1280 px");
     } finally {
       await page.send("Emulation.setDeviceMetricsOverride", { width: 1920, height, deviceScaleFactor: 1, mobile: false });
     }

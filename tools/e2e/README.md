@@ -8,9 +8,13 @@ in the dialogs, the profile and the admin pages having a name, a required one's 
 included, what a member with and without permissions is offered, choosing light or dark
 against either system mode, the header and toolbar holding still as the web font arrives,
 before a profile is set up and after, and the light and dark choice fitting its labels in
-either face, the toolbar's three controls at one width and its six on one row at 1366 px,
-form labels level with their fields, focus drawn at once, the search box under reduced
-motion, the calendar page's edges at two window widths, a bank holiday's header in ink, each
+either face, the app's icon before the deployment's name in the header, at its size in
+either face and at the address `appUrl()` gives it under the base, the toolbar's three
+controls at one width, its six on one row at 1366 px, and its right group wrapping whole to
+a second row at 1280 px, form labels level with their fields, focus drawn at once, the
+search box under reduced motion, the calendar page's edges at two window widths, the
+footer's attribution and its links in order, with `/LICENSE.txt` still served, a bank
+holiday's header in ink, each
 kind of absence as the calendar and "Off today" draw it, the calendar and the admin source
 list under forced colors, signing out, the API reference, the shell refusing an injected
 inline script, and signing in and out through an OIDC provider on another origin.

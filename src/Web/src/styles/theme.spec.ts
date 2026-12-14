@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 // how strongly it tints the viewer's own row.
 import grid from "@/components/CalendarGrid.vue?raw";
 
+import index from "./index.css?raw";
 import css from "./theme.css?raw";
 
 // Every component's and module's own text, for the classes that draw text: a token at less
@@ -190,6 +191,36 @@ function fadedOnInteraction(sources: Record<string, string>): string[] {
   );
 }
 
+// A field's own background, and surface, which the search box eases to on hover.
+const PLACEHOLDER_ON: Drawn[] = ["background", "surface"];
+
+/** The tokens the pairs above hold as text on every surface a placeholder is drawn on. */
+const PLACEHOLDER_TOKENS = TEXT.filter(([, surfaces]) =>
+  PLACEHOLDER_ON.every((surface) => surfaces.includes(surface)),
+).map(([token]) => token);
+
+/** What is wrong with how `stylesheet` and `sources` color a placeholder, as lines that name
+ * it. Tailwind's preflight draws one at half the strength of its field's text, a color no
+ * pair above checks, so the stylesheet has to give every placeholder a color, and that color
+ * has to be one of `tokens`, at full strength: in a `::placeholder` rule as
+ * `var(--color-token)`, or in markup as `placeholder:text-token`. */
+function placeholderProblems(
+  stylesheet: string,
+  sources: Record<string, string>,
+  tokens: readonly string[],
+): string[] {
+  const colors = [...stylesheet.matchAll(/::placeholder[^{]*\{([^}]*)\}/g)].flatMap((rule) =>
+    [...rule[1]!.matchAll(/(?:^|[;{\s])color:\s*([^;]+);/g)].map((m) => m[1]!.trim()),
+  );
+  const found = colors.length === 0 ? ["no ::placeholder color in the stylesheet"] : [];
+  found.push(...colors.filter((color) => !tokens.some((t) => color === `var(--color-${t})`)));
+  for (const [file, source] of Object.entries(sources))
+    for (const [utility] of source.matchAll(/\bplaceholder:[\w./[\]-]+/g))
+      if (!tokens.some((t) => utility === `placeholder:text-${t}`))
+        found.push(`${file.replace(/^.*\/src\//, "")}: ${utility}`);
+  return found;
+}
+
 describe("theme.css", () => {
   it("[UI-13] defines every color as a literal light and dark pair", () => {
     expect(TOKENS.filter((token) => pairOf(css, token) === null)).toEqual([]);
@@ -253,6 +284,31 @@ describe("theme.css", () => {
         "b.ts": `const ok = "opacity-20 disabled:opacity-40 hover:underline";`,
       }),
     ).toEqual(["a.vue: hover:opacity-70"]);
+  });
+
+  it("[UI-13] draws every placeholder in a token held at 4.5:1 on the fields it is in", () => {
+    expect(PLACEHOLDER_TOKENS).toContain("secondary");
+    expect(placeholderProblems(index, SOURCES, PLACEHOLDER_TOKENS)).toEqual([]);
+    expect(placeholderProblems("input { color: var(--color-ink); }", {}, ["secondary"])).toEqual([
+      "no ::placeholder color in the stylesheet",
+    ]);
+    expect(
+      placeholderProblems(
+        `::placeholder { opacity: 1; color: var(--color-border); }
+        input::placeholder { color: color-mix(in srgb, var(--color-secondary) 50%, transparent); }
+        textarea::placeholder { color: var(--color-secondary); }`,
+        {
+          "a.vue": `<input class="placeholder:text-secondary/60 placeholder:text-ink" />`,
+          "b.ts": `const ok = "placeholder:text-secondary";`,
+        },
+        ["secondary"],
+      ),
+    ).toEqual([
+      "var(--color-border)",
+      "color-mix(in srgb, var(--color-secondary) 50%, transparent)",
+      "a.vue: placeholder:text-secondary/60",
+      "a.vue: placeholder:text-ink",
+    ]);
   });
 
   it("[UI-13] gives absence fills, input outlines and today's marker 3:1, in both modes", () => {

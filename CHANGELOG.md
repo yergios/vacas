@@ -69,6 +69,7 @@
 
 - Form labels sit level with their fields. They sat at the top of each row.
 - A required field's asterisk sits just beside its field, and the labels' words line up whether or not they are required. The asterisk used to sit a full column gap from its field.
+- Placeholders in fields are drawn in the secondary text color, which stands out at least 4.5:1 on every surface a field sits on. They were drawn at half the strength of the field's text, about 3.2:1 on the search box's hover color in light mode.
 - Escape while a country or region list is open in a dialog closes only the list. It used to close the dialog as well.
 - The text "Delete" buttons and a clickable day's header no longer fade when hovered, which put their text below the contrast the look requires; they are underlined instead.
 - Opening `/admin` directly, by a bookmark or a reload, no longer fails with "could not load its configuration".

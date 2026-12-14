@@ -76,8 +76,9 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       // Vitest hands a test an empty string for every stylesheet it imports, ?raw included.
-      // The contrast test (styles/theme.spec.ts) reads this one's text, so it is let through.
-      css: { include: /\/styles\/theme\.css/ },
+      // The contrast test (styles/theme.spec.ts) reads these two's text, the tokens and the
+      // placeholder's color, so they are let through.
+      css: { include: /\/styles\/(?:theme|index)\.css/ },
     },
   };
 });

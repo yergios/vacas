@@ -29,6 +29,13 @@
   button:disabled {
     @apply cursor-not-allowed;
   }
+
+  /* Tailwind's preflight draws a placeholder at half its field's text color, about 3.2:1 on
+     surface in light mode. secondary is held at 4.5:1 on every surface a field sits on
+     (UI-13), and this rule, later in the same layer, replaces preflight's. */
+  ::placeholder {
+    color: var(--color-secondary);
+  }
 }
 
 /* Shared controls (docs/decisions/0026): every button, field, form, row of form actions and

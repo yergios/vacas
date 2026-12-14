@@ -28,10 +28,11 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [21](0021-the-product-is-called-vacas.md) | The product is called Vacas, and its mark is a cow | 2026-11-29 | Accepted |
 | [22](0022-a-fixed-look.md) | A fixed look: one typeface, plain chrome, color kept for the calendar | 2026-12-08 | Accepted |
 | [23](0023-absence-types-by-color-part-days-by-pattern.md) | Absence types by color, part of a day by pattern | 2026-12-08 | Accepted, amended by 25 |
-| [24](0024-light-and-dark-chosen-in-the-browser.md) | Light and dark follow the system, with a choice kept in the browser | 2026-12-08 | Accepted |
-| [25](0025-look-adjustments-after-review.md) | Look adjustments after the review of change spec 0008 | 2026-12-09 | Accepted, amended by 26 |
+| [24](0024-light-and-dark-chosen-in-the-browser.md) | Light and dark follow the system, with a choice kept in the browser | 2026-12-08 | Accepted, amended by 29 |
+| [25](0025-look-adjustments-after-review.md) | Look adjustments after the review of change spec 0008 | 2026-12-09 | Accepted, amended by 26 and 29 |
 | [26](0026-shared-controls-and-the-rest-of-the-look.md) | Shared controls, and the look carried to dialogs, forms, admin and the profile | 2026-12-09 | Accepted, amended by 28 |
 | [27](0027-designing-for-phones-later.md) | Designing for phones, later, and what is decided for it now | 2026-12-09 | Accepted |
 | [28](0028-dialog-keys-and-checks-after-review.md) | Dialog keys, and the checks that hold them, after the review of change spec 0009 | 2026-12-09 | Accepted |
+| [29](0029-light-and-dark-chosen-on-the-profile.md) | Light and dark chosen on the profile page, and the toolbar's controls at one width | 2026-12-14 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

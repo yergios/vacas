@@ -1,6 +1,7 @@
 # 24. Light and dark follow the system, with a choice kept in the browser
 
-- Status: Accepted
+- Status: Accepted, amended by [0029](0029-light-and-dark-chosen-on-the-profile.md) (the choice
+  is made on the profile page)
 - Date: 2026-12-08
 - Change spec: [0008](../specs/0008-a-fixed-look-and-absences-by-color.md)
 - Amends: [0004](0004-runtime-configuration.md) (which of the two modes shows was a

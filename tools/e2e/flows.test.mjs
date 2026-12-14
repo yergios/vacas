@@ -890,11 +890,12 @@ test(
 );
 
 test(
-  "[UI-13] the Sort and Filter buttons say what they are set to, and every label fits in either face",
+  "[UI-13] the Sort and Filter buttons say what they are set to; every label fits in the web font, and Sort's in its tooltip",
   flow(async () => {
     await openCalendar();
     const sortButton = `[data-perf="sort"] > button`;
     const sortLabel = `document.querySelector(${JSON.stringify(sortButton)}).textContent.trim()`;
+    const sortTooltip = `document.querySelector('[data-perf="sort"]').dataset.tooltip`;
     const initial = await page.evaluate(sortLabel);
 
     // Each option in turn, so the longest of them is among the labels that have to fit.
@@ -909,8 +910,17 @@ test(
       await page.waitFor(`${sortLabel} === ${JSON.stringify(`Sort: ${label}`)}`, {
         what: `the Sort button to say "Sort: ${label}"`,
       });
+      // Sort is as wide as the search box and Filter (docs/decisions/0029), which its
+      // longest option outruns in DejaVu Sans, CI's fallback: there it may be cut, and its
+      // tooltip is where it is read in full. Nothing else may be.
+      assert.equal(await page.evaluate(sortTooltip), `Sort: ${label}`, "the Sort button's tooltip");
       const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
-      assert.deepEqual([...overflowing(webFont), ...overflowing(fallback)], [], `with "Sort: ${label}"`);
+      assert.deepEqual(overflowing(webFont), [], `with "Sort: ${label}", in the web font`);
+      assert.deepEqual(
+        overflowing(fallback).filter((name) => name !== `Sort: ${label}`),
+        [],
+        `with "Sort: ${label}", in the fallback face`,
+      );
     }
     // Back to what it was, which the browser keeps for the flows after this one.
     await page.click(sortButton);

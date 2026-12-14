@@ -1,6 +1,6 @@
 <template>
   <div
-    class="w-[min(100vw,1920px)] ml-[calc(50%-min(50vw,960px))] h-full flex flex-col gap-4 min-h-0"
+    class="w-[min(100vw,1920px)] ml-[calc(50%-min(50vw,960px))] px-6 h-full flex flex-col gap-4 min-h-0"
   >
     <!-- The calendar's toolbar. It is a band of chrome as wide as the window, drawn straight
          under the app header's band so the two read as one: the negative margin takes back
@@ -24,7 +24,7 @@
               type="search"
               aria-label="Search people"
               placeholder="Search by name…"
-              class="field w-56 pl-9 pr-12"
+              class="field w-66 pl-9 pr-12"
               @keydown.escape="searchQuery = ''"
             />
             <svg
@@ -53,15 +53,17 @@
           <!-- data-perf: the hooks tools/perf/harness.mjs finds these controls by, which
                stay put when a tooltip or a label is reworded.
 
-               Both are a fixed width, so the web font's arrival moves nothing after them
-               (UI-13, docs/decisions/0025): Sort's holds its longest option, Filter's a
-               year and a two-digit count of regions, in Source Sans 3 and in DejaVu Sans,
-               the widest fallback the checks meet. Sort cannot run longer; Filter can, with
-               a hundred regions, so it is cut and says it all in its tooltip. -->
+               Both are as wide as the search box, one width for the three, so that all
+               three sit in one row at a 1920 px window (docs/decisions/0029). Every label
+               fits in Source Sans 3. Under DejaVu Sans, the widest fallback the checks
+               meet, Sort's longest option is cut, and Filter is with a hundred regions in
+               either face, so each says it all in its tooltip. The width is still fixed,
+               so the web font's arrival moves nothing after them (UI-13). -->
           <PopoverButton
             ref="sortPopover"
-            class="w-77"
+            class="w-66"
             :label="`Sort: ${sortLabel}`"
+            :data-tooltip="`Sort: ${sortLabel}`"
             data-perf="sort"
             :min-width="230"
           >
@@ -81,7 +83,7 @@
 
           <PopoverButton
             ref="regionPopover"
-            class="w-62"
+            class="w-66"
             :label="filterLabel"
             :data-tooltip="filterLabel === 'Filter' ? undefined : filterLabel"
             data-perf="filter"

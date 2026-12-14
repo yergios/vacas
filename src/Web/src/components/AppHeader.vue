@@ -39,31 +39,6 @@
           Set up profile
         </button>
 
-        <!-- Outside the profile check, like signing out: light or dark is a choice about
-             this screen, not about a profile. -->
-        <div
-          role="group"
-          aria-label="Theme"
-          class="flex h-(--control-h) shrink-0 border border-border-strong rounded-control"
-        >
-          <button
-            v-for="option in THEME_OPTIONS"
-            :key="option.value"
-            type="button"
-            class="text-sm font-semibold px-2.5 text-center transition-colors not-first:border-l not-first:border-border-strong first:rounded-l-control last:rounded-r-control"
-            :class="[
-              option.width,
-              theme === option.value
-                ? 'bg-ink text-background'
-                : 'bg-background text-ink hover:bg-surface',
-            ]"
-            :aria-pressed="theme === option.value"
-            @click="chooseTheme(option.value)"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-
         <!-- Outside the profile check: someone who never set one up can still sign out. -->
         <button
           type="button"
@@ -78,13 +53,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 
 import { signOut, useAuthStore } from "@/auth";
 import { bootstrapConfig } from "@/lib/bootstrapConfig";
 import { PRODUCT_NAME } from "@/lib/productInfo";
-import { type ThemeChoice, setTheme, storedTheme } from "@/lib/theme";
 import { usePersonStore } from "@/stores/person";
 
 const personStore = usePersonStore();
@@ -109,23 +83,6 @@ const navItems = computed(() => {
 // the rest, not just for the bare /admin path nobody actually lands on.
 function isActive(to: string): boolean {
   return route.path === to || route.path.startsWith(`${to}/`);
-}
-
-// Each segment as wide as its own label needs, rather than all as wide as the longest:
-// a fixed width is what keeps the header still, and equal ones would add width for nothing.
-const THEME_OPTIONS: { value: ThemeChoice; label: string; width: string }[] = [
-  { value: "system", label: "System", width: "w-22" },
-  { value: "light", label: "Light", width: "w-17" },
-  { value: "dark", label: "Dark", width: "w-16" },
-];
-
-// Read once: this header is the only thing that changes the choice, and sign-out, which
-// removes it, ends by leaving the page.
-const theme = ref(storedTheme());
-
-function chooseTheme(choice: ThemeChoice) {
-  setTheme(choice);
-  theme.value = choice;
 }
 
 function onSignOut() {

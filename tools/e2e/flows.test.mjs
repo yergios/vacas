@@ -151,6 +151,19 @@ async function openCalendar() {
   await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your own row" });
 }
 
+/** The light and dark choice: on the profile page, in its Appearance section, with or
+ * without a profile (docs/decisions/0029). */
+const themeGroup = `main [role="group"][aria-labelledby="appearance-heading"]`;
+const themeButton = `${themeGroup} button`;
+
+/** The profile page, once its light and dark choice is there to click. */
+async function openProfile() {
+  await page.navigate(new URL("profile", APP_URL).href);
+  await page.waitFor(`document.querySelector(${JSON.stringify(themeButton)})`, {
+    what: "the Appearance section",
+  });
+}
+
 /** A weekday of this year in view in your own row, away from the name column: where to
  * click, and its date. Every day header exists, in order from 1 January, so a header's
  * position in the list is its day of the year. */
@@ -311,6 +324,28 @@ test(
     );
     const measured = await assertHeaderHoldsStill();
     assert.ok(measured.includes("Set up profile"), `measured ${measured}, not Set up profile`);
+  }),
+);
+
+// The profile page without a profile still offers the choice, which is about this screen,
+// not about a profile. Here, before onboarding, rather than in the flows below, which run
+// with the profile onboarding sets up and would have to delete it to get here.
+test(
+  "[UI-12] without a profile, the profile page offers light and dark, and applies the choice",
+  flow(async () => {
+    // A rerun against the same database starts from no profile too.
+    await api(APP_URL, "api/people/me", { method: "DELETE" });
+    await openProfile();
+    await page.waitFor(`document.querySelector("main").innerText.includes("You don't have a profile yet")`, {
+      what: "the profile page without a profile",
+    });
+
+    await page.click(themeButton, { text: "Dark" });
+    await page.waitFor(`document.documentElement.dataset.theme === "dark"`, { what: "dark applied" });
+    await page.click(themeButton, { text: "System" });
+    await page.waitFor(`!document.documentElement.hasAttribute("data-theme")`, {
+      what: "the choice forgotten",
+    });
   }),
 );
 
@@ -725,8 +760,6 @@ test(
   }),
 );
 
-const themeButton = `header [aria-label="Theme"] button`;
-
 /** What decides light or dark, and what it comes to on screen. */
 const themeState = `({
   attribute: document.documentElement.getAttribute("data-theme"),
@@ -742,9 +775,11 @@ const LIGHT_BACKGROUND = "rgb(255, 255, 255)";
 const DARK_BACKGROUND = "rgb(30, 30, 30)";
 
 test(
-  "[UI-12] Dark chosen in the header is kept across a reload and applied before the page's body; System forgets it",
+  "[UI-12] Dark chosen on the profile page is kept across a reload and applied before the page's body; System forgets it",
   flow(async () => {
-    await openCalendar();
+    await openProfile();
+    const [group] = await accessibility(`[document.querySelector(${JSON.stringify(themeGroup)})]`);
+    assert.equal(group.name, "Appearance", "the choice is not named by its section's heading");
     assert.deepEqual(await page.evaluate(themeState), {
       attribute: null,
       stored: null,
@@ -766,7 +801,7 @@ test(
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-theme"] });`,
     });
     try {
-      await openCalendar();
+      await openProfile();
       assert.deepEqual(await page.evaluate(themeState), {
         attribute: "dark",
         stored: JSON.stringify("dark"),
@@ -802,7 +837,7 @@ test(
       features: [{ name: "prefers-color-scheme", value: "dark" }],
     });
     try {
-      await openCalendar();
+      await openProfile();
       // Followed while nothing is chosen, so the choice below is what overrides it.
       assert.equal((await page.evaluate(themeState)).background, DARK_BACKGROUND);
 
@@ -810,7 +845,7 @@ test(
       await page.waitFor(`document.documentElement.dataset.theme === "light"`, { what: "light applied" });
       assert.equal((await page.evaluate(themeState)).background, LIGHT_BACKGROUND);
 
-      await openCalendar();
+      await openProfile();
       assert.deepEqual(await page.evaluate(themeState), {
         attribute: "light",
         stored: JSON.stringify("light"),
@@ -1323,9 +1358,10 @@ test(
 test(
   "[AUTH-8] [UI-9] signing out leaves nothing under the app's storage prefix",
   flow(async () => {
-    await openCalendar();
     // A choice of light or dark is among what signing out removes (UI-12).
+    await openProfile();
     await page.click(themeButton, { text: "Dark" });
+    await openCalendar();
     // The calendar has cached what it loaded, so there is something to remove; and
     // another app on the same origin has keys of its own, which must stay.
     await page.waitFor(

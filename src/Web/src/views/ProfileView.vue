@@ -3,55 +3,75 @@
     <div class="max-w-xl">
       <h4>Your profile</h4>
 
-      <div v-if="initialLoading" class="flex flex-col gap-8 mt-6">
-        <div class="form-grid items-center">
-          <template v-for="row in 3" :key="row">
-            <AppSkeleton class="col-start-1 h-4 w-24" />
-            <AppSkeleton class="h-(--control-h) w-full" />
-          </template>
-          <AppSkeleton class="h-(--control-h) w-28 justify-self-end" />
-        </div>
-        <div class="flex flex-col gap-3">
-          <AppSkeleton class="h-6 w-48" />
-          <AppSkeleton class="h-5 w-40" />
-          <AppSkeleton class="h-5 w-40" />
-        </div>
-      </div>
-
-      <div v-else-if="person" class="flex flex-col gap-8 mt-6">
-        <div>
-          <ProfileForm
-            :initial-display-name="person.displayName"
-            :initial-home-city="person.homeCity"
-            submit-label="Save changes"
-            @submit="handleSave"
-          />
-          <AppAlert v-if="saved" variant="success" class="justify-end text-sm mt-2">
-            Profile saved.
-          </AppAlert>
-        </div>
-
-        <section>
-          <YearPicker v-model="statsYear">
-            <h5 class="text-base">Absences in {{ statsYear }}</h5>
-          </YearPicker>
-          <div v-if="statsLoading" class="flex flex-col gap-1.5 mt-3">
+      <!-- One column for every state of the page, so that Appearance, which is about this
+           screen and not about a profile, is written once and shown in all three: after
+           the skeleton, after the totals, or after "Set up profile". -->
+      <div class="flex flex-col gap-8 mt-6">
+        <template v-if="initialLoading">
+          <div class="form-grid items-center">
+            <template v-for="row in 3" :key="row">
+              <AppSkeleton class="col-start-1 h-4 w-24" />
+              <AppSkeleton class="h-(--control-h) w-full" />
+            </template>
+            <AppSkeleton class="h-(--control-h) w-28 justify-self-end" />
+          </div>
+          <div class="flex flex-col gap-3">
+            <AppSkeleton class="h-6 w-48" />
             <AppSkeleton class="h-5 w-40" />
             <AppSkeleton class="h-5 w-40" />
           </div>
-          <dl
-            v-else-if="stats"
-            class="grid grid-cols-[max-content_max-content] gap-x-8 gap-y-1.5 mt-3 text-sm text-ink"
-          >
-            <dt>Vacation</dt>
-            <dd class="text-right tabular-nums">{{ dayCount(stats.vacationDays) }}</dd>
-            <dt>Other</dt>
-            <dd class="text-right tabular-nums">{{ dayCount(stats.otherDays) }}</dd>
-          </dl>
+        </template>
+
+        <template v-else-if="person">
+          <div>
+            <ProfileForm
+              :initial-display-name="person.displayName"
+              :initial-home-city="person.homeCity"
+              submit-label="Save changes"
+              @submit="handleSave"
+            />
+            <AppAlert v-if="saved" variant="success" class="justify-end text-sm mt-2">
+              Profile saved.
+            </AppAlert>
+          </div>
+
+          <section>
+            <YearPicker v-model="statsYear">
+              <h5 class="text-base">Absences in {{ statsYear }}</h5>
+            </YearPicker>
+            <div v-if="statsLoading" class="flex flex-col gap-1.5 mt-3">
+              <AppSkeleton class="h-5 w-40" />
+              <AppSkeleton class="h-5 w-40" />
+            </div>
+            <dl
+              v-else-if="stats"
+              class="grid grid-cols-[max-content_max-content] gap-x-8 gap-y-1.5 mt-3 text-sm text-ink"
+            >
+              <dt>Vacation</dt>
+              <dd class="text-right tabular-nums">{{ dayCount(stats.vacationDays) }}</dd>
+              <dt>Other</dt>
+              <dd class="text-right tabular-nums">{{ dayCount(stats.otherDays) }}</dd>
+            </dl>
+          </section>
+        </template>
+
+        <div v-else class="flex flex-col items-start gap-3">
+          <p class="text-sm text-secondary">You don't have a profile yet.</p>
+          <button type="button" class="btn" @click="personStore.ensurePerson()">
+            Set up profile
+          </button>
+        </div>
+
+        <!-- Takes effect on the click, with no Save, and is kept in this browser only
+             (docs/decisions/0024, 0029). -->
+        <section>
+          <h5 id="appearance-heading" class="text-base">Appearance</h5>
+          <p class="text-sm text-secondary mt-1">Kept in this browser only.</p>
+          <ThemePicker aria-labelledby="appearance-heading" class="mt-3" />
         </section>
 
         <!-- Apart from the form and below a rule, so deleting is never next to saving. -->
-        <section class="border-t border-border pt-6">
+        <section v-if="!initialLoading && person" class="border-t border-border pt-6">
           <h5 class="text-base">Delete profile</h5>
           <p class="text-sm text-secondary mt-1">
             This removes your profile and your absences from the calendar, and cannot be undone.
@@ -66,13 +86,6 @@
           </button>
           <AppAlert v-if="deleteError" class="mt-2">{{ deleteError }}</AppAlert>
         </section>
-      </div>
-
-      <div v-else class="flex flex-col items-start gap-3 mt-6">
-        <p class="text-sm text-secondary">You don't have a profile yet.</p>
-        <button type="button" class="btn" @click="personStore.ensurePerson()">
-          Set up profile
-        </button>
       </div>
     </div>
 
@@ -99,6 +112,7 @@ import AppAlert from "@/components/AppAlert.vue";
 import AppSkeleton from "@/components/AppSkeleton.vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import ProfileForm from "@/components/ProfileForm.vue";
+import ThemePicker from "@/components/ThemePicker.vue";
 import YearPicker from "@/components/YearPicker.vue";
 import { useStaleGuard } from "@/composables/useStaleGuard";
 import { usePersonStore } from "@/stores/person";

@@ -116,7 +116,7 @@
           class="btn btn-default w-41 shrink-0"
           @click="showWhosOffModal = true"
         >
-          Who's off today
+          Off today
         </button>
 
         <div class="flex-1 flex items-center justify-end gap-2">
@@ -261,7 +261,7 @@ type SortMode = "name" | "mine" | "absentToday" | "region" | "custom";
 const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: "mine", label: "Me first, then name" },
   { value: "name", label: "Name" },
-  { value: "absentToday", label: "Absent today, then name" },
+  { value: "absentToday", label: "Off today first, then name" },
   { value: "region", label: "Region, then name" },
   { value: "custom", label: "Custom order" },
 ];

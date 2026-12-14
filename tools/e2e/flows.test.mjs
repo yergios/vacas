@@ -1117,6 +1117,13 @@ test(
       .map((b) => ({ hook: b.dataset.perf, label: b.lastChild.textContent.trim() }))`);
     await page.click(sortButton);
     assert.ok(options.length > 1, "the sort panel offered no options");
+    // Named after the toolbar's Off today, and still stored as absentToday, the value a
+    // member's saved sort holds (docs/decisions/0031).
+    assert.equal(
+      options.find((o) => o.hook === "sort-absentToday")?.label,
+      "Off today first, then name",
+      "the sort by who is off today",
+    );
     for (const { hook, label } of options) {
       await page.click(sortButton);
       await page.click(`[data-perf="${hook}"]`);
@@ -1471,11 +1478,14 @@ test(
   }),
 );
 
-/** The swatch beside each entry of "Who's off today", opened from the toolbar, as drawnOn
- * gives a computed style. */
+/** The swatch beside each entry of "Off today", opened from the toolbar, as drawnOn gives a
+ * computed style. The dialog is named "Off today", as its button is. */
 async function whosOffSwatches() {
   await openCalendar();
-  await page.click("header button", { text: "Who's off today" });
+  await page.click("header button", { text: "Off today" });
+  await page.waitFor(modalOpen, { what: "the Off today dialog" });
+  const { name } = await openDialogAsRead();
+  assert.equal(name, "Off today", "the dialog's name");
   return page.waitFor(
     `(() => {
       const items = [...document.querySelectorAll("[aria-modal=true] li")];
@@ -1490,12 +1500,12 @@ async function whosOffSwatches() {
         };
       });
     })()`,
-    { what: "the entries of Who's off today" },
+    { what: "the entries of Off today" },
   );
 }
 
 test(
-  "[UI-5] [UI-2] Who's off today shows each reason with the calendar's swatch for it",
+  "[UI-5] [UI-2] Off today shows each reason with the calendar's swatch for it",
   flow(async () => {
     const today = isoOf(new Date());
     // One kind at a time: the list has each person once, and there is one of us.
@@ -1503,7 +1513,7 @@ test(
       const id = await addOwnAbsence(kind.absence);
       try {
         const swatches = await whosOffSwatches();
-        assert.equal(swatches.length, 1, "entries in Who's off today");
+        assert.equal(swatches.length, 1, "entries in Off today");
         const color = await tokenColor(`absence-${kind.type.toLowerCase()}`);
         const what = `${kind.hatched ? "part-day" : "whole-day"} ${kind.type}`;
         assert.deepEqual(fillProblems(swatches[0], color, kind.hatched), [], what);
@@ -1523,7 +1533,7 @@ test(
       assert.equal(status, 201, "adding the holiday");
       holidayId = body.id;
       const swatches = await whosOffSwatches();
-      assert.equal(swatches.length, 1, "entries in Who's off today");
+      assert.equal(swatches.length, 1, "entries in Off today");
       assert.equal(swatches[0].backgroundColor, await tokenColor("holiday"), "the holiday's swatch");
       assert.equal(swatches[0].backgroundImage, "none", "the holiday's swatch is hatched");
     } finally {

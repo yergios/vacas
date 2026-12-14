@@ -11,7 +11,7 @@ before a profile is set up and after, and the light and dark choice fitting its 
 either face, the toolbar's three controls at one width, form labels level with their fields,
 focus drawn at once, the search box under reduced motion, the calendar page's edges at two
 window widths, a bank holiday's header in ink, each kind of absence as the calendar and
-"Who's off today" draw it, the calendar and the admin source list under forced colors,
+"Off today" draw it, the calendar and the admin source list under forced colors,
 signing out, the API reference, the shell refusing an injected inline script, and signing in
 and out through an OIDC provider on another origin.
 The browser is given a mouse, which headless it has none of, so that the app's hover styles,

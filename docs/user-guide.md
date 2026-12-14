@@ -22,7 +22,7 @@ There are no letters in the blocks. The legend under the calendar shows each col
 
 Use the **Sort** and **Filter** buttons above the grid to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2027, 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
 
-**Who's off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.
+**Off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.
 
 ## Adding, editing, and deleting an absence
 

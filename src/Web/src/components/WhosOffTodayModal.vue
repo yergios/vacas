@@ -1,5 +1,5 @@
 <template>
-  <AppModal title="Who's off today" size="md" @close="$emit('close')">
+  <AppModal title="Off today" size="md" @close="$emit('close')">
     <p class="text-xs text-secondary -mt-1 mb-3">
       {{ todayLabel
       }}<span v-if="configStore.config"> ({{ configStore.config.homeTimeZone }})</span>

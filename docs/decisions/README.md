@@ -16,16 +16,16 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [9](0009-regions-follow-the-team.md) | Tracked regions follow where people are | 2026-08-13 | Accepted |
 | [10](0010-windowed-calendar-grid.md) | Render the calendar as a windowed grid of absence segments | 2026-09-02 | Accepted |
 | [11](0011-client-side-stale-while-revalidate.md) | Cache in the client with stale-while-revalidate | 2026-09-02 | Accepted |
-| [12](0012-elastic-license-unmodified.md) | Elastic License 2.0, unmodified, with attribution carried by trademark | 2026-08-12 | Accepted, amended by 22 |
+| [12](0012-elastic-license-unmodified.md) | Elastic License 2.0, unmodified, with attribution carried by trademark | 2026-08-12 | Accepted, amended by 22 and 31 |
 | [13](0013-strict-static-analysis.md) | Every analyzer rule on, warnings fail the build | 2026-11-22 | Accepted |
 | [14](0014-remove-absence-approvals.md) | Remove absence approvals | 2026-11-22 | Accepted |
 | [15](0015-strict-content-security-policy.md) | A strict Content-Security-Policy, with the bootstrap script hashed at startup | 2026-11-23 | Accepted, amended by 17 |
 | [16](0016-own-devtools-driver-for-browser-checks.md) | Browser checks run on the repo's own DevTools driver | 2026-11-23 | Accepted, amended by 17 and 25 |
 | [17](0017-csp-and-budget-adjustments.md) | Adjust the CSP for real providers, and floor the timing budget at a frame | 2026-11-23 | Accepted, amended by 18 |
 | [18](0018-agent-tooling-adjustments.md) | Agent tooling adjustments after review | 2026-11-25 | Accepted |
-| [19](0019-documentation-in-the-repository.md) | Documentation lives in the repository; the app serves only the deployment's notices | 2026-11-25 | Accepted |
+| [19](0019-documentation-in-the-repository.md) | Documentation lives in the repository; the app serves only the deployment's notices | 2026-11-25 | Accepted, amended by 31 |
 | [20](0020-operator-contact-required.md) | The operator's contact is required, and nothing ships in its place | 2026-11-25 | Accepted |
-| [21](0021-the-product-is-called-vacas.md) | The product is called Vacas, and its mark is a cow | 2026-11-29 | Accepted |
+| [21](0021-the-product-is-called-vacas.md) | The product is called Vacas, and its mark is a cow | 2026-11-29 | Accepted, amended by 31 |
 | [22](0022-a-fixed-look.md) | A fixed look: one typeface, plain chrome, color kept for the calendar | 2026-12-08 | Accepted |
 | [23](0023-absence-types-by-color-part-days-by-pattern.md) | Absence types by color, part of a day by pattern | 2026-12-08 | Accepted, amended by 25 |
 | [24](0024-light-and-dark-chosen-in-the-browser.md) | Light and dark follow the system, with a choice kept in the browser | 2026-12-08 | Accepted, amended by 29 |
@@ -35,5 +35,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [28](0028-dialog-keys-and-checks-after-review.md) | Dialog keys, and the checks that hold them, after the review of change spec 0009 | 2026-12-09 | Accepted |
 | [29](0029-light-and-dark-chosen-on-the-profile.md) | Light and dark chosen on the profile page, and the toolbar's controls at one width | 2026-12-14 | Accepted, amended by 30 |
 | [30](0030-after-the-review-of-change-spec-0010.md) | The profile link for everyone, the wide-screen edges, placeholders, and the checks after the review of change spec 0010 | 2026-12-14 | Accepted |
+| [31](0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md) | One toolbar row, the app icon in the header, and a shorter footer | 2026-12-15 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

@@ -23,3 +23,4 @@ verified. It is written before the code and is what a build session works from.
 | [0008](0008-a-fixed-look-and-absences-by-color.md) | A fixed look, light and dark, and absences told apart by color | Done |
 | [0009](0009-the-look-for-dialogs-forms-admin-and-profile.md) | The look carried to dialogs, forms, the admin pages and the profile | Done |
 | [0010](0010-small-ui-details-after-0009.md) | Small details after spec 0009: margins, widths, the theme on the profile, labels | Done |
+| [0011](0011-one-toolbar-row-header-icon-shorter-footer.md) | One toolbar row, "Off today", the header icon, and a shorter footer | Pending |

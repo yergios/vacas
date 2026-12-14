@@ -1,6 +1,6 @@
 # 21. The product is called Vacas, and its mark is a cow
 
-- Status: Accepted
+- Status: Accepted, amended by [0031](0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md): the full-color drawing also sits in the header
 - Date: 2026-11-29
 - Change spec: [0007](../specs/0007-rename-to-vacas.md)
 

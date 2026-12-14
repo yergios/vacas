@@ -1,6 +1,7 @@
 # 19. Documentation lives in the repository; the app serves only the deployment's notices
 
-- Status: Accepted
+- Status: Accepted, amended by [0031](0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md): the footer links to the user guide (as Help) and the
+  changelog, no longer to the install guide or the repository
 - Date: 2026-11-25
 
 ## Context

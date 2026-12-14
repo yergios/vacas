@@ -47,9 +47,15 @@ let browser;
 let page;
 let stub;
 
+/** A mouse: a pointer that hovers and is fine, as a desktop has. Headless, the browser has
+ * no pointer at all, and Tailwind applies its hover: styles only under (hover: hover), so a
+ * flow could not see them. The performance harness keeps the driver's default, so what it
+ * measures stays comparable with its baseline. */
+const MOUSE = "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4";
+
 before(async () => {
   stub = await startOidcStub({ port: OIDC_STUB_PORT, tokenPort: OIDC_STUB_TOKEN_PORT });
-  browser = await launch();
+  browser = await launch({ args: [MOUSE] });
   page = browser.page;
 });
 
@@ -302,11 +308,67 @@ async function fieldNames(scope) {
   return { count: fields.length, unnamed: unnamed.map((f) => f.element) };
 }
 
-/** Asserts that `scope` has visible fields and that every one of them has a name. */
+/** Asserts that `scope` has visible fields, that every one of them has a name, and that each
+ * required mark there is inside its field's label, so that the field's name still ends with
+ * it: the mark is drawn past the label's edge (styles/index.css), and only its place in the
+ * markup keeps it in the name. */
 async function assertFieldsNamed(scope, what) {
   const { count, unnamed } = await fieldNames(scope);
   assert.ok(count > 0, `no fields in ${what}`);
   assert.deepEqual(unnamed, [], `fields with no name in ${what}`);
+
+  const marks = `[...document.querySelectorAll(${JSON.stringify(`${scope} .required-mark`)})]`;
+  const outside = await page.evaluate(`${marks}.filter((m) => !m.closest("label"))
+    .map((m) => (m.previousElementSibling ?? m.parentElement).textContent.trim())`);
+  assert.deepEqual(outside, [], `required marks outside a label in ${what}`);
+  const required = await accessibility(`${marks}.map((m) => m.closest("label").control).filter(Boolean)`);
+  const unmarked = required.filter((f) => !f.name.endsWith("*")).map((f) => `${f.element}: ${f.name}`);
+  assert.deepEqual(unmarked, [], `required fields whose name does not end with the mark in ${what}`);
+}
+
+/** Asserts that `scope` has form labels, and that each visible one's line is as tall as a
+ * control, which is what sets it level with its field (styles/index.css). */
+async function assertLabelsLevel(scope, what) {
+  const labels = await page.evaluate(`(() => {
+    const probe = document.createElement("div");
+    probe.style.height = "var(--control-h)";
+    document.body.append(probe);
+    const control = getComputedStyle(probe).height;
+    probe.remove();
+    return [...document.querySelectorAll(${JSON.stringify(`${scope} .form-grid > label`)})]
+      .filter((l) => l.checkVisibility())
+      .map((l) => ({ label: l.textContent.trim(), lineHeight: getComputedStyle(l).lineHeight, control }));
+  })()`);
+  assert.ok(labels.length > 0, `no form labels in ${what}`);
+  assert.deepEqual(
+    labels.filter((l) => l.lineHeight !== l.control),
+    [],
+    `form labels whose line is not as tall as a control in ${what}`,
+  );
+}
+
+/** Asserts that `scope` has fields, and that none of them animates a change of its border,
+ * shadow or outline: focus is drawn with those (styles/index.css), and would be animated
+ * too, where it has to show at once. A property with no duration and no delay is not
+ * animated, which is every element's default (`all 0s`). Returns the fields' ids. */
+async function assertFocusInstant(scope, what) {
+  const fields = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${scope} .field`)})]
+    .map((f) => {
+      const s = getComputedStyle(f);
+      const times = (value) => value.split(", ").map(parseFloat);
+      const [durations, delays] = [times(s.transitionDuration), times(s.transitionDelay)];
+      const animated = s.transitionProperty.split(", ").filter((p, i) =>
+        durations[i % durations.length] + delays[i % delays.length] > 0 &&
+        /^(all|box-shadow|border|outline)/.test(p));
+      return { field: f.id || f.outerHTML.slice(0, 80), animated };
+    })`);
+  assert.ok(fields.length > 0, `no fields in ${what}`);
+  assert.deepEqual(
+    fields.filter((f) => f.animated.length > 0),
+    [],
+    `fields that animate what draws their focus in ${what}`,
+  );
+  return fields.map((f) => f.field);
 }
 
 // Before onboarding, the one point at which the dev identity has no profile: the header
@@ -322,7 +384,7 @@ test(
         .some((b) => b.textContent.trim() === "Set up profile")`,
       { what: "Set up profile in the header" },
     );
-    const measured = await assertHeaderHoldsStill();
+    const measured = await assertHoldsStill();
     assert.ok(measured.includes("Set up profile"), `measured ${measured}, not Set up profile`);
   }),
 );
@@ -587,7 +649,7 @@ test(
 );
 
 test(
-  "[UI-14] the absence dialog is named by its title, names its fields, and closes each way it offers",
+  "[UI-14] [UI-13] the absence dialog is named by its title, names its fields, sets its labels level with them, focuses them at once, and closes each way it offers",
   flow(async () => {
     await openCalendar();
     const day = await ownDayInView();
@@ -620,6 +682,8 @@ test(
         { what: `the fields for ${type}` },
       );
       await assertFieldsNamed("[aria-modal=true]", `the absence dialog, for ${type}`);
+      await assertLabelsLevel("[aria-modal=true]", `the absence dialog, for ${type}`);
+      await assertFocusInstant("[aria-modal=true]", `the absence dialog, for ${type}`);
     }
     await press("Escape");
     await page.waitFor(modalClosed, { what: "the dialog to close" });
@@ -776,11 +840,19 @@ const LIGHT_BACKGROUND = "rgb(255, 255, 255)";
 const DARK_BACKGROUND = "rgb(30, 30, 30)";
 
 test(
-  "[UI-12] Dark chosen on the profile page is kept across a reload and applied before the page's body; System forgets it",
+  "[UI-12] Dark chosen on the profile page, and not in the header, is kept across a reload and applied before the page's body; System forgets it",
   flow(async () => {
     await openProfile();
     const [group] = await accessibility(`[document.querySelector(${JSON.stringify(themeGroup)})]`);
     assert.equal(group.name, "Appearance", "the choice is not named by its section's heading");
+    // On the profile page alone (docs/decisions/0029).
+    assert.deepEqual(
+      await page.evaluate(`[...document.querySelectorAll("header button")]
+        .filter((b) => b.hasAttribute("aria-pressed") || b.textContent.trim() === "System")
+        .map((b) => b.textContent.trim())`),
+      [],
+      "a light and dark choice in the header",
+    );
     assert.deepEqual(await page.evaluate(themeState), {
       attribute: null,
       stored: null,
@@ -864,12 +936,10 @@ test(
   }),
 );
 
-/** The header's and the calendar toolbar's controls: where each is, how wide, and whether
- * anything in it runs past its box. The deployment's name is left out: it is as wide as
- * Team:OrgName makes it, and nothing on its side of the header comes after it. Elements
- * laid out inline are not asked, since their scroll and client widths are always 0. */
-const headerControls = `[...document.querySelectorAll("header :is(a, button, input)")]
-  .filter((e) => !e.matches("header > div > a:first-child"))
+/** The elements matching `selector`: where each is, how wide, and whether anything in it
+ * runs past its box. Elements laid out inline are not asked, since their scroll and client
+ * widths are always 0. */
+const controlsAt = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})]
   .map((e) => {
     const r = e.getBoundingClientRect();
     return {
@@ -881,6 +951,11 @@ const headerControls = `[...document.querySelectorAll("header :is(a, button, inp
         .some((x) => x.scrollWidth > x.clientWidth),
     };
   })`;
+
+/** The header's and the calendar toolbar's controls. The deployment's name is left out: it
+ * is as wide as Team:OrgName makes it, and nothing on its side of the header comes after
+ * it. */
+const headerControls = controlsAt("header :is(a, button, input):not(header > div > a:first-child)");
 
 /** Waits for the web font, then runs `fn` with it, and again with the face the page falls
  * back to until it arrives: the stack's families after the first, set through CSSOM, which
@@ -906,10 +981,11 @@ async function inBothFaces(fn) {
 /** The names of the controls in `controls` whose label runs past their box. */
 const overflowing = (controls) => controls.filter((c) => c.overflowing).map((c) => c.name);
 
-/** Measures the header's and the toolbar's controls in both faces, asserts that none moves,
- * changes width or overflows, and returns the names of those measured. */
-async function assertHeaderHoldsStill() {
-  const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
+/** Measures the controls `controls` finds (the header's and the toolbar's unless told
+ * otherwise) in both faces, asserts that none moves, changes width or overflows, and returns
+ * the names of those measured. */
+async function assertHoldsStill(controls = headerControls) {
+  const { webFont, fallback } = await inBothFaces(() => page.evaluate(controls));
   const boxes = (controls) => controls.map(({ name, left, width }) => ({ name, left, width }));
   assert.deepEqual(boxes(fallback), boxes(webFont));
   assert.deepEqual(overflowing(webFont), [], "labels that do not fit in the web font");
@@ -918,10 +994,111 @@ async function assertHeaderHoldsStill() {
 }
 
 test(
-  "[UI-13] the header and the toolbar do not move when the web font arrives",
+  "[UI-13] the header and the toolbar do not move when the web font arrives; search, Sort and Filter are one width, in one row at 1920 px",
   flow(async () => {
     await openCalendar();
-    await assertHeaderHoldsStill();
+    await assertHoldsStill();
+
+    // One width for the three, which keeps them in one row on a 1920 px window
+    // (docs/decisions/0029).
+    assert.equal(await page.evaluate(`innerWidth`), 1920, "the window's width");
+    const boxes = await page.evaluate(`["#personSearch", '[data-perf="sort"] > button', '[data-perf="filter"] > button']
+      .map((selector) => {
+        const r = document.querySelector(selector).getBoundingClientRect();
+        return { selector, width: r.width, top: r.top };
+      })`);
+    const [{ width, top }] = boxes;
+    assert.deepEqual(boxes, boxes.map(({ selector }) => ({ selector, width, top })), "search, Sort and Filter");
+  }),
+);
+
+// The light and dark choice has a fixed width, as it had in the header before it moved to the
+// profile page (docs/decisions/0029), so it is measured as the header is, in both faces.
+test(
+  "[UI-13] on the profile page, the light and dark choice fits its labels in either face, and the form's labels are level with fields that focus at once",
+  flow(async () => {
+    await openProfile();
+    await page.waitFor(`document.querySelector("main #homeRegion")`, { what: "the profile form" });
+    assert.deepEqual(await assertHoldsStill(controlsAt(themeButton)), ["System", "Light", "Dark"]);
+    await assertLabelsLevel("main", "the profile page");
+    await assertFocusInstant("main", "the profile page");
+  }),
+);
+
+/** Where each part of the calendar page starts: the header's name, the toolbar's search box,
+ * the grid's first scroll button, the legend's row and the footer's first line. */
+const pageEdges = `(() => {
+  const left = (e) => e.getBoundingClientRect().left;
+  const goToToday = [...document.querySelectorAll("main button")]
+    .find((b) => b.textContent.trim() === "Go to today");
+  return {
+    header: left(document.querySelector("header > div > a")),
+    toolbar: left(document.querySelector("#personSearch")),
+    scrollButton: left(document.querySelector('button[aria-label="Scroll left"]')),
+    legend: left(goToToday.parentElement),
+    footer: left(document.querySelector("footer > div > :first-child")),
+  };
+})()`;
+
+// Below 1920 px the page is the window's width; above, each part is held to 1920 px, with its
+// side padding inside that limit (docs/decisions/0030).
+test(
+  "[UI-13] the calendar, its legend and its toolbar start where the header and the footer do, at 1440 px and at 2400 px",
+  flow(async () => {
+    await openCalendar();
+    const [width, height] = await page.evaluate(`[innerWidth, innerHeight]`);
+    try {
+      for (const at of [1440, 2400]) {
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width: at,
+          height,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await page.frames(2);
+        const edges = await page.evaluate(pageEdges);
+        const { header } = edges;
+        assert.deepEqual(edges, Object.fromEntries(Object.keys(edges).map((k) => [k, header])), `at ${at} px`);
+      }
+    } finally {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    }
+  }),
+);
+
+test(
+  "[UI-13] the search box focuses at once, and its icon grows on hover but not under reduced motion",
+  flow(async () => {
+    await openCalendar();
+    const fields = await assertFocusInstant("main", "the calendar page");
+    assert.ok(fields.includes("personSearch"), `the search box is not among the fields: ${fields}`);
+
+    const scale = `getComputedStyle(document.querySelector("#personSearch ~ svg")).scale`;
+    const grows = (value) =>
+      value !== "none" && value.split(" ").some((v) => parseFloat(v) !== (v.endsWith("%") ? 100 : 1));
+    const center = await page.evaluate(`(() => {
+      const r = document.querySelector("#personSearch").getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await page.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+    });
+    try {
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center });
+      // Well past the 150 ms the icon would take to grow.
+      await settle(NOTHING_HAPPENED_MS);
+      const reduced = await page.evaluate(scale);
+      assert.ok(!grows(reduced), `the icon's scale under reduced motion: ${reduced}`);
+    } finally {
+      await page.send("Emulation.setEmulatedMedia", { features: [] });
+    }
+    try {
+      // Still under the pointer, it grows once motion is allowed: so the check above was
+      // made on a hovered box.
+      await page.waitFor(`(${grows})(${scale})`, { what: "the icon to grow on hover" });
+    } finally {
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+    }
   }),
 );
 
@@ -1362,6 +1539,7 @@ test(
     // A choice of light or dark is among what signing out removes (UI-12).
     await openProfile();
     await page.click(themeButton, { text: "Dark" });
+    await page.waitFor(`document.documentElement.dataset.theme === "dark"`, { what: "dark applied" });
     await openCalendar();
     // The calendar has cached what it loaded, so there is something to remove; and
     // another app on the same origin has keys of its own, which must stay.

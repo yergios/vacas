@@ -272,12 +272,14 @@ class Page {
 /**
  * Starts chrome-headless-shell with a fresh profile and connects to its first tab.
  * Resolves to { page, close }; close() kills the browser and removes the profile, and also
- * runs when the process exits.
+ * runs when the process exits. `args` are further switches for the browser, after the
+ * driver's own.
  */
 export async function launch({
   executable = process.env.CHROME_HEADLESS_SHELL ?? DEFAULT_BROWSER,
   width = 1920,
   height = 1080,
+  args = [],
 } = {}) {
   const port = 9333 + Math.floor(Math.random() * 100);
   const profile = mkdtempSync(path.join(tmpdir(), "vacas-browser-"));
@@ -292,6 +294,7 @@ export async function launch({
       "--disable-extensions",
       "--disable-background-networking",
       "--hide-scrollbars",
+      ...args,
       "about:blank",
     ],
     { stdio: ["ignore", "ignore", "pipe"] },

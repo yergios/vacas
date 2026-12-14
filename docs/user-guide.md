@@ -46,7 +46,7 @@ One thing worth knowing before you delete: if you're the last person in your reg
 
 ## Light and dark
 
-The app follows your operating system's light or dark setting. To choose for yourself, use **System**, **Light** or **Dark** in the header. The choice is kept in this browser only, so another browser or device starts from its own system's setting, and signing out sets it back to **System**.
+The app follows your operating system's light or dark setting. To choose for yourself, use **System**, **Light** or **Dark** under **Appearance** on the profile page, which offers it whether or not you have set up a profile. The choice is kept in this browser only, so another browser or device starts from its own system's setting, and signing out sets it back to **System**.
 
 ## Signing out
 

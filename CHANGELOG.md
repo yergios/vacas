@@ -26,6 +26,10 @@
 
 ### Changed
 
+- **Light and dark are chosen on the profile page**, under Appearance, whether or not you have set up a profile, in place of the header ([decision record](docs/decisions/0029-light-and-dark-chosen-on-the-profile.md)). The choice still takes effect on the click and is kept in this browser only.
+- The calendar's search box, Sort and Filter are one width, so all three sit in one row on a 1920 px window. Under a fallback typeface Sort's longest setting is cut, and its tooltip gives it in full.
+- The calendar page's side margins are the header's and the footer's, so the grid and its legend start where they do.
+- The calendar's search box answers the pointer: on hover its background changes, and its magnifier turns to the text color and grows a little, unless the system asks for reduced motion.
 - **A new look** ([decision record](docs/decisions/0022-a-fixed-look.md)): a gray band for the header and the calendar's controls over plain content, hairlines in place of shadows, 3 and 5 px corners, and one typeface, Source Sans 3, in place of Inter and Nunito. Buttons and links are ink, and color is kept for the calendar. The header's links, the light and dark choice, Sign out and the calendar's toolbar buttons have fixed widths, so nothing moves when the typeface arrives after the page first paints ([decision record](docs/decisions/0025-look-adjustments-after-review.md)).
 - **Dialogs, forms, the admin pages and the profile in the new look** ([decision record](docs/decisions/0026-shared-controls-and-the-rest-of-the-look.md)). Dialogs are centered windows with their title in a gray band and the × kept, and their buttons sit at the bottom right in Mac order: Cancel, then the default action, filled and rightmost. A dialog that edits something, such as an absence or a bank holiday, has its Delete alone at the left; in a confirmation, such as deleting your profile, Delete is what is being confirmed and stays rightmost, with the focus starting on Cancel ([decision record](docs/decisions/0028-dialog-keys-and-checks-after-review.md)). In the list of a day's absences, each one's × is now the word "Delete", so the window's own × is the only one in it. Forms have their labels right-aligned beside their fields. The admin navigation is a source list, and the admin tables have a header band and striped rows, with figures right-aligned. Buttons and fields are one height everywhere.
 - Dialogs with a default action, such as adding an absence or a bank holiday, gain a **Cancel** button, which closes them as the × and Escape do.
@@ -63,6 +67,8 @@
 
 ### Fixed
 
+- Form labels sit level with their fields. They sat at the top of each row.
+- A required field's asterisk sits just beside its field, and the labels' words line up whether or not they are required. The asterisk used to sit a full column gap from its field.
 - Escape while a country or region list is open in a dialog closes only the list. It used to close the dialog as well.
 - The text "Delete" buttons and a clickable day's header no longer fade when hovered, which put their text below the contrast the look requires; they are underlined instead.
 - Opening `/admin` directly, by a bookmark or a reload, no longer fails with "could not load its configuration".

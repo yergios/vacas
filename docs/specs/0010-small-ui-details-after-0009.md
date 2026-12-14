@@ -1,6 +1,6 @@
 # 0010. Small details after spec 0009: margins, widths, the theme on the profile, labels
 
-- Status: Pending
+- Status: Done
 - Date: 2026-12-14
 - Requirements added or changed: UI-12 (the choice is made on the profile page, not in the
   header). See [SPEC.md](../../SPEC.md).

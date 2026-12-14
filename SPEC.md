@@ -345,10 +345,11 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   contact, linked, and show a `mailto:` contact as its address alone, without the scheme or
   a query. `[test]`
 - **UI-12** The app must show in light or dark following the operating system, unless the
-  member chooses Light or Dark in the header. The choice must be kept in `localStorage`
-  under the app's key prefix (UI-9), so sign-out removes it, and must be in effect before
-  the first paint: the shell's one inline script applies it
-  ([0024](docs/decisions/0024-light-and-dark-chosen-in-the-browser.md)). `[test]`
+  member chooses Light or Dark on the profile page. The choice must be kept in
+  `localStorage` under the app's key prefix (UI-9), so sign-out removes it, and must be in
+  effect before the first paint: the shell's one inline script applies it
+  ([0024](docs/decisions/0024-light-and-dark-chosen-in-the-browser.md),
+  [0029](docs/decisions/0029-light-and-dark-chosen-on-the-profile.md)). `[test]`
 - **UI-13** The look is fixed: no setting changes a color, the typeface or the shape
   ([0022](docs/decisions/0022-a-fixed-look.md)). In both modes, text must have a contrast
   of at least 4.5:1 against every surface it is placed on, and every absence fill, input
@@ -470,5 +471,4 @@ fails when a listed requirement gains a reference, so that list only shrinks.
    what `master` does once pending change specs are done.
 3. A decision with alternatives worth remembering also gets a decision record.
 
-Pending change specs, to be built in this order:
-[0010](docs/specs/0010-small-ui-details-after-0009.md).
+Pending change specs, to be built in this order: none.

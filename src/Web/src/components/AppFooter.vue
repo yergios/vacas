@@ -11,9 +11,9 @@
         {{ PRODUCT_NAME }} · © {{ year }} {{ PRODUCT_COPYRIGHT_HOLDER }}
       </span>
       <!-- What a member of a hosted app needs, and no more: help, this deployment's notices,
-           its operator, and the version to quote when reporting a problem. Installing the app
-           and its source are for whoever deploys it, one click from Help, and the license
-           needs no link from a hosted app; it is still served at /LICENSE.txt
+           its operator, and the version to quote when reporting a problem. The install guide
+           and the source are for whoever deploys it; the repository is a click from Help.
+           The license needs no link from a hosted app; it is still served at /LICENSE.txt
            (docs/decisions/0031). -->
       <div class="flex items-center gap-4 flex-wrap">
         <a :class="linkClass" :href="helpUrl" target="_blank" rel="noopener">Help</a>

@@ -10,9 +10,9 @@
     <header class="-mt-8 w-screen ml-[calc(50%-50vw)] bg-chrome border-b border-border">
       <!-- Two groups at the row's two ends: what changes the grid at the left, and what
            opens a dialog at the right. All six fit one row from a 1366 px window up
-           (docs/decisions/0031). Below that the row wraps, and the right group carries no
-           flex-wrap and keeps its content width, so it moves to the next line whole rather
-           than one button at a time, still at the right. -->
+           (docs/decisions/0031). Below that the row wraps. The right group is one item of
+           that wrapping row, so it moves to the next line whole rather than one button at a
+           time, and its auto margin keeps it at the right. -->
       <div class="max-w-[1920px] mx-auto px-6 py-2 flex items-center gap-3 flex-wrap">
         <!-- Everything that changes what the grid shows, or in what order. Only the search
              box is always out: sort and filter each sit behind a button that says, in

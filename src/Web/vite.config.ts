@@ -32,9 +32,8 @@ export default defineConfig(({ mode }) => {
       },
       {
         // The one file the build needs from outside src/Web: the repository's own
-        // LICENSE.txt, so the app serves the license it ships under at /LICENSE.txt,
-        // though the footer no longer links it (docs/decisions/0031), without a second
-        // copy of the license text living in the frontend tree to drift out of sync. Two
+        // LICENSE.txt, served at /LICENSE.txt. Copied rather than kept in the frontend
+        // tree, so there is no second copy of the license to drift out of sync. Two
         // directories up is the repository root in the source tree; the Dockerfile stages
         // the same file at the matching path for the containerized build, where that
         // nesting doesn't otherwise exist.

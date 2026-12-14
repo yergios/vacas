@@ -1,6 +1,6 @@
 # 0011. One toolbar row, "Off today", the header icon, and a shorter footer
 
-- Status: Pending
+- Status: Done
 - Date: 2026-12-15
 - Requirements added or changed: UI-5 (the list is called "Off today"). See
   [SPEC.md](../../SPEC.md).

@@ -323,10 +323,12 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   for time-based ones labelled with `Team:HomeTimeZone`. `[test]`
 - **UI-4** A member must be able to add an absence from any empty day in their own row, and
   edit or delete their own absences from the calendar. `[test]`
-- **UI-5** "Who's off today" must list everyone with an absence covering today or a bank
-  holiday of their own today, each person once, time-based absences first, and for whole-day
+- **UI-5** "Off today" must list everyone with an absence covering today or a bank holiday
+  of their own today, each person once, time-based absences first, and for whole-day
   absences the first later working day they are back, skipping their own holidays and
-  absences that follow directly. `[test]`
+  absences that follow directly
+  ([0031](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md)).
+  `[test]`
 - **UI-6** Every displayed time must be labelled with the time zone it is in. `[review]`
 - **UI-7** Repeat visits must paint from the browser cache before any request completes,
   then revalidate, re-rendering nothing when the data is unchanged
@@ -471,5 +473,4 @@ fails when a listed requirement gains a reference, so that list only shrinks.
    what `master` does once pending change specs are done.
 3. A decision with alternatives worth remembering also gets a decision record.
 
-Pending change specs, to be built in this order:
-[0011](docs/specs/0011-one-toolbar-row-header-icon-shorter-footer.md).
+Pending change specs, to be built in this order: none.

@@ -26,6 +26,10 @@
 
 ### Changed
 
+- **The calendar's controls on one row** from a 1366 px window up: search, Sort and Filter at the left, and **Off today**, which was "Who's off today", with **+ Add absence** and **+ Add bank holiday** at the right. On a narrower window the three buttons move to a second row together ([decision record](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md)).
+- The sort option "Absent today, then name" is now "Off today first, then name". A sort you saved still applies.
+- The header shows the Vacas icon before your team's name.
+- The footer links **Help**, the user guide, then Privacy, Terms, Contact and the version, after the product's attribution. Install, GitHub and License are gone: the install guide and the source are a click from the user guide, and the license is still served at `/LICENSE.txt`.
 - The calendar's search box, Sort and Filter are one width, so all three sit in one row on a 1920 px window. Under a fallback typeface Sort's longest setting is cut, and its tooltip gives it in full.
 - The calendar page's side margins are the header's and the footer's, so the grid and its legend start where they do, on a window of any width.
 - The header's Home and Profile links are there whether or not you have set up a profile, so the profile page, where light and dark are chosen, is a click away; **Set up profile** stays beside them until you do ([decision record](docs/decisions/0030-after-the-review-of-change-spec-0010.md)).

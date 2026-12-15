@@ -263,6 +263,36 @@ async function press(key) {
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, ...codes });
 }
 
+/** Presses Ctrl and a letter where the focus is, as the keyboard would. */
+async function pressCtrl(letter) {
+  const codes = {
+    key: letter,
+    code: `Key${letter.toUpperCase()}`,
+    windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0),
+    modifiers: 2,
+  };
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...codes });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...codes });
+}
+
+/** Each page with a search box: where it is, and the box's id. */
+const searchPages = [
+  { what: "the calendar", path: "", search: "personSearch" },
+  { what: "the People page", path: "admin/people", search: "peopleSearch" },
+  { what: "the Audit log", path: "admin/audit", search: "auditSearch" },
+];
+
+/** Opens a page of `searchPages`, once its search box is there. */
+async function openSearchPage({ what, path: route, search }) {
+  if (route === "") return openCalendar();
+  await page.navigate(new URL(route, APP_URL).href);
+  // The box's id is the page's own; before 0013 the admin boxes had none, so this is
+  // where a page without the shared box fails.
+  await page.waitFor(`document.getElementById(${JSON.stringify(search)})`, {
+    what: `the search box on ${what}`,
+  });
+}
+
 const closeButton = `[aria-modal=true] button[aria-label="Close"]`;
 
 /** The open dialog as a screen reader meets it: its role, name and description, beside the
@@ -1196,39 +1226,70 @@ test(
   }),
 );
 
+// One search box, on every page that has one (docs/decisions/0034).
 test(
-  "[UI-13] the search box focuses at once, and its icon grows on hover but not under reduced motion",
+  "[UI-13] each search box focuses at once, and its icon grows on hover but not under reduced motion",
   flow(async () => {
-    await openCalendar();
-    const fields = await assertFocusInstant("main", "the calendar page");
-    assert.ok(fields.includes("personSearch"), `the search box is not among the fields: ${fields}`);
+    for (const searchPage of searchPages) {
+      const { what, search } = searchPage;
+      const box = `#${search}`;
+      await openSearchPage(searchPage);
+      const fields = await assertFocusInstant("main", what);
+      assert.ok(fields.includes(search), `the search box is not among the fields of ${what}: ${fields}`);
 
-    const scale = `getComputedStyle(document.querySelector("#personSearch ~ svg")).scale`;
-    const grows = (value) =>
-      value !== "none" && value.split(" ").some((v) => parseFloat(v) !== (v.endsWith("%") ? 100 : 1));
-    const center = await page.evaluate(`(() => {
-      const r = document.querySelector("#personSearch").getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    })()`);
-    await page.send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-    });
-    try {
-      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center });
-      // Well past the 150 ms the icon would take to grow.
-      await settle(NOTHING_HAPPENED_MS);
-      const reduced = await page.evaluate(scale);
-      assert.ok(!grows(reduced), `the icon's scale under reduced motion: ${reduced}`);
-    } finally {
-      await page.send("Emulation.setEmulatedMedia", { features: [] });
+      const scale = `getComputedStyle(document.querySelector(${JSON.stringify(`${box} ~ svg`)})).scale`;
+      const grows = (value) =>
+        value !== "none" && value.split(" ").some((v) => parseFloat(v) !== (v.endsWith("%") ? 100 : 1));
+      const center = await page.evaluate(`(() => {
+        const r = document.querySelector(${JSON.stringify(box)}).getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      await page.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+      });
+      try {
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center });
+        // Well past the 150 ms the icon would take to grow.
+        await settle(NOTHING_HAPPENED_MS);
+        const reduced = await page.evaluate(scale);
+        assert.ok(!grows(reduced), `the icon's scale under reduced motion on ${what}: ${reduced}`);
+      } finally {
+        await page.send("Emulation.setEmulatedMedia", { features: [] });
+      }
+      try {
+        // Still under the pointer, it grows once motion is allowed: so the check above was
+        // made on a hovered box.
+        await page.waitFor(`(${grows})(${scale})`, { what: `the icon to grow on hover on ${what}` });
+      } finally {
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+      }
     }
-    try {
-      // Still under the pointer, it grows once motion is allowed: so the check above was
-      // made on a hovered box.
-      await page.waitFor(`(${grows})(${scale})`, { what: "the icon to grow on hover" });
-    } finally {
-      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+  }),
+);
+
+test(
+  "[UI-16] Ctrl+K focuses the search box on the calendar, the People page and the Audit log, and not while a dialog is open",
+  flow(async () => {
+    const focused = `document.activeElement?.id`;
+    for (const searchPage of searchPages) {
+      await openSearchPage(searchPage);
+      await page.evaluate(`document.activeElement?.blur()`);
+      await pressCtrl("k");
+      assert.equal(await page.evaluate(focused), searchPage.search, `Ctrl+K on ${searchPage.what}`);
     }
+
+    // A dialog owns the keyboard: the shortcut leaves the focus in it.
+    await openCalendar();
+    await page.click("header button", { text: "+ Add absence" });
+    await page.waitFor(modalOpen, { what: "the add absence dialog" });
+    await focusOn("[aria-modal=true] input");
+    await pressCtrl("k");
+    assert.ok(
+      await page.evaluate(`!!document.activeElement.closest("[aria-modal=true]")`),
+      `Ctrl+K with a dialog open moved the focus to ${await page.evaluate(focused)}`,
+    );
+    await press("Escape");
+    await page.waitFor(modalClosed, { what: "the dialog to close" });
   }),
 );
 

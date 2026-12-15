@@ -33,8 +33,10 @@ bar.
   to clear. It takes the input's id, its accessible name and placeholder, and its width.
 - **The shortcut.** The component binds Ctrl+K (⌘K on a Mac, and either modifier on any
   machine), focuses and selects the box, and shows the key its own machine wants. It does
-  nothing while a dialog is open: the page says so through a prop. It emits an event before
-  it focuses, which the calendar uses to close an open Sort or Filter panel.
+  nothing while a dialog is open, which it asks of the page (every dialog is an `AppModal`,
+  marked `aria-modal`), so a dialog a page adds later is covered without a change here. It
+  emits an event before it focuses, which the calendar uses to close an open Sort or Filter
+  panel.
 - **Where.** The calendar (`#personSearch`, as now, for the perf harness and the checks),
   the People page and the Audit log, each with its present width, name and placeholder.
 - **The tests first.** A flow tagged UI-16 presses Ctrl+K on each of the three pages and
@@ -81,7 +83,8 @@ bar.
 
 ### E. Documentation
 
-- **`SPEC.md`**: UI-16 and UI-17 added; UI-14 unchanged in words.
+- **`SPEC.md`**: UI-16 and UI-17, each added with the step whose test names it, since the
+  trace check refuses a test that names an unknown ID; UI-14 unchanged in words.
 - **`docs/user-guide.md`**: Ctrl+K, "Find me", and the admin People page's dialog.
 - **`CHANGELOG.md`**, Unreleased: Added, "Find me" and Ctrl+K on the admin pages; Changed,
   the admin search boxes, the icons, the person dialog.

@@ -8,12 +8,12 @@
       <div class="min-w-0 flex-[3_1_36rem]">
         <div class="flex items-center justify-between gap-3 flex-wrap min-h-(--control-h)">
           <div class="flex items-center gap-3 flex-wrap">
-            <input
+            <SearchField
+              id="peopleSearch"
               v-model="search"
-              type="text"
-              aria-label="Search people"
+              class="w-56"
+              label="Search people"
               placeholder="Search by name…"
-              class="field w-56"
             />
             <RegionFilterSelect
               id="peopleRegionFilter"
@@ -229,6 +229,7 @@ import AppAlert from "@/components/AppAlert.vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import RegionFilterSelect from "@/components/RegionFilterSelect.vue";
 import RegionPicker from "@/components/RegionPicker.vue";
+import SearchField from "@/components/SearchField.vue";
 import SortButton from "@/components/SortButton.vue";
 import YearPicker from "@/components/YearPicker.vue";
 import { useStaleGuard } from "@/composables/useStaleGuard";

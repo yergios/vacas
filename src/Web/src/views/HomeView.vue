@@ -19,47 +19,14 @@
              words, what it is set to, since a filter you can't see is otherwise a filter
              you can't tell is on. -->
         <div class="flex items-center gap-2 flex-wrap">
-          <!-- On hover the field eases to surface and its magnifier to ink, a little larger.
-               Only the background and the icon's color and scale are transitioned: .field
-               transitions nothing so that focus, drawn with border-color and box-shadow,
-               stays instant, and a transition on either would animate it too. The icon does
-               not grow under reduced motion; its color still changes, which is not motion. -->
-          <div class="group relative">
-            <!-- The icon and the shortcut hint are absolutely positioned over the input's own
-                 padding, so neither costs any layout and the input stays one element. -->
-            <input
-              id="personSearch"
-              ref="searchInput"
-              v-model="searchQuery"
-              type="search"
-              aria-label="Search people"
-              placeholder="Search by name…"
-              class="field w-66 pl-9 pr-12 transition-[background-color] duration-150 group-hover:bg-surface"
-              @keydown.escape="searchQuery = ''"
-            />
-            <svg
-              class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color,scale] duration-150 group-hover:text-ink group-hover:scale-110 motion-reduce:group-hover:scale-100"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <!-- The shortcut sits here rather than inside the placeholder, which had to spell
-                 it out in parentheses and lost it the moment you typed a character. Hidden
-                 once there's text, where the browser puts type=search's own clear button. -->
-            <kbd
-              v-if="!searchQuery"
-              class="absolute right-2 top-1/2 -translate-y-1/2 rounded-control border border-border px-1.5 py-0.5 font-sans text-xs text-secondary pointer-events-none"
-            >
-              {{ searchShortcut }}
-            </kbd>
-          </div>
+          <SearchField
+            id="personSearch"
+            v-model="searchQuery"
+            class="w-66"
+            label="Search people"
+            placeholder="Search by name…"
+            @shortcut="closePopovers"
+          />
 
           <!-- data-perf: the hooks tools/perf/harness.mjs finds these controls by, which
                stay put when a tooltip or a label is reworded.
@@ -225,7 +192,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 
 import { getAbsences } from "@/api/absences";
 import { getCatalogHolidays } from "@/api/bankHolidays";
@@ -234,6 +201,7 @@ import AddBankHolidayModal from "@/components/AddBankHolidayModal.vue";
 import CalendarGrid from "@/components/CalendarGrid.vue";
 import PopoverButton from "@/components/PopoverButton.vue";
 import RegionCheckboxList from "@/components/RegionCheckboxList.vue";
+import SearchField from "@/components/SearchField.vue";
 import WhosOffTodayModal from "@/components/WhosOffTodayModal.vue";
 import YearPicker from "@/components/YearPicker.vue";
 import { useStaleGuard } from "@/composables/useStaleGuard";
@@ -491,44 +459,20 @@ function handleReorder(personId: number, targetPersonId: number) {
   sortMode.value = "custom";
 }
 
-// Ctrl+K (Cmd+K on a Mac, where Ctrl+K is a different habit entirely) jumps to the search
-// box from anywhere on the page. Bound on the window rather than the input for the obvious
-// reason - the point is to reach it without clicking it first - and preventDefault because
-// the browser's own Ctrl+K would otherwise steal focus to the address bar.
-const searchInput = ref<HTMLInputElement | null>(null);
-
-function onSearchShortcut(event: KeyboardEvent) {
-  // Lower-cased because Caps Lock (or Shift) makes this "K", and bailing on that would
-  // leave the browser's own Ctrl+K to take focus to the address bar instead.
-  if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey) return;
-  // A modal owns the keyboard while it's up. Yanking focus out of a half-filled absence
-  // form, to a search box the user can't even see behind the modal, is worse than the
-  // shortcut simply not firing.
-  if (showAbsenceModal.value || showHolidayModal.value || showWhosOffModal.value) return;
-  event.preventDefault();
-  // A header popover is a menu, not a modal, so the shortcut still goes through - but it
-  // takes the panel down on the way. Leaving it open would strand a floating panel over
-  // the header with the focus it was holding now gone, and only a click outside or Escape
-  // would shift it. Closing one already shut is a no-op.
-  sortPopover.value?.close();
-  regionPopover.value?.close();
-  searchInput.value?.focus();
-  searchInput.value?.select();
-}
-
-onMounted(() => window.addEventListener("keydown", onSearchShortcut));
-onUnmounted(() => window.removeEventListener("keydown", onSearchShortcut));
-
-// Spelled out in the placeholder, since a shortcut nobody can see is a shortcut nobody
-// uses. Named for the key the reader's own machine actually wants: the handler above takes
-// either modifier, but telling a Mac user to press Ctrl would just be wrong.
-const searchShortcut = navigator.userAgent.includes("Mac") ? "⌘K" : "Ctrl K";
-
 // Picking a sort mode is a one-off choice, so the panel gets out of the way afterwards.
 // The region checkboxes deliberately don't do this - those are picked several at a time.
-// Both are held here regardless, so the search shortcut above can dismiss whichever is up.
+// Both are held here regardless, so the search shortcut can dismiss whichever is up.
 const sortPopover = ref<InstanceType<typeof PopoverButton> | null>(null);
 const regionPopover = ref<InstanceType<typeof PopoverButton> | null>(null);
+
+// A header popover is a menu, not a modal, so the search shortcut still goes through, but
+// it takes the panel down on the way. Leaving it open would strand a floating panel over
+// the header with the focus it was holding now gone, and only a click outside or Escape
+// would shift it. Closing one already shut is a no-op.
+function closePopovers() {
+  sortPopover.value?.close();
+  regionPopover.value?.close();
+}
 
 function selectSort(mode: SortMode) {
   sortMode.value = mode;

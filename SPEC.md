@@ -371,6 +371,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   setting removes, then Help, Privacy, Terms, Contact and the version, in that order
   ([0031](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md),
   [0032](docs/decisions/0032-after-the-review-of-change-spec-0011.md)). `[test]`
+- **UI-16** The calendar, the People page and the Audit log must each have one search box,
+  alike on all three, which Ctrl+K (⌘K on a Mac) focuses from anywhere on the page and
+  shows while the box is empty, except while a dialog is open
+  ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)). `[test]`
 
 ## OBS: Telemetry
 

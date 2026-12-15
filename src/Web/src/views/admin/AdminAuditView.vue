@@ -7,12 +7,12 @@
     </p>
 
     <div class="flex items-center gap-3 flex-wrap min-h-(--control-h) mt-4">
-      <input
+      <SearchField
+        id="auditSearch"
         v-model="search"
-        type="text"
-        aria-label="Search by user"
+        class="w-56"
+        label="Search by user"
         placeholder="Search by user…"
-        class="field w-56"
       />
       <select v-model="actionFilter" aria-label="Action" class="field">
         <option value="">All actions</option>
@@ -103,6 +103,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import { getAuditLog } from "@/api/admin";
+import SearchField from "@/components/SearchField.vue";
 import SortButton from "@/components/SortButton.vue";
 import { useStaleGuard } from "@/composables/useStaleGuard";
 import { parse } from "@/lib/dates";

@@ -23,6 +23,8 @@
 - A new **Part of the day** absence type (`PartOfDay` in the API): a single day with a start and end time instead of a whole-day date range. Vacation and Other are whole days only. Any number of parts of a day can share a day; a whole-day absence still takes the day exclusively. `Team:HomeTimeZone`, an IANA timezone id (e.g. `Europe/Zurich`), is required — every time-based absence's start/end time is wall-clock time in this one zone, for every viewer, and every displayed time is labeled with it.
 - An "Off today" button on the home page lists everyone out today: personal absences plus anyone whose home region has a bank holiday, without listing a person twice for both.
 - Arrow buttons alongside the calendar grid page it horizontally by about a viewport's width; holding one down ramps into a continuous scroll instead of repeated clicking.
+- **Find me**, beside **Go to today** under the calendar, brings your own row into view: it clears the search box and the region filter, keeps the sort and the year, and scrolls to you ([decision record](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)).
+- **Ctrl K** (⌘K on a Mac) reaches the search box on the People and Audit log admin pages too, as it does on the calendar, except while a dialog is open.
 
 ### Changed
 
@@ -30,7 +32,10 @@
 - Sort can put everyone with an absence today first, as **Off today first, then name**.
 - The header shows the Vacas icon before your team's name.
 - The footer links **Help**, the user guide, then Privacy, Terms, Contact and the version, after the product's attribution. The repository is a click from Help, and the license is served at `/LICENSE.txt`.
-- The calendar's search box, Sort and Filter are one width, so all three sit in one row on a 1920 px window. Under a fallback typeface Sort's longest setting is cut, and its tooltip gives it in full.
+- The calendar's search box, Sort and Filter are one width, so all three sit in one row on a 1920 px window. Sort's longest setting is cut, and its tooltip gives it in full.
+- Sort and Filter carry an icon before their words: up and down arrows, and a funnel.
+- The People and Audit log search boxes are the calendar's: the magnifier, the hover, Escape to clear and the shortcut shown while empty.
+- **Adding and editing a person** on the People admin page is a dialog, opened by **+ Add person** or a row's **Edit**, in place of the form beside the table, which the table's scroll bar was drawn over. The table takes the page's width.
 - The calendar page's side margins are the header's and the footer's, so the grid and its legend start where they do, on a window of any width.
 - The header's Home and Profile links are there whether or not you have set up a profile, so the profile page, where light and dark are chosen, is a click away; **Set up profile** stays beside them until you do ([decision record](docs/decisions/0030-after-the-review-of-change-spec-0010.md)).
 - The calendar's search box answers the pointer: on hover its background changes, and its magnifier turns to the text color and grows a little, unless the system asks for reduced motion.

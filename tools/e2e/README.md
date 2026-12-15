@@ -11,8 +11,9 @@ before a profile is set up and after, and the light and dark choice fitting its 
 either face, the app's icon before the deployment's name in the header, at its size in
 either face and at the address `appUrl()` gives it under the base, the toolbar's three
 controls at one width, its six on one row at 1366 px, and its right group wrapping whole to
-a second row at 1280 px, form labels level with their fields, focus drawn at once, the
-search box under reduced motion, the calendar page's edges at two window widths, the
+a second row at 1280 px, form labels level with their fields, focus drawn at once, each
+search box under reduced motion and reached with Ctrl+K, "Find me" bringing your row back
+into view, the person dialog, the calendar page's edges at two window widths, the
 footer's attribution and its links in order, with `/LICENSE.txt` still served, a bank
 holiday's header in ink, each
 kind of absence as the calendar and "Off today" draw it, the calendar and the admin source

@@ -20,7 +20,9 @@ Each row is a person, each column a day. Color and pattern tell you what's going
 
 There are no letters in the blocks. The legend under the calendar shows each color and the hatching, and hovering a block says the type in words, with the times of anything that takes part of the day. When several parts of a day share a day, hovering lists them all.
 
-Use the **Sort** and **Filter** buttons above the grid to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2027, 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
+Type in the search box above the grid to find someone by name; **Ctrl K** (**⌘K** on a Mac) jumps to it from anywhere on the page, and Escape clears it. Use the **Sort** and **Filter** buttons beside it to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2027, 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
+
+Under the grid, **Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and year, and scrolls to you. **Go to today** brings today's column into view.
 
 **Off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.
 
@@ -58,10 +60,12 @@ Keeping the calendar's public holidays right is everyone's job — adding, editi
 
 Beyond that, an **Admin** link appears in the header if you've been granted anything extra. The page shows only the parts you hold, so what you see there depends on what you were given:
 
-- **Manage people** — create, edit, and delete anyone's profile, and import a team from a CSV.
+- **Manage people** — create, edit, and delete anyone's profile, and import a team from a CSV. **+ Add person** and a row's **Edit** open the person in a dialog.
 - **Read reports** — everyone's vacation/other totals for a year, side by side.
 - **Sync bank holidays** — re-run the automatic sync for a given year, or for a single region that failed.
 - **Read the audit log** — who changed or deleted what, kept after the thing itself is gone.
+
+The People page and the audit log have the calendar's search box, **Ctrl K** included.
 
 Ask whoever administers your identity provider if you need one of these.
 

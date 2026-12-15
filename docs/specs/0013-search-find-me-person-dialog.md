@@ -1,6 +1,6 @@
 # 0013. One search box everywhere, icons in Sort and Filter, "Find me", and the person dialog
 
-- Status: Draft
+- Status: Done
 - Date: 2026-12-15
 - Requirements added or changed: UI-16 (the search shortcut), UI-17 ("Find me"); UI-14's
   dialogs now include the person dialog. See [SPEC.md](../../SPEC.md).

@@ -224,7 +224,10 @@ full-screen dialogs on a phone are a change to it alone
 [0027](decisions/0027-designing-for-phones-later.md)). It also holds what every dialog has
 in common: it is named by its title, Escape closes it, and Return in one of its fields
 other than a textarea presses its `.btn-default` while that is enabled
-([0028](decisions/0028-dialog-keys-and-checks-after-review.md)).
+([0028](decisions/0028-dialog-keys-and-checks-after-review.md)). It marks itself
+`aria-modal`, which is how `SearchField`, the one search box of the calendar and the admin
+pages, knows to leave Ctrl+K alone while a dialog is open
+([0034](decisions/0034-one-search-box-find-me-and-the-person-dialog.md)).
 
 Light or dark follows the system through `color-scheme`, unless the member chooses one on
 the profile page, which `ThemePicker` offers with or without a profile. `lib/theme.ts` keeps

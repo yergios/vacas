@@ -375,6 +375,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   alike on all three, which Ctrl+K (⌘K on a Mac) focuses from anywhere on the page and
   shows while the box is empty, except while a dialog is open
   ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)). `[test]`
+- **UI-17** "Find me", beside "Go to today", must clear the calendar's search box and region
+  filter, keep the sort and the year, and scroll the grid so the member's own row is in view.
+  Without a profile it must be disabled, saying why
+  ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)). `[test]`
 
 ## OBS: Telemetry
 

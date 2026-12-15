@@ -419,6 +419,24 @@ test(
   }),
 );
 
+// Before onboarding, like the flow above: without a profile there is no row to find.
+test(
+  "[UI-17] without a profile, Find me is disabled and says why",
+  flow(async () => {
+    await api(APP_URL, "api/people/me", { method: "DELETE" });
+    await page.navigate(APP_URL.href);
+    const findMe = `[...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === "Find me")`;
+    await page.waitFor(findMe, { what: "Find me" });
+    assert.deepEqual(
+      await page.evaluate(`(() => {
+        const button = ${findMe};
+        return { disabled: button.disabled, tooltip: button.closest("[data-tooltip]")?.dataset.tooltip };
+      })()`),
+      { disabled: true, tooltip: "Set up your profile first!" },
+    );
+  }),
+);
+
 // The profile page without a profile still offers the choice, which is about this screen,
 // not about a profile. Here, before onboarding, rather than in the flows below, which run
 // with the profile onboarding sets up and would have to delete it to get here.
@@ -1154,7 +1172,9 @@ const pageEdges = `(() => {
     header: left(document.querySelector("header > div > a")),
     toolbar: left(document.querySelector("#personSearch")),
     scrollButton: left(document.querySelector('button[aria-label="Scroll left"]')),
-    legend: left(goToToday.parentElement),
+    // The row the legend shares with Find me and Go to today, which sit in a group of
+    // their own at its right.
+    legend: left(goToToday.parentElement.parentElement),
     footer: left(document.querySelector("footer > div > :first-child")),
   };
 })()`;
@@ -1290,6 +1310,61 @@ test(
     );
     await press("Escape");
     await page.waitFor(modalClosed, { what: "the dialog to close" });
+  }),
+);
+
+test(
+  "[UI-17] Find me clears the search and the region filter, keeps the sort, and brings your own row into view",
+  flow(async () => {
+    // Enough people before "E2E Member" by name to put that row well below the grid's
+    // first screen, sorted by name and filtered to a region nobody is in, both kept by the
+    // browser as choices in the panels are.
+    const created = [];
+    for (let i = 0; i < 60; i++) {
+      const name = `Aaa Filler ${String(i).padStart(2, "0")}`;
+      const { status, body } = await api(APP_URL, "api/admin/people", {
+        method: "POST",
+        body: JSON.stringify({ username: `filler${i}`, displayName: name }),
+      });
+      assert.equal(status, 201, `creating ${name}`);
+      created.push(body.id);
+    }
+    const sortKey = `${STORAGE_PREFIX}teamSortMode`;
+    const filterKey = `${STORAGE_PREFIX}teamRegionFilter`;
+    try {
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(sortKey)}, '"name"');
+        localStorage.setItem(${JSON.stringify(filterKey)}, '["R0"]')`);
+      await page.navigate(APP_URL.href);
+      const filterLabel = `document.querySelector('[data-perf="filter"] > button')?.textContent.trim()`;
+      await page.waitFor(`${filterLabel} === "Filter: 1 region"`, { what: "the region filter" });
+      await focusOn("#personSearch");
+      await page.send("Input.insertText", { text: "Filler" });
+      await page.waitFor(`!document.querySelector(".calendar-mine")`, { what: "your row hidden" });
+
+      await page.click("main button", { text: "Find me" });
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your own row back" });
+      assert.equal(await page.evaluate(`document.querySelector("#personSearch").value`), "", "the search");
+      assert.equal(await page.evaluate(filterLabel), "Filter", "the region filter");
+      assert.equal(
+        await page.evaluate(`document.querySelector('[data-perf="sort"] > button').textContent.trim()`),
+        "Sort: Name",
+        "the sort",
+      );
+      // Inside the grid's scroller, below its sticky day header.
+      await page.waitFor(
+        `(() => {
+          const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
+          const grid = document.querySelector("[role=grid]").getBoundingClientRect();
+          const header = document.querySelector("[role=grid] [role=row]").getBoundingClientRect();
+          return mine.top >= header.bottom && mine.bottom <= grid.bottom;
+        })()`,
+        { what: "your own row in view" },
+      );
+    } finally {
+      await page.evaluate(`localStorage.removeItem(${JSON.stringify(sortKey)});
+        localStorage.removeItem(${JSON.stringify(filterKey)})`);
+      for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
+    }
   }),
 );
 

@@ -623,7 +623,19 @@ async function scrollToToday() {
   container.scrollLeft = Math.min(centered, dayX(todayIdx.value));
 }
 
-defineExpose({ scrollToToday });
+/** Scrolls the grid so the viewer's own row is centered in the rows on screen, or as near as
+ * the grid's ends allow. No-op if the row isn't in the grid. The horizontal position is
+ * left alone: which day is in view is scrollToToday's business (docs/decisions/0034). */
+async function scrollToMine() {
+  await nextTick();
+  const container = containerRef.value;
+  if (!container || mineTop.value === null) return;
+  // mineTop is measured from under the sticky day header, which covers the top HEADER_H of
+  // the scroller, so the rows on screen are the scroller's height less the header's.
+  container.scrollTop = mineTop.value - (container.clientHeight - HEADER_H - ROW_H) / 2;
+}
+
+defineExpose({ scrollToToday, scrollToMine });
 
 // Lets the arrow buttons stand in for the horizontal scrollbar, which a year's worth of
 // day columns pushes to the very bottom of the page - out of the way of the grid itself,

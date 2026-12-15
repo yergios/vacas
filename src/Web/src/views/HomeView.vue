@@ -193,7 +193,19 @@
         </div>
       </div>
 
-      <button type="button" class="btn" @click="goToToday">Go to today</button>
+      <div class="flex items-center gap-2">
+        <!-- Wrapper carries the tooltip, as the Add buttons' do: a disabled button fires no
+             pointer events. -->
+        <span
+          class="inline-flex"
+          :data-tooltip="!personStore.person ? 'Set up your profile first!' : undefined"
+        >
+          <button type="button" class="btn" :disabled="!personStore.person" @click="findMe">
+            Find me
+          </button>
+        </span>
+        <button type="button" class="btn" @click="goToToday">Go to today</button>
+      </div>
     </div>
 
     <AddAbsenceModal
@@ -523,6 +535,16 @@ const filterLabel = computed(() => {
 function goToToday() {
   year.value = new Date().getFullYear();
   nextTick(() => calendarGridRef.value?.scrollToToday());
+}
+
+// Whatever hides your row is undone first, the search and the region filter, since a
+// button that only works once you've found and cleared them yourself isn't much of a
+// shortcut. The sort and the year stay: they decide where the row is, not whether it's
+// there (docs/decisions/0034).
+function findMe() {
+  searchQuery.value = "";
+  regionFilter.value = [];
+  nextTick(() => calendarGridRef.value?.scrollToMine());
 }
 
 const isLatestYearLoad = useStaleGuard();

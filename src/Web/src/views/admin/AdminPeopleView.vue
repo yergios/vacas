@@ -2,207 +2,150 @@
   <section>
     <h4>People</h4>
 
-    <!-- Side by side only while both fit: each has a basis, and the form wraps under the
-         list below it, with no breakpoint (docs/decisions/0027). -->
-    <div class="flex flex-wrap items-start gap-x-10 gap-y-8 mt-4">
-      <div class="min-w-0 flex-[3_1_36rem]">
-        <div class="flex items-center justify-between gap-3 flex-wrap min-h-(--control-h)">
-          <div class="flex items-center gap-3 flex-wrap">
-            <SearchField
-              id="peopleSearch"
-              v-model="search"
-              class="w-56"
-              label="Search people"
-              placeholder="Search by name…"
-            />
-            <RegionFilterSelect
-              id="peopleRegionFilter"
-              v-model="regionFilter"
-              :groups="regionGroups"
-            />
-          </div>
+    <!-- The table has the page's width: adding and editing a person is a dialog, which
+         nothing on the page, the table's scroll bar included, can sit over
+         (docs/decisions/0034). -->
+    <div class="mt-4">
+      <div class="flex items-center justify-between gap-3 flex-wrap min-h-(--control-h)">
+        <div class="flex items-center gap-3 flex-wrap">
+          <SearchField
+            id="peopleSearch"
+            v-model="search"
+            class="w-56"
+            label="Search people"
+            placeholder="Search by name…"
+          />
+          <RegionFilterSelect
+            id="peopleRegionFilter"
+            v-model="regionFilter"
+            :groups="regionGroups"
+          />
+        </div>
+        <div class="flex items-center gap-3">
           <YearPicker v-if="canReadReports" v-model="statsYear">
             <span class="text-sm text-secondary">Stats for {{ statsYear }}</span>
           </YearPicker>
-        </div>
-
-        <p v-if="pageLoading && people.length === 0" class="text-sm text-secondary mt-3">
-          Loading…
-        </p>
-
-        <div v-else-if="people.length > 0" class="list-table mt-3">
-          <table class="text-sm">
-            <thead>
-              <tr>
-                <th>
-                  <SortButton
-                    :active="sortBy === 'name'"
-                    :descending="descending"
-                    label="Person"
-                    @toggle="toggleSort('name')"
-                    >Person</SortButton
-                  >
-                </th>
-                <th>
-                  <SortButton
-                    :active="sortBy === 'username'"
-                    :descending="descending"
-                    label="Username"
-                    @toggle="toggleSort('username')"
-                    >Username</SortButton
-                  >
-                </th>
-                <th>
-                  <SortButton
-                    :active="sortBy === 'homeCity'"
-                    :descending="descending"
-                    label="Home city"
-                    @toggle="toggleSort('homeCity')"
-                    >Home city</SortButton
-                  >
-                </th>
-                <th v-if="canReadReports" class="num">
-                  <SortButton
-                    :active="sortBy === 'vacation'"
-                    :descending="descending"
-                    label="Vacation"
-                    @toggle="toggleSort('vacation')"
-                    >Vacation</SortButton
-                  >
-                </th>
-                <th v-if="canReadReports" class="num">
-                  <SortButton
-                    :active="sortBy === 'other'"
-                    :descending="descending"
-                    label="Other"
-                    @toggle="toggleSort('other')"
-                    >Other</SortButton
-                  >
-                </th>
-                <th v-if="canManagePeople"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="person in people" :key="person.id">
-                <td>{{ person.displayName ?? person.username }}</td>
-                <td class="text-secondary">{{ person.username }}</td>
-                <td class="text-secondary">{{ regionLabel(person.homeCity) }}</td>
-                <td v-if="canReadReports" class="num text-secondary">
-                  {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.vacationDays ?? 0) }}
-                </td>
-                <td v-if="canReadReports" class="num text-secondary">
-                  {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.otherDays ?? 0) }}
-                </td>
-                <td v-if="canManagePeople" class="text-right whitespace-nowrap">
-                  <button
-                    type="button"
-                    class="text-xs font-semibold text-ink underline"
-                    @click="startEdit(person)"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    class="text-xs font-semibold text-error hover:underline ml-3"
-                    :disabled="deletingId === person.id"
-                    @click="personToDelete = person"
-                  >
-                    {{ deletingId === person.id ? "Deleting…" : "Delete" }}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p v-else class="text-sm text-secondary mt-3">No people yet.</p>
-
-        <!-- Real, server-side pagination, not just a display slice: `people` here is only
-             ever one page's worth, fetched fresh from /api/people/paged on every page
-             change - see loadPage below. Only shown once there's a second page, so a small
-             team never sees it. -->
-        <div v-if="total > PEOPLE_PAGE_SIZE" class="flex items-center justify-end gap-3 mt-3">
-          <button type="button" class="btn" :disabled="page === 1 || pageLoading" @click="page--">
-            ‹ Prev
-          </button>
-          <span class="text-sm text-secondary">Page {{ page }} of {{ totalPages }}</span>
-          <button
-            type="button"
-            class="btn"
-            :disabled="page === totalPages || pageLoading"
-            @click="page++"
-          >
-            Next ›
+          <button v-if="canManagePeople" type="button" class="btn" @click="openPersonDialog()">
+            + Add person
           </button>
         </div>
       </div>
 
-      <div v-if="canManagePeople" class="min-w-0 flex-[2_1_20rem]">
-        <h5 class="text-sm">{{ editingId ? "Edit person" : "Add person" }}</h5>
-        <div class="form-grid mt-3">
-          <template v-if="!editingId">
-            <label for="adminUsername"
-              >Username<span class="required-mark" data-tooltip="Required">*</span></label
-            >
-            <input
-              id="adminUsername"
-              v-model="form.username"
-              type="text"
-              maxlength="100"
-              placeholder="e.g. jdoe"
-              class="field"
-            />
-            <label for="adminFirstName">First name</label>
-            <input
-              id="adminFirstName"
-              v-model="form.firstName"
-              type="text"
-              maxlength="100"
-              placeholder="e.g. Jane"
-              class="field"
-            />
-            <label for="adminLastName">Last name</label>
-            <input
-              id="adminLastName"
-              v-model="form.lastName"
-              type="text"
-              maxlength="100"
-              placeholder="e.g. Doe"
-              class="field"
-            />
-          </template>
-          <label for="adminDisplayName"
-            >Display name<span class="required-mark" data-tooltip="Required">*</span></label
-          >
-          <input
-            id="adminDisplayName"
-            v-model="form.displayName"
-            type="text"
-            maxlength="100"
-            placeholder="e.g. Jane D."
-            class="field"
-          />
-          <!-- Keyed so switching to another person, or back to the blank form, rebuilds
-               the picker around their region instead of keeping the last one's. -->
-          <RegionPicker :key="editingId ?? 'new'" v-model="form.homeCity" id-prefix="admin" />
+      <p v-if="pageLoading && people.length === 0" class="text-sm text-secondary mt-3">Loading…</p>
 
-          <AppAlert v-if="formError">
-            {{ formError }}
-          </AppAlert>
+      <div v-else-if="people.length > 0" class="list-table mt-3">
+        <table class="text-sm">
+          <thead>
+            <tr>
+              <th>
+                <SortButton
+                  :active="sortBy === 'name'"
+                  :descending="descending"
+                  label="Person"
+                  @toggle="toggleSort('name')"
+                  >Person</SortButton
+                >
+              </th>
+              <th>
+                <SortButton
+                  :active="sortBy === 'username'"
+                  :descending="descending"
+                  label="Username"
+                  @toggle="toggleSort('username')"
+                  >Username</SortButton
+                >
+              </th>
+              <th>
+                <SortButton
+                  :active="sortBy === 'homeCity'"
+                  :descending="descending"
+                  label="Home city"
+                  @toggle="toggleSort('homeCity')"
+                  >Home city</SortButton
+                >
+              </th>
+              <th v-if="canReadReports" class="num">
+                <SortButton
+                  :active="sortBy === 'vacation'"
+                  :descending="descending"
+                  label="Vacation"
+                  @toggle="toggleSort('vacation')"
+                  >Vacation</SortButton
+                >
+              </th>
+              <th v-if="canReadReports" class="num">
+                <SortButton
+                  :active="sortBy === 'other'"
+                  :descending="descending"
+                  label="Other"
+                  @toggle="toggleSort('other')"
+                  >Other</SortButton
+                >
+              </th>
+              <th v-if="canManagePeople"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="person in people" :key="person.id">
+              <td>{{ person.displayName ?? person.username }}</td>
+              <td class="text-secondary">{{ person.username }}</td>
+              <td class="text-secondary">{{ regionLabel(person.homeCity) }}</td>
+              <td v-if="canReadReports" class="num text-secondary">
+                {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.vacationDays ?? 0) }}
+              </td>
+              <td v-if="canReadReports" class="num text-secondary">
+                {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.otherDays ?? 0) }}
+              </td>
+              <td v-if="canManagePeople" class="text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  class="text-xs font-semibold text-ink underline"
+                  @click="openPersonDialog(person)"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  class="text-xs font-semibold text-error hover:underline ml-3"
+                  :disabled="deletingId === person.id"
+                  @click="personToDelete = person"
+                >
+                  {{ deletingId === person.id ? "Deleting…" : "Delete" }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else class="text-sm text-secondary mt-3">No people yet.</p>
 
-          <div class="form-actions">
-            <button v-if="editingId" type="button" class="btn" @click="cancelEdit">Cancel</button>
-            <button
-              type="button"
-              class="btn btn-default"
-              :disabled="!canSubmitForm || submittingForm"
-              @click="submitForm"
-            >
-              {{ submittingForm ? "Saving…" : editingId ? "Save changes" : "Add person" }}
-            </button>
-          </div>
-        </div>
+      <!-- Real, server-side pagination, not just a display slice: `people` here is only
+           ever one page's worth, fetched fresh from /api/people/paged on every page change -
+           see loadPage below. Only shown once there's a second page, so a small team never
+           sees it. -->
+      <div v-if="total > PEOPLE_PAGE_SIZE" class="flex items-center justify-end gap-3 mt-3">
+        <button type="button" class="btn" :disabled="page === 1 || pageLoading" @click="page--">
+          ‹ Prev
+        </button>
+        <span class="text-sm text-secondary">Page {{ page }} of {{ totalPages }}</span>
+        <button
+          type="button"
+          class="btn"
+          :disabled="page === totalPages || pageLoading"
+          @click="page++"
+        >
+          Next ›
+        </button>
       </div>
     </div>
+
+    <!-- Mounted per open, so its fields start from the person, or blank, every time. -->
+    <PersonDialog
+      v-if="personDialogOpen"
+      :person="personToEdit"
+      @close="personDialogOpen = false"
+      @saved="handlePersonSaved"
+    />
 
     <ConfirmDialog
       v-if="personToDelete"
@@ -220,15 +163,14 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
-import { createPerson, deletePerson, getAllPeopleStats, updatePerson } from "@/api/admin";
+import { deletePerson, getAllPeopleStats } from "@/api/admin";
 import { getPeoplePage } from "@/api/people";
 import { useAuthStore } from "@/auth";
-import AppAlert from "@/components/AppAlert.vue";
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
+import PersonDialog from "@/components/PersonDialog.vue";
 import RegionFilterSelect from "@/components/RegionFilterSelect.vue";
-import RegionPicker from "@/components/RegionPicker.vue";
 import SearchField from "@/components/SearchField.vue";
 import SortButton from "@/components/SortButton.vue";
 import YearPicker from "@/components/YearPicker.vue";
@@ -239,7 +181,7 @@ import { Permission } from "@/types/permission";
 import type { PeopleSortColumn, PersonAbsenceStatsDto, PersonDto } from "@/types/person";
 
 // Reachable at all with either permission (see adminSections.ts); which pieces of the
-// page that actually unlocks - the stats columns, the add/edit/delete form - is still
+// page that actually unlocks - the stats columns, adding, editing and deleting - is still
 // decided permission by permission below.
 const authStore = useAuthStore();
 const canManagePeople = computed(() => authStore.can(Permission.peopleManage));
@@ -363,24 +305,7 @@ watch(totalPages, (max) => {
   if (page.value > max) page.value = max;
 });
 
-const editingId = ref<number | null>(null);
 const deletingId = ref<number | null>(null);
-const formError = ref<string | null>(null);
-const submittingForm = ref(false);
-
-const form = reactive({
-  username: "",
-  firstName: "",
-  lastName: "",
-  displayName: "",
-  homeCity: null as string | null,
-});
-
-const canSubmitForm = computed(() => {
-  if (!form.displayName.trim()) return false;
-  if (editingId.value) return true;
-  return form.username.trim().length > 0;
-});
 
 const statsByPerson = ref<Map<number, PersonAbsenceStatsDto>>(new Map());
 const statsLoading = ref(true);
@@ -411,57 +336,23 @@ onMounted(() => {
   });
 });
 
-function resetForm() {
-  form.username = "";
-  form.firstName = "";
-  form.lastName = "";
-  form.displayName = "";
-  form.homeCity = null;
+// Who the dialog is editing, or null while it adds someone.
+const personDialogOpen = ref(false);
+const personToEdit = ref<PersonDto | null>(null);
+
+function openPersonDialog(person: PersonDto | null = null) {
+  personToEdit.value = person;
+  personDialogOpen.value = true;
 }
 
-function startEdit(person: PersonDto) {
-  editingId.value = person.id;
-  formError.value = null;
-  form.displayName = person.displayName ?? "";
-  form.homeCity = person.homeCity;
-}
-
-function cancelEdit() {
-  editingId.value = null;
-  formError.value = null;
-  resetForm();
-}
-
-async function submitForm() {
-  if (!canSubmitForm.value) return;
-
-  formError.value = null;
-  submittingForm.value = true;
-  try {
-    if (editingId.value) {
-      await updatePerson(editingId.value, {
-        displayName: form.displayName.trim(),
-        homeCity: form.homeCity,
-      });
-    } else {
-      await createPerson({
-        username: form.username.trim(),
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        displayName: form.displayName.trim(),
-        homeCity: form.homeCity,
-      });
-    }
-    cancelEdit();
-    // Both: this page's table needs the change, and HomeView's calendar - reading from the
-    // store, not this fetch - needs it too, whenever it's next opened.
-    await Promise.all([loadPage(), peopleStore.refresh()]);
-  } catch (error: unknown) {
-    console.error("ERROR => Failed to save person:", error);
-    formError.value = error instanceof Error ? error.message : "Failed to save person.";
-  } finally {
-    submittingForm.value = false;
-  }
+function handlePersonSaved() {
+  personDialogOpen.value = false;
+  // Both: this page's table needs the change, and HomeView's calendar - reading from the
+  // store, not this fetch - needs it too, whenever it's next opened. The save itself has
+  // succeeded by now, so a failed reload is logged rather than shown in a closed dialog.
+  Promise.all([loadPage(), peopleStore.refresh()]).catch((error: unknown) => {
+    console.error("ERROR => Failed to reload people:", error);
+  });
 }
 
 // Two steps now that the confirmation is a dialog rather than a blocking confirm(): the
@@ -475,7 +366,6 @@ async function confirmDelete() {
   deletingId.value = person.id;
   try {
     await deletePerson(person.id);
-    if (editingId.value === person.id) cancelEdit();
     await Promise.all([loadPage(), peopleStore.refresh()]);
   } catch (error: unknown) {
     console.error("ERROR => Failed to delete person:", error);

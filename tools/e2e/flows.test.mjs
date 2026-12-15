@@ -828,7 +828,8 @@ test(
   flow(async () => {
     // Each page, and a field that shows it has finished loading.
     const pages = {
-      people: "#adminRegion",
+      // The add and edit form is a dialog now (docs/decisions/0034), checked on its own below.
+      people: "#peopleRegionFilter",
       audit: "input[type=date]",
       "bank-holidays": "#bankHolidaySyncRegion",
     };
@@ -839,6 +840,62 @@ test(
       });
       await assertFieldsNamed("main", `the ${path} page`);
     }
+  }),
+);
+
+test(
+  "[UI-14] the person dialog is named by its title, names its fields, closes each way it offers, and adds on Return",
+  flow(async () => {
+    await page.navigate(new URL("admin/people", APP_URL).href);
+    const open = async () => {
+      await page.click("main button", { text: "+ Add person" });
+      await page.waitFor(`document.querySelector("[aria-modal=true] #adminUsername")`, {
+        what: "the add person dialog",
+      });
+    };
+    const total = async () => (await api(APP_URL, "api/people/paged?page=1&pageSize=1")).body.total;
+    const before = await total();
+
+    await open();
+    assert.deepEqual(await openDialogAsRead(), {
+      role: "dialog",
+      name: "Add person",
+      description: "",
+      title: "Add person",
+      close: "Close",
+    });
+    await assertFieldsNamed("[aria-modal=true]", "the person dialog");
+    await press("Escape");
+    await page.waitFor(modalClosed, { what: "the dialog to close" });
+
+    await closesEachWay(open, {
+      cancel: true,
+      unchanged: async (way) => assert.equal(await total(), before, `${way} changed the people`),
+    });
+
+    // Edit opens the same dialog on the row's person.
+    await page.click("main tbody button", { text: "Edit" });
+    await page.waitFor(`document.querySelector("[aria-modal=true] #adminDisplayName")`, {
+      what: "the edit person dialog",
+    });
+    assert.equal((await openDialogAsRead()).name, "Edit person");
+    await press("Escape");
+    await page.waitFor(modalClosed, { what: "the dialog to close" });
+
+    // Return in a field adds the person, closes the dialog and shows them in the table.
+    await open();
+    await setValue("#adminUsername", "dialog-added");
+    await setValue("#adminDisplayName", "Aaa Dialog Added");
+    await focusOn("#adminDisplayName");
+    await press("Enter");
+    await page.waitFor(modalClosed, { what: "the dialog to close on saving" });
+    await page.waitFor(
+      `[...document.querySelectorAll("main tbody td")].some((td) => td.textContent.trim() === "Aaa Dialog Added")`,
+      { what: "the added person in the table" },
+    );
+    const { body } = await api(APP_URL, "api/people/paged?page=1&pageSize=200&search=Aaa%20Dialog");
+    assert.equal(body.total, 1, "the added person");
+    await api(APP_URL, `api/admin/people/${body.people[0].id}`, { method: "DELETE" });
   }),
 );
 

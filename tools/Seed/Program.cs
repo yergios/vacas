@@ -119,18 +119,18 @@ internal static class Program
     private static readonly string?[] OtherNotes =
         ["Personal errand", "Moving day", "Family matter", "Home repair", null, null];
 
-    private static readonly string[] AppointmentNotes =
+    private static readonly string[] PartOfDayNotes =
         ["Dentist", "Doctor's appointment", "Car service", "Parent-teacher meeting", "Bank appointment"];
 
     // Three types, each with its own typical shape: vacations are multi-day blocks,
-    // appointments are single timed slots, "other" is a mix - it covers the short unplanned
+    // parts of a day are single timed slots, "other" is a mix - it covers the short unplanned
     // absences too, since there is no Sick type (see Api's AbsenceType). Totals to 52 rows
     // per person, comfortably over the 50 minimum.
     private static readonly (AbsenceType Type, int Count, int MinDays, int MaxDays)[] AbsencePlan =
     [
         (AbsenceType.Vacation, 8, 2, 7),
         (AbsenceType.Other, 18, 1, 3),
-        (AbsenceType.Appointment, 26, 1, 1),
+        (AbsenceType.PartOfDay, 26, 1, 1),
     ];
 
     // Every absence is placed inside the same year for everybody, so the candidate days are
@@ -476,8 +476,8 @@ internal static class Program
             CreatedBy = person.Username,
         };
 
-        // Always timed for Appointment, sometimes timed for Other, never for Vacation.
-        if (type == AbsenceType.Appointment || (type == AbsenceType.Other && rng.Next(2) == 0))
+        // Always timed for PartOfDay, sometimes timed for Other, never for Vacation.
+        if (type == AbsenceType.PartOfDay || (type == AbsenceType.Other && rng.Next(2) == 0))
         {
             var startTime = new TimeOnly(rng.Next(8, 17), 15 * rng.Next(4));
             absence.StartTime = startTime;
@@ -492,7 +492,7 @@ internal static class Program
         var pool = type switch
         {
             AbsenceType.Vacation => VacationNotes,
-            AbsenceType.Appointment => AppointmentNotes,
+            AbsenceType.PartOfDay => PartOfDayNotes,
             _ => OtherNotes,
         };
 

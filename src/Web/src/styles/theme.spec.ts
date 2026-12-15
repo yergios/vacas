@@ -33,7 +33,7 @@ const TOKENS = [
   "holiday",
   "absence-vacation",
   "absence-other",
-  "absence-appointment",
+  "absence-part-of-day",
   "error",
   "error-bg",
   "error-solid",
@@ -138,14 +138,14 @@ const TEXT: [Drawn, Drawn[]][] = [
 const NON_TEXT: [Drawn, Drawn[]][] = [
   ["absence-vacation", ["background", "row-alt", "holiday"]],
   ["absence-other", ["background", "row-alt", "holiday"]],
-  ["absence-appointment", ["background", "row-alt", "holiday"]],
+  ["absence-part-of-day", ["background", "row-alt", "holiday"]],
   [
     "mine over absence-vacation",
     ["mine over background", "mine over row-alt", "mine over holiday"],
   ],
   ["mine over absence-other", ["mine over background", "mine over row-alt", "mine over holiday"]],
   [
-    "mine over absence-appointment",
+    "mine over absence-part-of-day",
     ["mine over background", "mine over row-alt", "mine over holiday"],
   ],
   ["border-strong", ["background", "chrome"]],

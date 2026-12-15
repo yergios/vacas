@@ -230,15 +230,15 @@
   .absence-vacation {
     --absence-color: var(--color-absence-vacation);
   }
-  .absence-appointment {
-    --absence-color: var(--color-absence-appointment);
+  .absence-part-of-day {
+    --absence-color: var(--color-absence-part-of-day);
   }
   .absence-other {
     --absence-color: var(--color-absence-other);
   }
 
   .absence-vacation,
-  .absence-appointment,
+  .absence-part-of-day,
   .absence-other {
     background: var(--absence-color);
   }
@@ -261,7 +261,7 @@
      run's outline stays inside its own column. */
   @media (forced-colors: active) {
     .absence-vacation,
-    .absence-appointment,
+    .absence-part-of-day,
     .absence-other,
     .absence-hatch,
     .bg-holiday {

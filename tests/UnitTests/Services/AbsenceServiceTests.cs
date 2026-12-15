@@ -489,36 +489,36 @@ public sealed class AbsenceServiceTests : SqliteTestBase
 
     [Fact]
     [Trait("Spec", "ABS-5")]
-    public async Task CreateAsync_TwoAppointmentsSameDayWithOverlappingTimes_BothSucceed()
+    public async Task CreateAsync_TwoPartOfDaySameDayWithOverlappingTimes_BothSucceed()
     {
         var person = CreatePerson();
 
         var first = await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "09:00", endTime: "11:00"));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "11:00"));
         var second = await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "10:00", endTime: "12:00"));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "10:00", endTime: "12:00"));
 
         first.Id.ShouldNotBe(second.Id);
     }
 
     [Fact]
     [Trait("Spec", "ABS-5")]
-    public async Task CreateAsync_AppointmentOnADayWithAnExistingVacation_Throws()
+    public async Task CreateAsync_PartOfDayOnADayWithAnExistingVacation_Throws()
     {
         var person = CreatePerson();
         await sut.CreateAsync(person, Request("2026-08-20", "2026-08-20"));
 
         await Should.ThrowAsync<ConflictException>(() => sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "09:00", endTime: "10:00")));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00")));
     }
 
     [Fact]
     [Trait("Spec", "ABS-5")]
-    public async Task CreateAsync_VacationOnADayWithAnExistingAppointment_Throws()
+    public async Task CreateAsync_VacationOnADayWithAnExistingPartOfDay_Throws()
     {
         var person = CreatePerson();
         await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "09:00", endTime: "10:00"));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
 
         await Should.ThrowAsync<ConflictException>(
             () => sut.CreateAsync(person, Request("2026-08-20", "2026-08-20")));
@@ -526,61 +526,61 @@ public sealed class AbsenceServiceTests : SqliteTestBase
 
     [Fact]
     [Trait("Spec", "ABS-5")]
-    public async Task CreateAsync_AppointmentsOnDifferentDays_BothSucceed()
+    public async Task CreateAsync_PartOfDayOnDifferentDays_BothSucceed()
     {
         var person = CreatePerson();
 
         var first = await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "09:00", endTime: "10:00"));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
         var second = await sut.CreateAsync(
-            person, Request("2026-08-21", "2026-08-21", AbsenceType.Appointment, startTime: "09:00", endTime: "10:00"));
+            person, Request("2026-08-21", "2026-08-21", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
 
         first.Id.ShouldNotBe(second.Id);
     }
 
     [Fact]
     [Trait("Spec", "ABS-5")]
-    public async Task UpdateAsync_AppointmentOnADayWithAnExistingVacation_Throws()
+    public async Task UpdateAsync_PartOfDayOnADayWithAnExistingVacation_Throws()
     {
         var person = CreatePerson();
         await sut.CreateAsync(person, Request("2026-08-20", "2026-08-20"));
         var toEdit = await sut.CreateAsync(
-            person, Request("2026-08-25", "2026-08-25", AbsenceType.Appointment, startTime: "09:00", endTime: "10:00"));
+            person, Request("2026-08-25", "2026-08-25", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
 
         await Should.ThrowAsync<ConflictException>(() => sut.UpdateAsync(
             person, toEdit.Id,
-            Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "09:00", endTime: "10:00")));
+            Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00")));
     }
 
     [Fact]
     [Trait("Spec", "ABS-5")]
-    public async Task UpdateAsync_TwoAppointmentsSameDay_DoesNotConflictWithItself()
+    public async Task UpdateAsync_TwoPartOfDaySameDay_DoesNotConflictWithItself()
     {
         var person = CreatePerson();
         await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "09:00", endTime: "10:00"));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
         var toEdit = await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "13:00", endTime: "14:00"));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "13:00", endTime: "14:00"));
 
         var updated = await sut.UpdateAsync(
             person, toEdit.Id,
-            Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "09:30", endTime: "10:30"));
+            Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:30", endTime: "10:30"));
 
-        updated.Type.ShouldBe(AbsenceType.Appointment);
+        updated.Type.ShouldBe(AbsenceType.PartOfDay);
     }
 
     [Fact]
     [Trait("Spec", "ABS-5")]
-    public async Task CreateAsync_TimeBasedOtherAndAppointmentSameDay_BothSucceed()
+    public async Task CreateAsync_TimeBasedOtherAndPartOfDaySameDay_BothSucceed()
     {
         var person = CreatePerson();
 
-        var appointment = await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Appointment, startTime: "09:00", endTime: "10:00"));
+        var partOfDay = await sut.CreateAsync(
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
         var timeBasedOther = await sut.CreateAsync(
             person, Request("2026-08-20", "2026-08-20", AbsenceType.Other, startTime: "13:00", endTime: "14:00"));
 
-        appointment.Id.ShouldNotBe(timeBasedOther.Id);
+        partOfDay.Id.ShouldNotBe(timeBasedOther.Id);
     }
 
     [Fact]

@@ -10,8 +10,19 @@ public sealed class AbsenceTypeTests
     // health data (docs/decisions/0007). Adding a type is meant to fail here and be decided.
     [Fact]
     [Trait("Spec", "ABS-1")]
-    public void AbsenceType_IsExactlyVacationAppointmentAndOther()
+    public void AbsenceType_IsExactlyVacationPartOfDayAndOther()
     {
-        Enum.GetNames<AbsenceType>().ShouldBe(["Vacation", "Other", "Appointment"], ignoreOrder: true);
+        Enum.GetNames<AbsenceType>().ShouldBe(["Vacation", "Other", "PartOfDay"], ignoreOrder: true);
+    }
+
+    // The column stores the integer, and PartOfDay is Appointment renamed in place
+    // (docs/decisions/0033): reordering the members would retype every stored row.
+    [Fact]
+    [Trait("Spec", "ABS-1")]
+    public void AbsenceType_KeepsTheIntegersItIsStoredAs()
+    {
+        ((int)AbsenceType.Vacation).ShouldBe(0);
+        ((int)AbsenceType.Other).ShouldBe(1);
+        ((int)AbsenceType.PartOfDay).ShouldBe(2);
     }
 }

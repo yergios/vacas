@@ -34,13 +34,13 @@ function absence(
   };
 }
 
-function appointment(
+function partOfDay(
   owner: PersonDto,
   date: string,
   startTime = "09:00:00",
   endTime = "10:30:00",
 ): AbsenceDto {
-  return absence(owner, date, date, { type: "Appointment", startTime, endTime });
+  return absence(owner, date, date, { type: "PartOfDay", startTime, endTime });
 }
 
 let nextHolidayId = 1;
@@ -97,11 +97,11 @@ describe("whosOffToday", () => {
     expect(nationwide.map((e) => e.person.displayName)).toEqual(["Swiss", "Zurich"]);
   });
 
-  it("[UI-5] lists each person once, with every time range of their appointments", () => {
+  it("[UI-5] lists each person once, with every time range of their parts of a day", () => {
     const entries = whosOffToday(
       TODAY,
       [ana],
-      [appointment(ana, TODAY, "14:00:00", "15:00:00"), appointment(ana, TODAY)],
+      [partOfDay(ana, TODAY, "14:00:00", "15:00:00"), partOfDay(ana, TODAY)],
       [],
     );
 
@@ -109,7 +109,7 @@ describe("whosOffToday", () => {
       expect.objectContaining({
         person: ana,
         kind: "absence",
-        absenceType: "Appointment",
+        absenceType: "PartOfDay",
         partDay: true,
         detail: "09:00–10:30, 14:00–15:00",
         backOn: null,
@@ -117,13 +117,13 @@ describe("whosOffToday", () => {
     ]);
   });
 
-  it("[UI-5] lists each person once, for their appointment rather than also their holiday", () => {
-    const entries = whosOffToday(TODAY, [ana], [appointment(ana, TODAY)], [holiday(TODAY, "CH")]);
+  it("[UI-5] lists each person once, for their part of a day rather than also their holiday", () => {
+    const entries = whosOffToday(TODAY, [ana], [partOfDay(ana, TODAY)], [holiday(TODAY, "CH")]);
 
     expect(entries).toEqual([
       expect.objectContaining({
         kind: "absence",
-        absenceType: "Appointment",
+        absenceType: "PartOfDay",
         partDay: true,
         detail: "09:00–10:30",
       }),
@@ -165,14 +165,14 @@ describe("whosOffToday", () => {
       [
         absence(ana, TODAY, TODAY, { type: "Other" }),
         absence(ben, TODAY, TODAY),
-        appointment(cleo, TODAY),
+        partOfDay(cleo, TODAY),
         absence(dan, TODAY, TODAY),
       ],
       [holiday(TODAY, "FR")],
     );
 
     expect(entries.map((e) => [e.person.displayName, e.typeLabel])).toEqual([
-      ["cleo", "Appointment"],
+      ["cleo", "Part of the day"],
       ["Eve", "Bank holiday"],
       ["Ben", "Vacation"],
       ["Dan", "Vacation"],
@@ -181,10 +181,10 @@ describe("whosOffToday", () => {
   });
 
   it("[UI-5] gives a time-based absence its times and no return date", () => {
-    const [entry] = whosOffToday(TODAY, [ana], [appointment(ana, TODAY)], []);
+    const [entry] = whosOffToday(TODAY, [ana], [partOfDay(ana, TODAY)], []);
 
     expect(entry).toMatchObject({
-      absenceType: "Appointment",
+      absenceType: "PartOfDay",
       partDay: true,
       detail: "09:00–10:30",
       backOn: null,
@@ -212,7 +212,7 @@ describe("whosOffToday", () => {
       startTime: "08:00:00",
       endTime: "08:30:00",
     });
-    const [entry] = whosOffToday(TODAY, [ana], [appointment(ana, TODAY), errand], []);
+    const [entry] = whosOffToday(TODAY, [ana], [partOfDay(ana, TODAY), errand], []);
 
     expect(entry).toMatchObject({
       kind: "absence",
@@ -251,7 +251,7 @@ describe("whosOffToday", () => {
         absence(ana, "2026-08-10", "2026-08-14"),
         absence(ana, "2026-08-17", "2026-08-19", { type: "Other" }),
         absence(ana, "2026-08-20", "2026-08-20"),
-        appointment(ana, "2026-08-21"),
+        partOfDay(ana, "2026-08-21"),
       ],
       [],
     );

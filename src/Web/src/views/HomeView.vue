@@ -189,18 +189,15 @@
           />
           <span>Bank holiday</span>
         </div>
-        <!-- An Appointment is always part of a day and a Vacation never is, so their
+        <!-- A PartOfDay is always part of a day and a Vacation never is, so their
              swatches are the hatched and the solid one. Other can be either, which is what
              the last swatch is for: the hatch alone, in no type's color. -->
         <div v-for="type in ABSENCE_TYPES" :key="type" class="flex items-center gap-1.5">
           <span
             class="inline-flex shrink-0 w-4 h-4 rounded-control"
-            :class="[
-              ABSENCE_FILL_CLASS[type],
-              type === 'Appointment' ? 'absence-hatch' : undefined,
-            ]"
+            :class="[ABSENCE_FILL_CLASS[type], type === 'PartOfDay' ? 'absence-hatch' : undefined]"
           />
-          <span>{{ type }}</span>
+          <span>{{ ABSENCE_TYPE_LABEL[type] }}</span>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="inline-flex shrink-0 w-4 h-4 rounded-control absence-hatch" />
@@ -253,7 +250,12 @@ import { groupRegions } from "@/lib/regionGroups";
 import { useConfigStore } from "@/stores/config";
 import { usePeopleStore } from "@/stores/people";
 import { usePersonStore } from "@/stores/person";
-import { ABSENCE_FILL_CLASS, ABSENCE_TYPES, type AbsenceDto } from "@/types/absence";
+import {
+  ABSENCE_FILL_CLASS,
+  ABSENCE_TYPES,
+  ABSENCE_TYPE_LABEL,
+  type AbsenceDto,
+} from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
 import type { PersonDto } from "@/types/person";
 
@@ -326,7 +328,7 @@ function openAddAbsence(date: string | null = null) {
 
 function openEditAbsence(absences: AbsenceDto[], date: string) {
   dayAbsences.value = absences;
-  // Kept, unlike before: it's what "add another appointment for this day" inside the
+  // Kept, unlike before: it's what "add another for this day" inside the
   // modal's list view falls back to when it opens a fresh add form.
   prefillDate.value = date;
   showAbsenceModal.value = true;
@@ -563,10 +565,10 @@ const isLatestYearLoad = useStaleGuard();
 // Bump the version suffix whenever AbsenceDto/BankHolidayDto's shape changes: the key
 // carries it, so an old browser's copy simply misses and refetches instead of being
 // trusted with fields it predates (the incident stores/config.ts describes). Absences v2
-// dropped `status`.
+// dropped `status`; v3 renamed the type `Appointment` to `PartOfDay` (0033).
 const ABSENCES_CACHE_GROUP = "absences:";
 const HOLIDAYS_CACHE_GROUP = "holidays:";
-const absencesCacheKey = (y: number) => `${ABSENCES_CACHE_GROUP}${y}.v2`;
+const absencesCacheKey = (y: number) => `${ABSENCES_CACHE_GROUP}${y}.v3`;
 const holidaysCacheKey = (y: number) => `${HOLIDAYS_CACHE_GROUP}${y}.v1`;
 
 // One cached year per type: the sweep before the write is also what evicts other years

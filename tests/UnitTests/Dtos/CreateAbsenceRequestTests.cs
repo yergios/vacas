@@ -18,10 +18,10 @@ public sealed class CreateAbsenceRequestTests
 
     [Fact]
     [Trait("Spec", "ABS-2")]
-    public void Validate_WellFormedAppointment_HasNoErrors()
+    public void Validate_WellFormedPartOfDay_HasNoErrors()
     {
         var request = new CreateAbsenceRequest(
-            new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 20), AbsenceType.Appointment, null,
+            new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 20), AbsenceType.PartOfDay, null,
             new TimeOnly(9, 0), new TimeOnly(10, 0));
 
         Validate(request).ShouldBeEmpty();
@@ -29,7 +29,7 @@ public sealed class CreateAbsenceRequestTests
 
     [Fact]
     [Trait("Spec", "ABS-2")]
-    public void Validate_NonAppointmentWithStartTimeSet_HasAnError()
+    public void Validate_NotPartOfDayWithStartTimeSet_HasAnError()
     {
         var request = new CreateAbsenceRequest(
             new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 24), AbsenceType.Vacation, null,
@@ -40,10 +40,10 @@ public sealed class CreateAbsenceRequestTests
 
     [Fact]
     [Trait("Spec", "ABS-2")]
-    public void Validate_AppointmentMissingStartTime_HasAnError()
+    public void Validate_PartOfDayMissingStartTime_HasAnError()
     {
         var request = new CreateAbsenceRequest(
-            new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 20), AbsenceType.Appointment, null,
+            new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 20), AbsenceType.PartOfDay, null,
             null, new TimeOnly(10, 0));
 
         Validate(request).ShouldNotBeEmpty();
@@ -51,10 +51,10 @@ public sealed class CreateAbsenceRequestTests
 
     [Fact]
     [Trait("Spec", "ABS-2")]
-    public void Validate_AppointmentEndTimeNotAfterStartTime_HasAnError()
+    public void Validate_PartOfDayEndTimeNotAfterStartTime_HasAnError()
     {
         var request = new CreateAbsenceRequest(
-            new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 20), AbsenceType.Appointment, null,
+            new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 20), AbsenceType.PartOfDay, null,
             new TimeOnly(10, 0), new TimeOnly(10, 0));
 
         Validate(request).ShouldNotBeEmpty();
@@ -62,10 +62,10 @@ public sealed class CreateAbsenceRequestTests
 
     [Fact]
     [Trait("Spec", "ABS-2")]
-    public void Validate_AppointmentSpanningMoreThanOneDay_HasAnError()
+    public void Validate_PartOfDaySpanningMoreThanOneDay_HasAnError()
     {
         var request = new CreateAbsenceRequest(
-            new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 21), AbsenceType.Appointment, null,
+            new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 21), AbsenceType.PartOfDay, null,
             new TimeOnly(9, 0), new TimeOnly(10, 0));
 
         Validate(request).ShouldNotBeEmpty();

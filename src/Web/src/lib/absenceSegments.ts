@@ -1,6 +1,6 @@
 import { formatTimeRange } from "@/lib/dates";
 import { sameList } from "@/lib/reconcile";
-import type { AbsenceDto, AbsenceType } from "@/types/absence";
+import { ABSENCE_TYPE_LABEL, type AbsenceDto, type AbsenceType } from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
 import type { PersonDto } from "@/types/person";
 
@@ -72,7 +72,7 @@ export function dayIndexOf(days: readonly SegmentDay[]): Map<string, number> {
 // The absence a day is drawn as. A day holds at most one whole-day absence (mutual
 // exclusivity is enforced server-side), which then owns it. Otherwise it holds only
 // time-based ones, any number of which can stack, and the first entry owns it - the stack
-// is usually one type, and on the rare day it isn't (e.g. an Appointment and a time-based
+// is usually one type, and on the rare day it isn't (e.g. a PartOfDay and a time-based
 // Other), a cell 28 px wide has no room to show both: the tooltip is what disambiguates
 // the rest (docs/decisions/0023).
 function ownerOf(dayAbsences: AbsenceDto[]): AbsenceDto {
@@ -172,7 +172,8 @@ export function absenceTooltip(
   const name = person.displayName ?? person.username;
   const lines = absences.map((a) => {
     const timeRange = a.startTime ? ` ${formatTimeRange(a.startTime, a.endTime)}` : "";
-    const body = a.note ? `${a.type}${timeRange}: ${a.note}` : `${a.type}${timeRange}`;
+    const label = ABSENCE_TYPE_LABEL[a.type];
+    const body = a.note ? `${label}${timeRange}: ${a.note}` : `${label}${timeRange}`;
     return `${name} — ${body}`;
   });
   // Once at the end rather than repeated per line: every time here is in the same zone,

@@ -1,6 +1,6 @@
 import { holidayAppliesToPerson } from "@/lib/absenceSegments";
 import { addDays, formatDayMonth, formatTimeRange, nextWorkingDay } from "@/lib/dates";
-import type { AbsenceDto, AbsenceType } from "@/types/absence";
+import { ABSENCE_TYPE_LABEL, type AbsenceDto, type AbsenceType } from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
 import type { PersonDto } from "@/types/person";
 
@@ -37,12 +37,12 @@ export interface OffTodayEntry {
 
 // The list's sort order: time-based first (whoever's out for just part of the day is the
 // one worth knowing about soonest), then everyone off for the whole day, holiday before
-// personal reasons. Appointment is never actually whole-day (enforced server-side), so its
+// personal reasons. PartOfDay is never actually whole-day (enforced server-side), so its
 // entry here is unreachable in practice but keeps the map exhaustive.
 const HOLIDAY_CATEGORY = 1;
 const TIME_BASED_CATEGORY = 0;
 const WHOLE_DAY_CATEGORY: Record<AbsenceType, number> = {
-  Appointment: TIME_BASED_CATEGORY,
+  PartOfDay: TIME_BASED_CATEGORY,
   Vacation: 2,
   Other: 3,
 };
@@ -66,7 +66,7 @@ interface Reasons {
 // window. A second absence starting the day after the first ends is perfectly legal - the
 // server rejects overlapping absences, not adjacent ones - so without this the "back on"
 // date would announce a return that the next absence immediately cancels. Time-based
-// absences are left out on purpose: an appointment doesn't stop someone being back that
+// absences are left out on purpose: part of a day off doesn't stop someone being back that
 // day.
 function wholeDayAbsenceDates(
   absences: readonly AbsenceDto[],
@@ -151,7 +151,7 @@ function entryFor(
       kind: "absence",
       absenceType: earliest.type,
       partDay: true,
-      typeLabel: earliest.type,
+      typeLabel: ABSENCE_TYPE_LABEL[earliest.type],
       detail: ranges.map((a) => formatTimeRange(a.startTime, a.endTime)).join(", "),
     };
   } else if (holiday) {
@@ -171,7 +171,7 @@ function entryFor(
       kind: "absence",
       absenceType: absence.type,
       partDay: false,
-      typeLabel: absence.type,
+      typeLabel: ABSENCE_TYPE_LABEL[absence.type],
       detail: null,
     };
   }

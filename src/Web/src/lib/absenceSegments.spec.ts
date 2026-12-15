@@ -94,14 +94,14 @@ describe("segmentsForPerson", () => {
     ]);
   });
 
-  it("[UI-2] fills an Appointment as Appointment, part of the day", () => {
+  it("[UI-2] fills a PartOfDay as PartOfDay, part of the day", () => {
     const a = absence("2026-01-05", "2026-01-05", {
-      type: "Appointment",
+      type: "PartOfDay",
       startTime: "09:00:00",
       endTime: "10:00:00",
     });
     expect(segments(a)).toEqual([
-      { start: 4, end: 4, absences: [a], painted: true, type: "Appointment", partDay: true },
+      { start: 4, end: 4, absences: [a], painted: true, type: "PartOfDay", partDay: true },
     ]);
   });
 
@@ -135,24 +135,24 @@ describe("segmentsForPerson", () => {
 
   it("[UI-2] never joins time-based absences into a run: each day is its own, part of the day", () => {
     const a = absence("2026-01-05", "2026-01-05", {
-      type: "Appointment",
+      type: "PartOfDay",
       startTime: "09:00:00",
       endTime: "10:00:00",
     });
     const b = absence("2026-01-06", "2026-01-06", {
-      type: "Appointment",
+      type: "PartOfDay",
       startTime: "11:00:00",
       endTime: "12:00:00",
     });
     expect(segments(a, b).map((s) => [s.start, s.end, s.type, s.partDay, s.absences])).toEqual([
-      [4, 4, "Appointment", true, [a]],
-      [5, 5, "Appointment", true, [b]],
+      [4, 4, "PartOfDay", true, [a]],
+      [5, 5, "PartOfDay", true, [b]],
     ]);
   });
 
   it("[UI-2] stacks two time-based absences of different types into one segment, typed by the first", () => {
     const a = absence("2026-01-05", "2026-01-05", {
-      type: "Appointment",
+      type: "PartOfDay",
       startTime: "09:00:00",
       endTime: "10:00:00",
     });
@@ -162,7 +162,7 @@ describe("segmentsForPerson", () => {
       endTime: "15:00:00",
     });
     expect(segments(a, b)).toEqual([
-      { start: 4, end: 4, absences: [a, b], painted: true, type: "Appointment", partDay: true },
+      { start: 4, end: 4, absences: [a, b], painted: true, type: "PartOfDay", partDay: true },
     ]);
     // The first as given, not the earlier in the day or a fixed order of types.
     expect(segments(b, a)).toEqual([
@@ -272,7 +272,7 @@ function generateSegmentsCase(gen: Gen): SegmentsCase {
       timeBased ? startDate : addDays(startDate, gen.between(0, 12)),
       timeBased
         ? {
-            type: gen.pick(["Appointment", "Other"] as const),
+            type: gen.pick(["PartOfDay", "Other"] as const),
             startTime: "09:00:00",
             endTime: "10:00:00",
           }
@@ -404,8 +404,8 @@ describe("absenceTooltip", () => {
   const person = { id: 1, username: "jdoe", displayName: "Jane Doe", homeCity: null };
 
   it("[UI-3] lists every absence on the cell, time ranges labelled with the team's zone", () => {
-    const appointment = absence("2026-01-05", "2026-01-05", {
-      type: "Appointment",
+    const partOfDay = absence("2026-01-05", "2026-01-05", {
+      type: "PartOfDay",
       startTime: "09:00:00",
       endTime: "10:30:00",
     });
@@ -416,9 +416,9 @@ describe("absenceTooltip", () => {
       note: "Errand",
     });
 
-    expect(absenceTooltip(person, [appointment, other], false, "Europe/Zurich")).toBe(
+    expect(absenceTooltip(person, [partOfDay, other], false, "Europe/Zurich")).toBe(
       [
-        "Jane Doe — Appointment 09:00–10:30",
+        "Jane Doe — Part of the day 09:00–10:30",
         "Jane Doe — Other 14:00–15:00: Errand",
         "(times in Europe/Zurich)",
       ].join("\n"),

@@ -144,7 +144,7 @@ function absencesFor(people, year) {
   const plan = [
     ["Vacation", 8, 2, 7],
     ["Other", 18, 1, 3],
-    ["Appointment", 26, 1, 1],
+    ["PartOfDay", 26, 1, 1],
   ];
   for (const p of people)
     for (const [type, count, minD, maxD] of plan)
@@ -153,7 +153,7 @@ function absencesFor(people, year) {
         const len = minD + Math.floor(rnd() * (maxD - minD + 1));
         const end = new Date(start);
         end.setDate(end.getDate() + len - 1);
-        const timed = type === "Appointment";
+        const timed = type === "PartOfDay";
         absences.push({
           id: id++,
           personId: p.id,

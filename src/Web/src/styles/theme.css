@@ -44,7 +44,7 @@
   --color-holiday: light-dark(#f7dc8f, #5e4514);
   --color-absence-vacation: light-dark(#2f6fde, #5c9cfa);
   --color-absence-other: light-dark(#7a7a7a, #9a9a9a);
-  --color-absence-appointment: light-dark(#147a36, #6cc644);
+  --color-absence-part-of-day: light-dark(#147a36, #6cc644);
 
   /* Errors and success. error is tuned as text on the page and is too light in dark mode
      to carry white text, so count badges have a fill of their own. */

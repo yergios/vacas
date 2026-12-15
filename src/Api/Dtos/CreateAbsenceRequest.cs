@@ -23,11 +23,11 @@ public sealed record CreateAbsenceRequest(
                 "EndDate cannot be before StartDate.",
                 [nameof(EndDate)]);
 
-        // Appointment is always time-based. Other is whole-day by default but may become
+        // PartOfDay is always time-based. Other is whole-day by default but may become
         // time-based by supplying either time field; Vacation is never time-based,
         // whole-day absences only.
         var suppliedTime = StartTime is not null || EndTime is not null;
-        var isTimeBased = Type == AbsenceType.Appointment || (Type == AbsenceType.Other && suppliedTime);
+        var isTimeBased = Type == AbsenceType.PartOfDay || (Type == AbsenceType.Other && suppliedTime);
 
         if (isTimeBased)
         {
@@ -48,7 +48,7 @@ public sealed record CreateAbsenceRequest(
         else if (suppliedTime)
         {
             yield return new ValidationResult(
-                "StartTime and EndTime only apply to Appointment or a time-based Other absence.",
+                "StartTime and EndTime only apply to PartOfDay or a time-based Other absence.",
                 [nameof(StartTime), nameof(EndTime)]);
         }
     }

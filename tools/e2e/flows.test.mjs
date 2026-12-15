@@ -545,7 +545,7 @@ test(
     ];
     try {
       for (const times of seeded)
-        await addOwnAbsence({ startDate: iso, endDate: iso, type: "Appointment", ...times });
+        await addOwnAbsence({ startDate: iso, endDate: iso, type: "PartOfDay", ...times });
       await openCalendar();
       const day = await ownDayInView();
       assert.equal(day.iso, iso, "the calendar opened on another day");
@@ -588,7 +588,7 @@ test(
 
     await page.clickAt(day.x, day.y);
     await page.waitFor(modalOpen, { what: "the add absence dialog" });
-    await setValue("#absenceType", "Appointment");
+    await setValue("#absenceType", "PartOfDay");
     await page.waitFor(`document.querySelector("#apptStart")`, { what: "the time fields" });
     const { body: config } = await api(APP_URL, "api/config");
     const times = await accessibility(`[...document.querySelectorAll("#apptStart, #apptEnd")]`);
@@ -673,10 +673,10 @@ test(
     // Each type shows other fields: the dates, the checkbox that makes Other part of a day,
     // and the day and times.
     const checkbox = `!!document.querySelector("[aria-modal=true] [type=checkbox]")`;
-    for (const type of ["Vacation", "Other", "Appointment"]) {
+    for (const type of ["Vacation", "Other", "PartOfDay"]) {
       await setValue("#absenceType", type);
       await page.waitFor(
-        type === "Appointment"
+        type === "PartOfDay"
           ? `document.querySelector("#apptStart")`
           : `document.querySelector("#absenceStart") && ${checkbox} === ${type === "Other"}`,
         { what: `the fields for ${type}` },
@@ -1451,7 +1451,7 @@ test(
         await addOwnAbsence({
           startDate: hatched,
           endDate: hatched,
-          type: "Appointment",
+          type: "PartOfDay",
           startTime: "09:00:00",
           endTime: "10:00:00",
         }),
@@ -1473,9 +1473,9 @@ test(
       });
       try {
         assert.equal(await page.evaluate(`matchMedia("(forced-colors: active)").matches`), true);
-        const [vacation, appointment, holidayTint] = [
+        const [vacation, partOfDay, holidayTint] = [
           await tokenColor("absence-vacation"),
-          await tokenColor("absence-appointment"),
+          await tokenColor("absence-part-of-day"),
           await tokenColor("holiday"),
         ];
 
@@ -1484,7 +1484,7 @@ test(
         assert.ok(run.outline >= 1, "a whole-day run has no outline");
 
         const part = (await drawnOn(hatched)).run;
-        assert.ok(part?.backgroundImage.includes(appointment), "a hatched run lost its hatch");
+        assert.ok(part?.backgroundImage.includes(partOfDay), "a hatched run lost its hatch");
         assert.ok(part.outline >= 1, "a hatched run has no outline");
 
         const { column, mine } = await drawnOn(holiday);
@@ -1495,7 +1495,7 @@ test(
 
         // The legend's swatches, drawn by the same classes as the runs.
         const swatches = await page.evaluate(`[...document.querySelectorAll(
-          ":is(.absence-vacation, .absence-other, .absence-appointment, .absence-hatch, .bg-holiday):not(.calendar-row *, .calendar-body > *, [role=columnheader])"
+          ":is(.absence-vacation, .absence-other, .absence-part-of-day, .absence-hatch, .bg-holiday):not(.calendar-row *, .calendar-body > *, [role=columnheader])"
         )].map((e) => ({ classes: e.className, outline: getComputedStyle(e).outlineStyle,
           adjust: getComputedStyle(e).forcedColorAdjust }))`);
         assert.ok(swatches.length >= 5, "the legend's swatches are not there");
@@ -1549,15 +1549,34 @@ test(
   }),
 );
 
-/** The four kinds of absence the calendar tells apart, each on a date of `dates`: whether it
- * is drawn hatched, and the absence to add. */
+/** The four kinds of absence the calendar tells apart, each on a date of `dates`: the words
+ * that name its type, the color token it is drawn in, whether it is drawn hatched, and the
+ * absence to add. */
 function fourKinds(dates) {
   const hours = { startTime: "09:00:00", endTime: "10:30:00" };
   return [
-    { type: "Vacation", hatched: false, absence: { type: "Vacation" } },
-    { type: "Other", hatched: false, absence: { type: "Other" } },
-    { type: "Other", hatched: true, absence: { type: "Other", ...hours } },
-    { type: "Appointment", hatched: true, absence: { type: "Appointment", ...hours } },
+    {
+      type: "Vacation",
+      label: "Vacation",
+      token: "absence-vacation",
+      hatched: false,
+      absence: { type: "Vacation" },
+    },
+    { type: "Other", label: "Other", token: "absence-other", hatched: false, absence: { type: "Other" } },
+    {
+      type: "Other",
+      label: "Other",
+      token: "absence-other",
+      hatched: true,
+      absence: { type: "Other", ...hours },
+    },
+    {
+      type: "PartOfDay",
+      label: "Part of the day",
+      token: "absence-part-of-day",
+      hatched: true,
+      absence: { type: "PartOfDay", ...hours },
+    },
   ].map((kind, i) => ({
     ...kind,
     date: dates[i],
@@ -1596,10 +1615,10 @@ test(
       });
       for (const kind of kinds) {
         const { run } = await drawnOn(kind.date);
-        const color = await tokenColor(`absence-${kind.type.toLowerCase()}`);
+        const color = await tokenColor(kind.token);
         const what = `${kind.hatched ? "part-day" : "whole-day"} ${kind.type} on ${kind.date}`;
         assert.deepEqual(fillProblems(run, color, kind.hatched), [], what);
-        assert.match(run.label, new RegExp(`\\b${kind.type}\\b`), `${what}: the type is not in its name`);
+        assert.match(run.label, new RegExp(`\\b${kind.label}\\b`), `${what}: the type is not in its name`);
       }
     } finally {
       for (const id of seeded) await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
@@ -1643,7 +1662,7 @@ test(
       try {
         const swatches = await whosOffSwatches();
         assert.equal(swatches.length, 1, "entries in Off today");
-        const color = await tokenColor(`absence-${kind.type.toLowerCase()}`);
+        const color = await tokenColor(kind.token);
         const what = `${kind.hatched ? "part-day" : "whole-day"} ${kind.type}`;
         assert.deepEqual(fillProblems(swatches[0], color, kind.hatched), [], what);
       } finally {

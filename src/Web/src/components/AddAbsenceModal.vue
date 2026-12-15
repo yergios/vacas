@@ -55,9 +55,9 @@
            follows the two fields that decide it as they change. -->
       <div class="flex items-center gap-2">
         <select id="absenceType" v-model="type" class="field flex-1 min-w-0">
-          <option value="Vacation">Vacation</option>
-          <option value="Appointment">Appointment</option>
-          <option value="Other">Other</option>
+          <option v-for="t in ABSENCE_TYPES" :key="t" :value="t">
+            {{ ABSENCE_TYPE_LABEL[t] }}
+          </option>
         </select>
         <span
           class="shrink-0 w-6 h-6 rounded-control"
@@ -190,7 +190,13 @@ import AppAlert from "@/components/AppAlert.vue";
 import AppModal from "@/components/AppModal.vue";
 import { formatLongDate, formatTimeRange, toApiTime, toDisplayTime, today } from "@/lib/dates";
 import { useConfigStore } from "@/stores/config";
-import { ABSENCE_FILL_CLASS, type AbsenceDto, type AbsenceType } from "@/types/absence";
+import {
+  ABSENCE_FILL_CLASS,
+  ABSENCE_TYPES,
+  ABSENCE_TYPE_LABEL,
+  type AbsenceDto,
+  type AbsenceType,
+} from "@/types/absence";
 
 const props = withDefaults(
   defineProps<{
@@ -247,7 +253,7 @@ const modalTitle = computed(() => {
 const startDate = ref("");
 const endDate = ref("");
 const type = ref<AbsenceType>("Vacation");
-// Only meaningful while type is "Other": Appointment is always time-based and every other
+// Only meaningful while type is "Other": PartOfDay is always time-based and every other
 // type is never time-based, so neither needs this to decide anything.
 const otherIsTimeBased = ref(false);
 const note = ref("");
@@ -263,9 +269,9 @@ const deleting = ref(false);
 const deletingId = ref<number | null>(null);
 
 // Whether the day/time fields (rather than the start/end date fields) are the ones in
-// play right now: always for Appointment, and for Other only once the checkbox is on.
+// play right now: always for PartOfDay, and for Other only once the checkbox is on.
 const showTimeFields = computed(
-  () => type.value === "Appointment" || (type.value === "Other" && otherIsTimeBased.value),
+  () => type.value === "PartOfDay" || (type.value === "Other" && otherIsTimeBased.value),
 );
 
 // Re-seeds every form field from scratch, since editingAbsence can now change mid-lifecycle

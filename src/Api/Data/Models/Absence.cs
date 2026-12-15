@@ -4,7 +4,7 @@
 // health data under GDPR Article 9, which carries a materially higher bar than the rest
 // of what this app stores. Illness is recorded as Other, which says someone is away
 // without saying why. See docs/data-protection.md.
-public enum AbsenceType { Vacation, Other, Appointment }
+public enum AbsenceType { Vacation, Other, PartOfDay }
 
 public sealed class Absence
 {
@@ -19,7 +19,7 @@ public sealed class Absence
     public required AbsenceType Type { get; set; }
 
     // Set when this absence is time-based rather than whole-day: always for
-    // AbsenceType.Appointment, optionally for AbsenceType.Other. Plain wall-clock time,
+    // AbsenceType.PartOfDay, optionally for AbsenceType.Other. Plain wall-clock time,
     // never UTC and never converted per viewer: there's no zone attached, so there's
     // nothing to convert.
     public TimeOnly? StartTime { get; set; }

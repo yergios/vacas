@@ -87,7 +87,7 @@ public sealed class RemoveAbsenceApprovalsMigrationTests : IDisposable
         kept.PersonId.ShouldBe(1);
         kept.StartDate.ShouldBe(new DateOnly(2026, 6, 1));
         kept.EndDate.ShouldBe(new DateOnly(2026, 6, 1));
-        kept.Type.ShouldBe(AbsenceType.Appointment);
+        kept.Type.ShouldBe(AbsenceType.PartOfDay);
         kept.Note.ShouldBe("Dentist");
         kept.StartTime.ShouldBe(new TimeOnly(9, 0));
         kept.EndTime.ShouldBe(new TimeOnly(10, 30));

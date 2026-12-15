@@ -123,9 +123,9 @@ internal static class Program
         ["Dentist", "Doctor's appointment", "Car service", "Parent-teacher meeting", "Bank appointment"];
 
     // Three types, each with its own typical shape: vacations are multi-day blocks,
-    // parts of a day are single timed slots, "other" is a mix - it covers the short unplanned
-    // absences too, since there is no Sick type (see Api's AbsenceType). Totals to 52 rows
-    // per person, comfortably over the 50 minimum.
+    // parts of a day are single timed slots, "other" is one to three whole days - it covers
+    // the short unplanned absences too, since there is no Sick type (see Api's AbsenceType).
+    // Totals to 52 rows per person, comfortably over the 50 minimum.
     private static readonly (AbsenceType Type, int Count, int MinDays, int MaxDays)[] AbsencePlan =
     [
         (AbsenceType.Vacation, 8, 2, 7),
@@ -476,8 +476,8 @@ internal static class Program
             CreatedBy = person.Username,
         };
 
-        // Always timed for PartOfDay, sometimes timed for Other, never for Vacation.
-        if (type == AbsenceType.PartOfDay || (type == AbsenceType.Other && rng.Next(2) == 0))
+        // Timed exactly for PartOfDay, the one time-based type.
+        if (type == AbsenceType.PartOfDay)
         {
             var startTime = new TimeOnly(rng.Next(8, 17), 15 * rng.Next(4));
             absence.StartTime = startTime;

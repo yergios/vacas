@@ -29,7 +29,7 @@ public sealed class CreateAbsenceRequestTests
 
     [Fact]
     [Trait("Spec", "ABS-2")]
-    public void Validate_NotPartOfDayWithStartTimeSet_HasAnError()
+    public void Validate_VacationWithStartTimeSet_HasAnError()
     {
         var request = new CreateAbsenceRequest(
             new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 24), AbsenceType.Vacation, null,
@@ -83,13 +83,13 @@ public sealed class CreateAbsenceRequestTests
 
     [Fact]
     [Trait("Spec", "ABS-2")]
-    public void Validate_WellFormedTimeBasedOther_HasNoErrors()
+    public void Validate_OtherWithBothTimes_HasAnError()
     {
         var request = new CreateAbsenceRequest(
             new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 20), AbsenceType.Other, null,
             new TimeOnly(9, 0), new TimeOnly(10, 0));
 
-        Validate(request).ShouldBeEmpty();
+        Validate(request).ShouldNotBeEmpty();
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class CreateAbsenceRequestTests
 
     [Fact]
     [Trait("Spec", "ABS-2")]
-    public void Validate_TimeBasedOtherSpanningMoreThanOneDay_HasAnError()
+    public void Validate_OtherWithTimesSpanningMoreThanOneDay_HasAnError()
     {
         var request = new CreateAbsenceRequest(
             new DateOnly(2026, 8, 20), new DateOnly(2026, 8, 21), AbsenceType.Other, null,

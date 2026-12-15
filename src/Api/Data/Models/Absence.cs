@@ -18,8 +18,8 @@ public sealed class Absence
     public required DateOnly EndDate { get; set; }
     public required AbsenceType Type { get; set; }
 
-    // Set when this absence is time-based rather than whole-day: always for
-    // AbsenceType.PartOfDay, optionally for AbsenceType.Other. Plain wall-clock time,
+    // Set exactly when this absence is time-based rather than whole-day, which is when it
+    // is AbsenceType.PartOfDay. Plain wall-clock time,
     // never UTC and never converted per viewer: there's no zone attached, so there's
     // nothing to convert.
     public TimeOnly? StartTime { get; set; }

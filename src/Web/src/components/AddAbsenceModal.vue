@@ -51,8 +51,8 @@
         >Type<span class="required-mark" data-tooltip="Required">*</span></label
       >
       <!-- The swatch is how this absence will be drawn on the calendar: the type's color,
-           hatched once it takes part of a day. It is where the colors are learned, so it
-           follows the two fields that decide it as they change. -->
+           hatched for part of a day. It is where the colors are learned, so it follows the
+           type as it changes. -->
       <div class="flex items-center gap-2">
         <select id="absenceType" v-model="type" class="field flex-1 min-w-0">
           <option v-for="t in ABSENCE_TYPES" :key="t" :value="t">
@@ -64,13 +64,6 @@
           :class="[ABSENCE_FILL_CLASS[type], showTimeFields ? 'absence-hatch' : undefined]"
           aria-hidden="true"
         />
-      </div>
-
-      <div v-if="type === 'Other'">
-        <label class="inline-flex items-center gap-2 text-sm text-ink">
-          <input v-model="otherIsTimeBased" type="checkbox" class="rounded-control" />
-          Specific time instead of full days
-        </label>
       </div>
 
       <template v-if="!showTimeFields">
@@ -253,9 +246,6 @@ const modalTitle = computed(() => {
 const startDate = ref("");
 const endDate = ref("");
 const type = ref<AbsenceType>("Vacation");
-// Only meaningful while type is "Other": PartOfDay is always time-based and every other
-// type is never time-based, so neither needs this to decide anything.
-const otherIsTimeBased = ref(false);
 const note = ref("");
 const apptDate = ref("");
 const apptStartTime = ref("");
@@ -269,10 +259,8 @@ const deleting = ref(false);
 const deletingId = ref<number | null>(null);
 
 // Whether the day/time fields (rather than the start/end date fields) are the ones in
-// play right now: always for PartOfDay, and for Other only once the checkbox is on.
-const showTimeFields = computed(
-  () => type.value === "PartOfDay" || (type.value === "Other" && otherIsTimeBased.value),
-);
+// play right now: PartOfDay is the one time-based type (docs/decisions/0033).
+const showTimeFields = computed(() => type.value === "PartOfDay");
 
 // Re-seeds every form field from scratch, since editingAbsence can now change mid-lifecycle
 // (openForEdit/openForAdd below) instead of being fixed for the modal's whole lifetime.
@@ -281,7 +269,6 @@ function seedFormFrom(absence: AbsenceDto | null) {
   startDate.value = absence?.startDate ?? day;
   endDate.value = absence?.endDate ?? day;
   type.value = absence?.type ?? "Vacation";
-  otherIsTimeBased.value = absence?.type === "Other" && !!absence.startTime;
   note.value = absence?.note ?? "";
   apptDate.value = absence?.startDate ?? day;
   apptStartTime.value = toDisplayTime(absence?.startTime);
@@ -310,9 +297,9 @@ watch(startDate, (newStart) => {
 });
 
 // The whole-day and time-based fields are separate refs (see seedFormFrom), so switching
-// Type - or toggling "Specific time" on Other - would otherwise strand whatever day the
-// user already entered in the fields that just went hidden. Carrying it across keeps the
-// day the user picked instead of silently reverting to whatever seedFormFrom started with.
+// Type would otherwise strand whatever day the user already entered in the fields that
+// just went hidden. Carrying it across keeps the day the user picked instead of silently
+// reverting to whatever seedFormFrom started with.
 watch(showTimeFields, (nowTimeBased) => {
   if (nowTimeBased) {
     apptDate.value = startDate.value;

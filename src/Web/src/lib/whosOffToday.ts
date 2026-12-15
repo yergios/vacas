@@ -145,8 +145,8 @@ function entryFor(
   };
   if (earliest) {
     category = TIME_BASED_CATEGORY;
-    // Typed by the earliest: the stack is usually one type, and the times that follow
-    // are what tells several apart.
+    // Every time-based absence is a PartOfDay (docs/decisions/0033); the times that
+    // follow are what tell several apart.
     reason = {
       kind: "absence",
       absenceType: earliest.type,

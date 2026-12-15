@@ -571,36 +571,11 @@ public sealed class AbsenceServiceTests : SqliteTestBase
 
     [Fact]
     [Trait("Spec", "ABS-5")]
-    public async Task CreateAsync_TimeBasedOtherAndPartOfDaySameDay_BothSucceed()
-    {
-        var person = CreatePerson();
-
-        var partOfDay = await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
-        var timeBasedOther = await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Other, startTime: "13:00", endTime: "14:00"));
-
-        partOfDay.Id.ShouldNotBe(timeBasedOther.Id);
-    }
-
-    [Fact]
-    [Trait("Spec", "ABS-5")]
-    public async Task CreateAsync_TimeBasedOtherOnADayWithAnExistingVacation_Throws()
-    {
-        var person = CreatePerson();
-        await sut.CreateAsync(person, Request("2026-08-20", "2026-08-20"));
-
-        await Should.ThrowAsync<ConflictException>(() => sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Other, startTime: "09:00", endTime: "10:00")));
-    }
-
-    [Fact]
-    [Trait("Spec", "ABS-5")]
-    public async Task CreateAsync_WholeDayOtherOnADayWithAnExistingTimeBasedOther_Throws()
+    public async Task CreateAsync_WholeDayOtherOnADayWithAnExistingPartOfDay_Throws()
     {
         var person = CreatePerson();
         await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Other, startTime: "09:00", endTime: "10:00"));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
 
         await Should.ThrowAsync<ConflictException>(
             () => sut.CreateAsync(person, Request("2026-08-20", "2026-08-20", AbsenceType.Other)));
@@ -608,14 +583,15 @@ public sealed class AbsenceServiceTests : SqliteTestBase
 
     [Fact]
     [Trait("Spec", "ABS-10")]
-    public async Task GetStatsAsync_TimeBasedOther_DoesNotCountTowardOtherDays()
+    public async Task GetStatsAsync_PartOfDay_CountsTowardNeitherTotal()
     {
         var person = CreatePerson();
         await sut.CreateAsync(
-            person, Request("2026-08-20", "2026-08-20", AbsenceType.Other, startTime: "09:00", endTime: "10:00"));
+            person, Request("2026-08-20", "2026-08-20", AbsenceType.PartOfDay, startTime: "09:00", endTime: "10:00"));
 
         var stats = await sut.GetStatsAsync(person, 2026);
 
+        stats.VacationDays.ShouldBe(0);
         stats.OtherDays.ShouldBe(0);
     }
 }

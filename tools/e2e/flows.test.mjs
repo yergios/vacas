@@ -670,15 +670,16 @@ test(
       title: "Add absence",
       close: "Close",
     });
-    // Each type shows other fields: the dates, the checkbox that makes Other part of a day,
-    // and the day and times.
+    // Each type shows other fields: the dates for a whole day, the day and times for part of
+    // one. Part of the day is the only type with times, so nothing switches an Other to
+    // them (docs/decisions/0033).
     const checkbox = `!!document.querySelector("[aria-modal=true] [type=checkbox]")`;
     for (const type of ["Vacation", "Other", "PartOfDay"]) {
       await setValue("#absenceType", type);
+      const timed = type === "PartOfDay";
       await page.waitFor(
-        type === "PartOfDay"
-          ? `document.querySelector("#apptStart")`
-          : `document.querySelector("#absenceStart") && ${checkbox} === ${type === "Other"}`,
+        `!!document.querySelector("#apptStart") === ${timed} &&
+          !!document.querySelector("#absenceStart") === ${!timed} && !${checkbox}`,
         { what: `the fields for ${type}` },
       );
       await assertFieldsNamed("[aria-modal=true]", `the absence dialog, for ${type}`);
@@ -1498,7 +1499,7 @@ test(
           ":is(.absence-vacation, .absence-other, .absence-part-of-day, .absence-hatch, .bg-holiday):not(.calendar-row *, .calendar-body > *, [role=columnheader])"
         )].map((e) => ({ classes: e.className, outline: getComputedStyle(e).outlineStyle,
           adjust: getComputedStyle(e).forcedColorAdjust }))`);
-        assert.ok(swatches.length >= 5, "the legend's swatches are not there");
+        assert.ok(swatches.length >= 4, "the legend's swatches are not there");
         for (const { classes, outline, adjust } of swatches)
           assert.deepEqual({ outline, adjust }, { outline: "solid", adjust: "none" }, classes);
       } finally {
@@ -1549,10 +1550,10 @@ test(
   }),
 );
 
-/** The four kinds of absence the calendar tells apart, each on a date of `dates`: the words
+/** The three kinds of absence the calendar tells apart, each on a date of `dates`: the words
  * that name its type, the color token it is drawn in, whether it is drawn hatched, and the
  * absence to add. */
-function fourKinds(dates) {
+function threeKinds(dates) {
   const hours = { startTime: "09:00:00", endTime: "10:30:00" };
   return [
     {
@@ -1563,13 +1564,6 @@ function fourKinds(dates) {
       absence: { type: "Vacation" },
     },
     { type: "Other", label: "Other", token: "absence-other", hatched: false, absence: { type: "Other" } },
-    {
-      type: "Other",
-      label: "Other",
-      token: "absence-other",
-      hatched: true,
-      absence: { type: "Other", ...hours },
-    },
     {
       type: "PartOfDay",
       label: "Part of the day",
@@ -1605,12 +1599,12 @@ function fillProblems(drawn, color, hatched) {
 test(
   "[UI-2] each run is filled in its type's color, solid for a whole day, hatched for part of one",
   flow(async () => {
-    const kinds = fourKinds(spacedWeekdays(4));
+    const kinds = threeKinds(spacedWeekdays(3));
     const seeded = [];
     try {
       for (const kind of kinds) seeded.push(await addOwnAbsence(kind.absence));
       await openCalendar();
-      await page.waitFor(`document.querySelectorAll(".calendar-row [role=gridcell][class]").length >= 4`, {
+      await page.waitFor(`document.querySelectorAll(".calendar-row [role=gridcell][class]").length >= 3`, {
         what: "the seeded absences drawn",
       });
       for (const kind of kinds) {
@@ -1657,7 +1651,7 @@ test(
   flow(async () => {
     const today = isoOf(new Date());
     // One kind at a time: the list has each person once, and there is one of us.
-    for (const kind of fourKinds([today, today, today, today])) {
+    for (const kind of threeKinds([today, today, today])) {
       const id = await addOwnAbsence(kind.absence);
       try {
         const swatches = await whosOffSwatches();

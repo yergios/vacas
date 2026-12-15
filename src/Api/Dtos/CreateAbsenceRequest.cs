@@ -10,8 +10,8 @@ public sealed record CreateAbsenceRequest(
     [Required] AbsenceType Type,
     [MaxLength(500)] string? Note,
     // Not [Required] here since they're legitimately null for a whole-day absence.
-    // Whether they're required, forbidden, or optional depends on Type (and, for Other, on
-    // whether the caller supplied one), so that's enforced in Validate() below instead.
+    // Whether they're required or forbidden depends on Type, so that's enforced in
+    // Validate() below instead.
     TimeOnly? StartTime = null,
     TimeOnly? EndTime = null
 ) : IValidatableObject
@@ -23,13 +23,9 @@ public sealed record CreateAbsenceRequest(
                 "EndDate cannot be before StartDate.",
                 [nameof(EndDate)]);
 
-        // PartOfDay is always time-based. Other is whole-day by default but may become
-        // time-based by supplying either time field; Vacation is never time-based,
-        // whole-day absences only.
-        var suppliedTime = StartTime is not null || EndTime is not null;
-        var isTimeBased = Type == AbsenceType.PartOfDay || (Type == AbsenceType.Other && suppliedTime);
-
-        if (isTimeBased)
+        // PartOfDay is the one time-based type; Vacation and Other are whole days only, so
+        // part of a day is recorded one way (docs/decisions/0033).
+        if (Type == AbsenceType.PartOfDay)
         {
             if (StartDate != EndDate)
                 yield return new ValidationResult(
@@ -45,10 +41,10 @@ public sealed record CreateAbsenceRequest(
                     "EndTime must be after StartTime.",
                     [nameof(EndTime)]);
         }
-        else if (suppliedTime)
+        else if (StartTime is not null || EndTime is not null)
         {
             yield return new ValidationResult(
-                "StartTime and EndTime only apply to PartOfDay or a time-based Other absence.",
+                "StartTime and EndTime only apply to a PartOfDay absence.",
                 [nameof(StartTime), nameof(EndTime)]);
         }
     }

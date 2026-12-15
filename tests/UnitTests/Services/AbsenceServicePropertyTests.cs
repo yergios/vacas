@@ -34,7 +34,7 @@ public sealed class AbsenceServicePropertyTests : SqliteTestBase
     {
         var start = gen.Date(from, to);
         if (gen.Chance(0.3))
-            return new Span(start, start, gen.Pick([AbsenceType.PartOfDay, AbsenceType.Other]), TimeBased: true);
+            return new Span(start, start, AbsenceType.PartOfDay, TimeBased: true);
 
         return new Span(
             start, start.AddDays(gen.Between(0, 9)), gen.Pick([AbsenceType.Vacation, AbsenceType.Other]), TimeBased: false);

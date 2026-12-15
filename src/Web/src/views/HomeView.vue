@@ -189,19 +189,14 @@
           />
           <span>Bank holiday</span>
         </div>
-        <!-- A PartOfDay is always part of a day and a Vacation never is, so their
-             swatches are the hatched and the solid one. Other can be either, which is what
-             the last swatch is for: the hatch alone, in no type's color. -->
+        <!-- PartOfDay is the one type that is part of a day, so its swatch is the only
+             hatched one (docs/decisions/0033). -->
         <div v-for="type in ABSENCE_TYPES" :key="type" class="flex items-center gap-1.5">
           <span
             class="inline-flex shrink-0 w-4 h-4 rounded-control"
             :class="[ABSENCE_FILL_CLASS[type], type === 'PartOfDay' ? 'absence-hatch' : undefined]"
           />
           <span>{{ ABSENCE_TYPE_LABEL[type] }}</span>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <span class="inline-flex shrink-0 w-4 h-4 rounded-control absence-hatch" />
-          <span>Part of the day</span>
         </div>
       </div>
 

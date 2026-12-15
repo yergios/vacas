@@ -83,17 +83,6 @@ describe("segmentsForPerson", () => {
     ]);
   });
 
-  it("[UI-2] fills a time-based Other as Other, part of the day", () => {
-    const o = absence("2026-01-05", "2026-01-05", {
-      type: "Other",
-      startTime: "14:00:00",
-      endTime: "15:00:00",
-    });
-    expect(segments(o)).toEqual([
-      { start: 4, end: 4, absences: [o], painted: true, type: "Other", partDay: true },
-    ]);
-  });
-
   it("[UI-2] fills a PartOfDay as PartOfDay, part of the day", () => {
     const a = absence("2026-01-05", "2026-01-05", {
       type: "PartOfDay",
@@ -150,23 +139,22 @@ describe("segmentsForPerson", () => {
     ]);
   });
 
-  it("[UI-2] stacks two time-based absences of different types into one segment, typed by the first", () => {
+  it("[UI-2] stacks two time-based absences on one day into one segment, in the order given", () => {
     const a = absence("2026-01-05", "2026-01-05", {
       type: "PartOfDay",
       startTime: "09:00:00",
       endTime: "10:00:00",
     });
     const b = absence("2026-01-05", "2026-01-05", {
-      type: "Other",
+      type: "PartOfDay",
       startTime: "14:00:00",
       endTime: "15:00:00",
     });
     expect(segments(a, b)).toEqual([
       { start: 4, end: 4, absences: [a, b], painted: true, type: "PartOfDay", partDay: true },
     ]);
-    // The first as given, not the earlier in the day or a fixed order of types.
     expect(segments(b, a)).toEqual([
-      { start: 4, end: 4, absences: [b, a], painted: true, type: "Other", partDay: true },
+      { start: 4, end: 4, absences: [b, a], painted: true, type: "PartOfDay", partDay: true },
     ]);
   });
 
@@ -272,7 +260,7 @@ function generateSegmentsCase(gen: Gen): SegmentsCase {
       timeBased ? startDate : addDays(startDate, gen.between(0, 12)),
       timeBased
         ? {
-            type: gen.pick(["PartOfDay", "Other"] as const),
+            type: "PartOfDay" as const,
             startTime: "09:00:00",
             endTime: "10:00:00",
           }
@@ -409,17 +397,17 @@ describe("absenceTooltip", () => {
       startTime: "09:00:00",
       endTime: "10:30:00",
     });
-    const other = absence("2026-01-05", "2026-01-05", {
-      type: "Other",
+    const errand = absence("2026-01-05", "2026-01-05", {
+      type: "PartOfDay",
       startTime: "14:00:00",
       endTime: "15:00:00",
       note: "Errand",
     });
 
-    expect(absenceTooltip(person, [partOfDay, other], false, "Europe/Zurich")).toBe(
+    expect(absenceTooltip(person, [partOfDay, errand], false, "Europe/Zurich")).toBe(
       [
         "Jane Doe — Part of the day 09:00–10:30",
-        "Jane Doe — Other 14:00–15:00: Errand",
+        "Jane Doe — Part of the day 14:00–15:00: Errand",
         "(times in Europe/Zurich)",
       ].join("\n"),
     );

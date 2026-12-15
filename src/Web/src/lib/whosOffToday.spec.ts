@@ -205,20 +205,16 @@ describe("whosOffToday", () => {
     ]);
   });
 
-  it("[UI-5] gives a day of stacked time-based absences the type of the earliest", () => {
+  it("[UI-5] lists a day of stacked time-based absences earliest first", () => {
     // Given later, starting earlier: the time decides, not the order they arrive in.
-    const errand = absence(ana, TODAY, TODAY, {
-      type: "Other",
-      startTime: "08:00:00",
-      endTime: "08:30:00",
-    });
+    const errand = partOfDay(ana, TODAY, "08:00:00", "08:30:00");
     const [entry] = whosOffToday(TODAY, [ana], [partOfDay(ana, TODAY), errand], []);
 
     expect(entry).toMatchObject({
       kind: "absence",
-      absenceType: "Other",
+      absenceType: "PartOfDay",
       partDay: true,
-      typeLabel: "Other",
+      typeLabel: "Part of the day",
       detail: "08:00–08:30, 09:00–10:30",
     });
   });

@@ -71,10 +71,8 @@ export function dayIndexOf(days: readonly SegmentDay[]): Map<string, number> {
 
 // The absence a day is drawn as. A day holds at most one whole-day absence (mutual
 // exclusivity is enforced server-side), which then owns it. Otherwise it holds only
-// time-based ones, any number of which can stack, and the first entry owns it - the stack
-// is usually one type, and on the rare day it isn't (e.g. a PartOfDay and a time-based
-// Other), a cell 28 px wide has no room to show both: the tooltip is what disambiguates
-// the rest (docs/decisions/0023).
+// time-based ones, any number of which can stack, all PartOfDay (docs/decisions/0033), and
+// the first entry owns it: the tooltip lists every one of them.
 function ownerOf(dayAbsences: AbsenceDto[]): AbsenceDto {
   return dayAbsences.find((a) => !a.startTime) ?? dayAbsences[0]!;
 }

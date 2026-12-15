@@ -148,12 +148,14 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 
 ## ABS: Absences
 
-- **ABS-1** An absence must be one of `Vacation`, `Appointment`, `Other`. There must be no
-  type that names a health reason ([0007](docs/decisions/0007-no-special-category-data.md)). `[test]`
+- **ABS-1** An absence must be one of `Vacation`, `PartOfDay`, `Other`; the UI writes
+  `PartOfDay` as "Part of the day". There must be no type that names a health reason
+  ([0007](docs/decisions/0007-no-special-category-data.md)). `[test]`
 - **ABS-2** A whole-day absence spans `StartDate..EndDate` inclusive, with
   `EndDate >= StartDate`. A time-based absence is a single day with `StartTime < EndTime`.
-  `Appointment` is always time-based; `Other` is time-based exactly when a time is supplied;
-  `Vacation` is never time-based. Anything else is a 400. `[test]`
+  `PartOfDay` is always time-based; `Vacation` and `Other` never are
+  ([0033](docs/decisions/0033-part-of-the-day-replaces-appointment.md)). Anything else is a
+  400. `[test]`
 - **ABS-3** A note must be at most 500 characters. `[test]`
 - **ABS-4** A member must be able to create, update and delete only their own absences;
   acting on someone else's is a 403, and a missing absence is a 404. `[test]`
@@ -477,5 +479,4 @@ fails when a listed requirement gains a reference, so that list only shrinks.
    what `master` does once pending change specs are done.
 3. A decision with alternatives worth remembering also gets a decision record.
 
-Pending change specs, to be built in this order:
-[0012](docs/specs/0012-part-of-the-day.md).
+Pending change specs, to be built in this order: none.

@@ -38,9 +38,9 @@ it ([0014](decisions/0014-remove-absence-approvals.md)).
 **There is deliberately no "sick" type.** An absence's type is visible to everyone on the
 team, and "this person is ill" is health data — a special category under GDPR Article 9,
 with a materially higher bar than everything else here. The types are `Vacation`,
-`Appointment`, and `Other`; illness is recorded as `Other`, which says someone is away
-without saying why. Consequently **this app is not designed to store special-category
-data**, and you should keep it that way.
+Part of the day (`PartOfDay`), and `Other`; illness is recorded as `Other`, or as Part of
+the day for a few hours, and neither says why someone is away. Consequently **this app is
+not designed to store special-category data**, and you should keep it that way.
 
 The one place that guarantee can leak is the free-text **note**. It is the only field
 whose contents nobody can predict, and a person can type anything into it. Two things

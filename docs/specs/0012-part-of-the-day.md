@@ -1,6 +1,6 @@
 # 0012. "Part of the day" replaces Appointment, and Other is whole days only
 
-- Status: Draft
+- Status: Done
 - Date: 2026-12-15
 - Requirements added or changed: ABS-1 (the types), ABS-2 (only Part of the day is
   time-based). See [SPEC.md](../../SPEC.md).
@@ -90,10 +90,10 @@ touches notes is staged in a command of its own and carries the trailer it is gi
 
 ## Done when
 
-- **No `Appointment`** in `src/`, `tests/` or `tools/` outside existing migrations and the
-  test of the migration before this one:
+- **No `Appointment`** in `src/`, `tests/` or `tools/` outside existing migrations:
   `git grep -n -i appointment -- src tests tools ':!src/Api/Migrations'` finds only the
-  seed's notes and `RemoveAbsenceApprovalsMigrationTests`.
+  seed's notes, the comments that say what the type was called, and the migration test's
+  note on how the type was stored.
 - **An Other with a time is a 400**, and a test holds it.
 - **The migration** converts a time-based Other and leaves every other row as it was, and a
   test holds it.

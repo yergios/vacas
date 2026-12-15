@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/yergios/vacas/actions/workflows/ci.yml/badge.svg)](https://github.com/yergios/vacas/actions/workflows/ci.yml)
 
-A self-hostable calendar for coordinating international teams. Tracking vacations, appointments, and other absences on a shared, year-at-a-glance calendar with automatic public holiday syncing per region.
+A self-hostable calendar for coordinating international teams. Tracking vacations, parts of a day off, and other absences on a shared, year-at-a-glance calendar with automatic public holiday syncing per region.
 
 One container, one process, one SQLite file, signing in through your own OIDC provider.
 

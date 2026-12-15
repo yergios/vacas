@@ -15,10 +15,10 @@ Each row is a person, each column a day. Color and pattern tell you what's going
 
 - A **red outline** around a column marks today.
 - An **amber** column marks a public holiday for one of the regions the team is in. Hover a day to see which holiday(s) apply.
-- A colored block in someone's row is an absence, and its color is its type: **blue** for Vacation, **green** for Appointment, **gray** for Other.
-- A **solid** block is an absence for the whole day. A **hatched** one takes only part of the day: an appointment, or an Other with a start and end time.
+- A colored block in someone's row is an absence, and its color is its type: **blue** for Vacation, **green** for Part of the day, **gray** for Other.
+- A **solid** block is an absence for whole days: Vacation or Other. A **hatched** block is a Part of the day, with a start and end time.
 
-There are no letters in the blocks. The legend under the calendar shows each color and the hatching, and hovering a block says the type in words, with the times of anything that takes part of the day. When several part-day absences share a day, the block takes the color of the first one, and hovering lists them all.
+There are no letters in the blocks. The legend under the calendar shows each color and the hatching, and hovering a block says the type in words, with the times of anything that takes part of the day. When several parts of a day share a day, hovering lists them all.
 
 Use the **Sort** and **Filter** buttons above the grid to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2027, 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
 
@@ -30,7 +30,7 @@ Use the **Sort** and **Filter** buttons above the grid to reorder or narrow the 
 - Click one of your own absence blocks to edit its dates, type, or note — or to delete it, right from that same screen.
 - An absence is on the calendar the moment you save it. There's nothing to approve: this calendar is for coordinating, and leave entitlement is your HR system's job.
 - You can only add, edit, or delete absences for yourself. Everyone else's absences are visible but read-only.
-- Your **note is yours**. The team sees that you're off and whether it's vacation, an appointment, or other, but nobody else ever sees what you wrote — not on the calendar, not on the admin page, and not in the audit log. There is deliberately no "sick" type: why you're away is nobody's business, so if you're ill, use **Other**, and please keep health details out of the note.
+- Your **note is yours**. The team sees that you're off and whether it's vacation, part of the day, or other, but nobody else ever sees what you wrote — not on the calendar, not on the admin page, and not in the audit log. There is deliberately no "sick" type: why you're away is nobody's business, so if you're ill, use **Other** for whole days or **Part of the day** for a few hours, and please keep health details out of the note.
 
 ## Bank holidays
 

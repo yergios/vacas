@@ -887,7 +887,20 @@ test(
     await setValue("#adminUsername", "dialog-added");
     await setValue("#adminDisplayName", "Aaa Dialog Added");
     await focusOn("#adminDisplayName");
-    await press("Enter");
+    // Held in the network, so the dialog is seen to stay put through Escape while it saves:
+    // closed then, the page would never hear the save finish and never show the person.
+    await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/admin/people" }] });
+    try {
+      const paused = page.once("Fetch.requestPaused");
+      await press("Enter");
+      const { requestId } = await paused;
+      await press("Escape");
+      await settle(NOTHING_HAPPENED_MS);
+      assert.ok(await page.evaluate(modalOpen), "Escape closed the dialog while it saved");
+      await page.send("Fetch.continueRequest", { requestId });
+    } finally {
+      await page.send("Fetch.disable");
+    }
     await page.waitFor(modalClosed, { what: "the dialog to close on saving" });
     await page.waitFor(
       `[...document.querySelectorAll("main tbody td")].some((td) => td.textContent.trim() === "Aaa Dialog Added")`,
@@ -1355,6 +1368,19 @@ test(
       assert.equal(await page.evaluate(focused), searchPage.search, `Ctrl+K on ${searchPage.what}`);
     }
 
+    // An open floating panel goes with the focus, rather than float on over the page: the
+    // People page's region filter here, the calendar's Sort and Filter the same way.
+    await openSearchPage(searchPages[1]);
+    await page.click("#peopleRegionFilter");
+    await page.waitFor(`document.querySelector("#peopleRegionFilter[aria-expanded=true]")`, {
+      what: "the region filter's panel",
+    });
+    await pressCtrl("k");
+    assert.equal(await page.evaluate(focused), "peopleSearch", "Ctrl+K with the region panel open");
+    await page.waitFor(`document.querySelector("#peopleRegionFilter[aria-expanded=false]")`, {
+      what: "Ctrl+K to close the region filter's panel",
+    });
+
     // A dialog owns the keyboard: the shortcut leaves the focus in it.
     await openCalendar();
     await page.click("header button", { text: "+ Add absence" });
@@ -1371,7 +1397,7 @@ test(
 );
 
 test(
-  "[UI-17] Find me clears the search and the region filter, keeps the sort, and brings your own row into view",
+  "[UI-17] Find me clears the search and the region filter, keeps the sort, and brings your own row into view, also when pressed while the year loads",
   flow(async () => {
     // Enough people before "E2E Member" by name to put that row well below the grid's
     // first screen, sorted by name and filtered to a region nobody is in, both kept by the
@@ -1408,15 +1434,37 @@ test(
         "the sort",
       );
       // Inside the grid's scroller, below its sticky day header.
-      await page.waitFor(
-        `(() => {
-          const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
-          const grid = document.querySelector("[role=grid]").getBoundingClientRect();
-          const header = document.querySelector("[role=grid] [role=row]").getBoundingClientRect();
-          return mine.top >= header.bottom && mine.bottom <= grid.bottom;
-        })()`,
-        { what: "your own row in view" },
-      );
+      const rowInView = `(() => {
+        const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
+        const grid = document.querySelector("[role=grid]").getBoundingClientRect();
+        const header = document.querySelector("[role=grid] [role=row]").getBoundingClientRect();
+        return mine.top >= header.bottom && mine.bottom <= grid.bottom;
+      })()`;
+      await page.waitFor(rowInView, { what: "your own row in view" });
+
+      // Pressed while the year is still loading, with only the skeleton's rows to scroll,
+      // it scrolls once the rows are there. The year's absences are held in the network
+      // until then, and the cache that would paint them at once is emptied first.
+      await page.evaluate(`Object.keys(localStorage)
+        .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)}))
+        .forEach((k) => localStorage.removeItem(k))`);
+      await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/absences*" }] });
+      try {
+        const paused = page.once("Fetch.requestPaused");
+        await page.navigate(APP_URL.href);
+        const { requestId } = await paused;
+        await page.waitFor(
+          `[...document.querySelectorAll("main button")].some((b) => b.textContent.trim() === "Find me" && !b.disabled)`,
+          { what: "Find me enabled while the year loads" },
+        );
+        assert.ok(await page.evaluate(`!document.querySelector(".calendar-mine")`), "the year had loaded");
+        await page.click("main button", { text: "Find me" });
+        await page.send("Fetch.continueRequest", { requestId });
+      } finally {
+        await page.send("Fetch.disable");
+      }
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your own row once loaded" });
+      await page.waitFor(rowInView, { what: "your own row in view once loaded" });
     } finally {
       await page.evaluate(`localStorage.removeItem(${JSON.stringify(sortKey)});
         localStorage.removeItem(${JSON.stringify(filterKey)})`);

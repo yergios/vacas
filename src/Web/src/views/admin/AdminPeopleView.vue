@@ -14,9 +14,11 @@
             class="w-56"
             label="Search people"
             placeholder="Search by name…"
+            @shortcut="regionFilterSelect?.close()"
           />
           <RegionFilterSelect
             id="peopleRegionFilter"
+            ref="regionFilterSelect"
             v-model="regionFilter"
             :groups="regionGroups"
           />
@@ -226,6 +228,9 @@ const isLatestPageLoad = useStaleGuard();
 // slicing whatever 25 rows happened to load. See PersonService.GetPageAsync.
 const search = ref("");
 const regionFilter = ref<string[]>([]);
+// Held so the search shortcut can close its panel: one left open would float over the page
+// with the focus gone, as on the calendar.
+const regionFilterSelect = ref<InstanceType<typeof RegionFilterSelect> | null>(null);
 const sortBy = ref<PeopleSortColumn>("name");
 const descending = ref(false);
 const STATS_SORT_COLUMNS: PeopleSortColumn[] = ["vacation", "other"];

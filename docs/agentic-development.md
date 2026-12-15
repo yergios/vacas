@@ -251,6 +251,27 @@ showed its Profile link only once one existed. The owner's decisions are
 restore began failing on a .NET advisory published that day against a transitive package;
 it is pinned (`550a209`), as the SQLite build already was.
 
+### Flows that only took the quick path
+
+Change spec 0013 was built and reviewed in one session, with `/code-review` in place of a
+fresh reviewer, and every new flow passed. The review found three defects that none of
+them could reach, because each flow did its steps one after another with nothing in
+flight:
+
+- **"Find me" pressed while a year loads** set the scroll against the skeleton's one screen
+  of rows, which the browser clamped near the top, and nothing scrolled again once the rows
+  arrived.
+- **Escape while the person dialog saved** unmounted it, and Vue drops an event emitted from
+  an unmounted component, so the save landed and the table never reloaded.
+- **Ctrl+K on the People page** left an open region panel floating with its focus gone. The
+  calendar closed its panels; the shared component left that to each page, and the second
+  page did not.
+
+Each is now a flow that was seen to fail with its fix reverted: the first two hold a request
+in the network with the DevTools `Fetch` domain, so the step under test happens while it is
+in flight. Holding the request is what makes them deterministic, where a slowed network
+would race.
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

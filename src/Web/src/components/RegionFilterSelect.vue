@@ -117,6 +117,9 @@ function close() {
 
 onUnmounted(close);
 
+// So a page can take the panel down when its search shortcut moves the focus away from it.
+defineExpose({ close });
+
 function onPointerDown(event: MouseEvent) {
   const target = event.target as Node;
   if (root.value?.contains(target) || panel.value?.contains(target)) return;

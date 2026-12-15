@@ -1,5 +1,5 @@
 <template>
-  <AppModal :title="isEditing ? 'Edit person' : 'Add person'" @close="$emit('close')">
+  <AppModal :title="isEditing ? 'Edit person' : 'Add person'" @close="close">
     <div class="form-grid">
       <!-- Only on create: an update takes the display name and the region alone. -->
       <template v-if="!isEditing">
@@ -52,7 +52,7 @@
         {{ error }}
       </AppAlert>
       <div class="form-actions">
-        <button type="button" class="btn" @click="$emit('close')">Cancel</button>
+        <button type="button" class="btn" :disabled="submitting" @click="close">Cancel</button>
         <!-- Wrapper carries the tooltip: a disabled button fires no pointer events, so the
              explanation of why it's disabled would never be readable on the button itself. -->
         <span
@@ -113,6 +113,13 @@ const canSubmit = computed(() => {
   if (!form.displayName.trim()) return false;
   return isEditing.value || form.username.trim().length > 0;
 });
+
+// Not while a save is in flight: the dialog would unmount, and Vue drops an event emitted
+// from an unmounted component, so the page would never hear of the save and never reload
+// the person it added or changed.
+function close() {
+  if (!submitting.value) emit("close");
+}
 
 async function submit() {
   if (!canSubmit.value) return;

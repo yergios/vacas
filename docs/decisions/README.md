@@ -38,5 +38,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [31](0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md) | One toolbar row, the app icon in the header, and a shorter footer | 2026-12-15 | Accepted |
 | [32](0032-after-the-review-of-change-spec-0011.md) | A requirement for the footer, and the changelog, after the review of change spec 0011 | 2026-12-15 | Accepted |
 | [33](0033-part-of-the-day-replaces-appointment.md) | "Part of the day" replaces Appointment, and Other is whole days only | 2026-12-15 | Accepted |
+| [34](0034-one-search-box-find-me-and-the-person-dialog.md) | One search box everywhere, "Find me", and the person form in a dialog | 2026-12-15 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

@@ -18,7 +18,14 @@
            longer than the caller's width, in either face, is cut with an ellipsis rather
            than spilling out, and the caller then gives it in full as the tooltip
            (docs/decisions/0029). -->
-      <span class="truncate">{{ label }}</span>
+      <!-- The caller's icon, if any, is drawn before the label and never shrinks, so a long
+           label is what gets cut. It is decoration: the label alone names the button. -->
+      <span class="flex items-center gap-2 min-w-0">
+        <span v-if="$slots.icon" class="flex shrink-0 text-secondary" aria-hidden="true">
+          <slot name="icon" />
+        </span>
+        <span class="truncate">{{ label }}</span>
+      </span>
       <svg
         class="w-4 h-4 text-secondary shrink-0"
         viewBox="0 0 24 24"

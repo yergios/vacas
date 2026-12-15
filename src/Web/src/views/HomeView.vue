@@ -33,11 +33,11 @@
 
                Both are as wide as the search box, one width for the three
                (docs/decisions/0029), which leaves room for the right group beside them from a
-               1366 px window up (docs/decisions/0031). Every label fits in Source Sans 3.
-               Under DejaVu Sans, the widest fallback the checks meet, Sort's longest option
-               is cut, and Filter is with a hundred regions in either face, so each says it
-               all in its tooltip. The width is still fixed, so the web font's arrival moves
-               nothing after them (UI-13). -->
+               1366 px window up (docs/decisions/0031). Each carries an icon before its label,
+               which leaves Sort's longest option cut in either face (docs/decisions/0034),
+               and Filter is with a hundred regions, so each says it all in its tooltip. Every
+               other label fits in Source Sans 3. The width is still fixed, so the web font's
+               arrival moves nothing after them (UI-13). -->
           <PopoverButton
             ref="sortPopover"
             class="w-66"
@@ -46,6 +46,19 @@
             data-perf="sort"
             :min-width="230"
           >
+            <template #icon>
+              <svg
+                class="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" />
+              </svg>
+            </template>
             <button
               v-for="option in SORT_OPTIONS"
               :key="option.value"
@@ -68,6 +81,19 @@
             data-perf="filter"
             :min-width="260"
           >
+            <template #icon>
+              <svg
+                class="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+              </svg>
+            </template>
             <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border">
               <span class="text-xs font-semibold text-secondary">Year</span>
               <YearPicker v-model="year">

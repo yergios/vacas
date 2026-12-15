@@ -1293,8 +1293,12 @@ test(
   }),
 );
 
+/** The one Sort label too long for its button in the web font (docs/decisions/0034). Any
+ * other label that is cut there fails. */
+const SORT_CUT_IN_WEB_FONT = "Off today first, then name";
+
 test(
-  "[UI-13] the Sort and Filter buttons say what they are set to; every label fits in the web font, and Sort's in its tooltip",
+  "[UI-13] the Sort and Filter buttons say what they are set to; every label but Sort's longest fits in the web font, and Sort's is in its tooltip",
   flow(async () => {
     await openCalendar();
     const sortButton = `[data-perf="sort"] > button`;
@@ -1322,11 +1326,16 @@ test(
         what: `the Sort button to say "Sort: ${label}"`,
       });
       // Sort is as wide as the search box and Filter (docs/decisions/0029), which its
-      // longest option outruns in DejaVu Sans, CI's fallback: there it may be cut, and its
+      // longest option outruns in DejaVu Sans, CI's fallback, and in the web font too since
+      // the button carries an icon (docs/decisions/0034): there it may be cut, and its
       // tooltip is where it is read in full. Nothing else may be.
       assert.equal(await page.evaluate(sortTooltip), `Sort: ${label}`, "the Sort button's tooltip");
       const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
-      assert.deepEqual(overflowing(webFont), [], `with "Sort: ${label}", in the web font`);
+      assert.deepEqual(
+        overflowing(webFont).filter((name) => name !== `Sort: ${SORT_CUT_IN_WEB_FONT}`),
+        [],
+        `with "Sort: ${label}", in the web font`,
+      );
       assert.deepEqual(
         overflowing(fallback).filter((name) => name !== `Sort: ${label}`),
         [],

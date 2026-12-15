@@ -2,6 +2,8 @@
 
 - Status: Accepted (implementation in [change spec 0013](../specs/0013-search-find-me-person-dialog.md))
 - Date: 2026-12-15
+- Amends: [0029](0029-light-and-dark-chosen-on-the-profile.md) (Sort's longest label is cut in
+  the web font too)
 
 ## Context
 
@@ -28,6 +30,10 @@ to add an absence and a bank holiday, with the shortcut in each button's tooltip
 - **Adding and editing a person is a dialog**, opened by "+ Add person" in the table's
   toolbar row and by a row's Edit. The table takes the page's whole width.
 - **No Ctrl+A or Ctrl+B.** The Add buttons get no shortcut and no shortcut tooltip.
+- **Icons in Sort and Filter**, before the label: up and down arrows, and a funnel. The icon
+  takes 24 px of the 264 px, and Sort's longest label, "Sort: Off today first, then name",
+  is then 5 px too long in the web font. It is cut there as it already was in the fallback
+  face, and its tooltip gives it in full (owner, 2026-12-15). Every other label still fits.
 
 ## Alternatives considered
 
@@ -41,6 +47,13 @@ to add an absence and a bank holiday, with the shortcut in each button's tooltip
 - **Only adding a person in a dialog, editing still beside the table.** The scroll bar would
   still cover the form while editing, and one form would be in two places. Declined by the
   owner.
+- **Dropping "Sort: " from Sort's label**, since the icon says what the button is. Every
+  label would fit, but the words would no longer say what the button is to someone who
+  does not read the icon. Declined by the owner.
+- **Widening search, Sort and Filter** to about 272 px. It amends 0029 and 0031's width
+  budget for a 5 px shortfall. Declined by the owner.
+- **A smaller icon and gap.** It fits by about a pixel, so the next label change breaks it.
+  Declined by the owner.
 
 ## Consequences
 

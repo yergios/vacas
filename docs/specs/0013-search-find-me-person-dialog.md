@@ -52,7 +52,9 @@ bar.
   like the magnifier, both `aria-hidden`, so the buttons' names do not change.
 - **The test.** UI-13's flows on Sort's and Filter's labels still pass: every label fits in
   the web font at 264 px. If one no longer fits, stop and report it rather than widening
-  anything.
+  anything. Reported: Sort's "Off today first, then name" was 5 px too long, and the owner
+  chose to let it be cut in the web font as in the fallback face (0034). The flow allows that
+  one label, and no other, to be cut.
 
 ### C. "Find me" (`HomeView.vue`, `CalendarGrid.vue`, UI-17)
 

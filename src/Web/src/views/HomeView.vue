@@ -2,18 +2,18 @@
   <div
     class="w-[min(100vw,1920px)] ml-[calc(50%-min(50vw,960px))] px-6 h-full flex flex-col gap-4 min-h-0"
   >
-    <!-- The calendar's toolbar. It is a band of chrome as wide as the window, drawn straight
-         under the app header's band so the two read as one: the negative margin takes back
-         the padding AppLayout puts above every page, and the width and left margin step
-         out of this page's column. The inner row holds the controls to the header's own
-         width and padding. -->
-    <header class="-mt-8 w-screen ml-[calc(50%-50vw)] bg-chrome border-b border-border">
-      <!-- Two groups at the row's two ends: what changes the grid at the left, and what
-           opens a dialog at the right. All six fit one row from a 1366 px window up
-           (docs/decisions/0031). Below that the row wraps. The right group is one item of
-           that wrapping row, so it moves to the next line whole rather than one button at a
-           time, and its auto margin keeps it at the right. -->
-      <div class="max-w-[1920px] mx-auto px-6 py-2 flex items-center gap-3 flex-wrap">
+    <!-- The calendar's toolbar: a row on the page, on its own background like the grid under
+         it, no longer a band of the header's gray (docs/decisions/0035). The negative margin
+         takes back half the padding AppLayout puts above every page, so the row is as far
+         under the header as the grid is under the row.
+
+         Two groups at the row's two ends: what changes the grid at the left, and what opens
+         a dialog at the right. All six fit one row from a 1366 px window up
+         (docs/decisions/0031). The right group is one item of the row, so if the row ever
+         wraps it moves to the next line whole rather than one button at a time, and its
+         auto margin keeps it at the right. -->
+    <header class="-mt-4">
+      <div class="flex items-center gap-3 flex-wrap">
         <!-- Everything that changes what the grid shows, or in what order. Only the search
              box is always out: sort and filter each sit behind a button that says, in
              words, what it is set to, since a filter you can't see is otherwise a filter
@@ -193,6 +193,8 @@
         </div>
       </div>
 
+      <!-- One fixed width for the pair, as wide as "Go to today" needs, so neither moves the
+           other when the web font arrives (docs/decisions/0035). -->
       <div class="flex items-center gap-2">
         <!-- Wrapper carries the tooltip, as the Add buttons' do: a disabled button fires no
              pointer events. -->
@@ -200,11 +202,11 @@
           class="inline-flex"
           :data-tooltip="!personStore.person ? 'Set up your profile first!' : undefined"
         >
-          <button type="button" class="btn" :disabled="!personStore.person" @click="findMe">
+          <button type="button" class="btn w-30" :disabled="!personStore.person" @click="findMe">
             Find me
           </button>
         </span>
-        <button type="button" class="btn" @click="goToToday">Go to today</button>
+        <button type="button" class="btn w-30" @click="goToToday">Go to today</button>
       </div>
     </div>
 

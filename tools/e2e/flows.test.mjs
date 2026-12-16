@@ -1253,9 +1253,16 @@ const pageEdges = `(() => {
 // Below 1920 px the page is the window's width; above, each part is held to 1920 px, with its
 // side padding inside that limit (docs/decisions/0030).
 test(
-  "[UI-13] the calendar, its legend and its toolbar start where the header and the footer do, at 1440 px and at 2400 px",
+  "[UI-13] the calendar, its legend and its toolbar start where the header and the footer do, at 1440 px and at 2400 px, and the toolbar is on the page's own background",
   flow(async () => {
     await openCalendar();
+    // A row on the page like the grid under it, not a band of the header's gray
+    // (docs/decisions/0035).
+    assert.equal(
+      await page.evaluate(`getComputedStyle(document.querySelector("main header")).backgroundColor`),
+      "rgba(0, 0, 0, 0)",
+      "the toolbar's background",
+    );
     const [width, height] = await page.evaluate(`[innerWidth, innerHeight]`);
     try {
       for (const at of [1440, 2400]) {
@@ -1398,7 +1405,7 @@ test(
 );
 
 test(
-  "[UI-17] Find me clears the search and the region filter, keeps the sort, and brings your own row into view, also when pressed while the year loads",
+  "[UI-17] Find me is as wide as Go to today, clears the search and the region filter, keeps the sort, and brings your own row into view, also when pressed while the year loads",
   flow(async () => {
     // Enough people before "E2E Member" by name to put that row well below the grid's
     // first screen, sorted by name and filtered to a region nobody is in, both kept by the
@@ -1421,6 +1428,12 @@ test(
       await page.navigate(APP_URL.href);
       const filterLabel = `document.querySelector('[data-perf="filter"] > button')?.textContent.trim()`;
       await page.waitFor(`${filterLabel} === "Filter: 1 region"`, { what: "the region filter" });
+      // One fixed width for the pair, so neither moves the other when the web font arrives
+      // (docs/decisions/0035).
+      const widths = await page.evaluate(`["Find me", "Go to today"].map((name) =>
+        [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === name)
+          .getBoundingClientRect().width)`);
+      assert.equal(widths[0], widths[1], `Find me ${widths[0]} px wide, Go to today ${widths[1]} px`);
       await focusOn("#personSearch");
       await page.send("Input.insertText", { text: "Filler" });
       await page.waitFor(`!document.querySelector(".calendar-mine")`, { what: "your row hidden" });

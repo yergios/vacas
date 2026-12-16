@@ -25,7 +25,7 @@
     <!-- Its own scroll region, not the page as a whole: the app shell is a fixed
          viewport height (see AppLayout), so a section taller than the screen needs
          somewhere to scroll rather than just getting clipped. -->
-    <div class="flex-1 min-w-0 min-h-0 overflow-y-auto">
+    <div class="admin-scroll flex-1 min-w-0 min-h-0 overflow-y-auto">
       <RouterView />
     </div>
   </div>
@@ -52,3 +52,19 @@ function isActive(path: string): boolean {
   return route.path === `/admin/${path}`;
 }
 </script>
+
+<style scoped>
+/* The region reaches past the page's padding, out to the window's right edge and up and down
+   to the header and the footer, so its scroll bar is where the window's own would be and
+   never sits on the section's content (docs/decisions/0035). Its padding takes the same
+   room back, so the content stays where the page put it. The lengths are AppLayout's: its
+   1920 px limit and its 2rem above and below, and this layout's own 1.5rem at the side. As
+   a stretched flex item, the region grows by its negative block margins. */
+.admin-scroll {
+  --to-window-edge: calc(1.5rem + max(0px, (100vw - 1920px) / 2));
+  margin-block: -2rem;
+  margin-right: calc(-1 * var(--to-window-edge));
+  padding-block: 2rem;
+  padding-right: var(--to-window-edge);
+}
+</style>

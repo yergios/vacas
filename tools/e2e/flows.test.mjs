@@ -1925,6 +1925,46 @@ test(
   }),
 );
 
+// The section's scroll region runs to the window's right edge and from the header to the
+// footer, so its scroll bar is where the window's own would be, while its content stays
+// inside the page's padding: 24 px, and above 1920 px also the margin that holds the page to
+// 1920 px (docs/decisions/0035).
+test(
+  "[UI-20] an admin section scrolls in one region whose scroll bar is at the window's right edge, from the header to the footer, with its content inside the page's padding",
+  flow(async () => {
+    await page.navigate(new URL("admin/people", APP_URL).href);
+    await page.waitFor(`document.querySelector("main .list-table")`, { what: "the people table" });
+    const [width, height] = await page.evaluate(`[innerWidth, innerHeight]`);
+    try {
+      for (const at of [1920, 2400]) {
+        await page.send("Emulation.setDeviceMetricsOverride", { width: at, height, deviceScaleFactor: 1, mobile: false });
+        await page.frames(2);
+        const edges = await page.evaluate(`(() => {
+          let region = document.querySelector("#peopleSearch");
+          while (region && getComputedStyle(region).overflowY !== "auto") region = region.parentElement;
+          const r = region.getBoundingClientRect();
+          return {
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+            content: document.querySelector("main .list-table").getBoundingClientRect().right,
+          };
+        })()`);
+        const header = await page.evaluate(`document.querySelector("header").getBoundingClientRect().bottom`);
+        const footer = await page.evaluate(`document.querySelector("footer").getBoundingClientRect().top`);
+        const margin = Math.max(0, (at - 1920) / 2) + 24;
+        assert.deepEqual(
+          edges,
+          { right: at, top: header, bottom: footer, content: at - margin },
+          `the scroll region and the table's right edge at ${at} px`,
+        );
+      }
+    } finally {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    }
+  }),
+);
+
 // No requirement names the source list's current item yet: this holds what the review of
 // change spec 0009 found broken, until one does.
 test(

@@ -7,9 +7,10 @@
 
        The caller sets the width on this wrapper, and the input fills it. A caller may make it
        as narrow as a control is tall (docs/decisions/0035): this wrapper is a container, and
-       below 6rem the magnifier is centered, and the input loses its padding, which would
-       otherwise hold it wider than the box, and its placeholder, the shortcut hint with it.
-       The calendar never shrinks a box holding a query, so no typed text is lost to it. -->
+       below 6rem the magnifier is centered and the shortcut hint goes. The input's padding
+       then fills it all but its border, which leaves its text no room: no placeholder is
+       drawn, and its own padding no longer holds it wider than the box. The calendar never
+       shrinks a box holding a query, so no typed text is lost to it. -->
   <div
     class="group relative @container"
     :data-tooltip="tooltip ? `${label} (${SHORTCUT})` : undefined"
@@ -23,7 +24,7 @@
       type="search"
       :aria-label="label"
       :placeholder="placeholder"
-      class="field w-full pl-9 pr-12 @max-[6rem]:px-0 @max-[6rem]:placeholder:text-transparent transition-[background-color] duration-150 group-hover:bg-surface"
+      class="field w-full pl-9 pr-12 @max-[6rem]:pr-0 @max-[6rem]:pl-[calc(var(--control-h)-2px)] transition-[background-color] duration-150 group-hover:bg-surface"
       @keydown.escape="query = ''"
     />
     <svg

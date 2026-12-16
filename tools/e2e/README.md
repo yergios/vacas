@@ -7,8 +7,8 @@ an open region list closing only the list, where a confirmation's focus starts, 
 in the dialogs, the profile and the admin pages having a name, a required one's mark
 included, what a member with and without permissions is offered, choosing light or dark
 against either system mode, the header and toolbar holding still as the web font arrives,
-before a profile is set up and after, and the light and dark choice fitting its labels in
-either face, the app's icon before the deployment's name in the header, at its size in
+before a profile is set up and after, and the light and dark choice holding still in
+either face and fitting its labels in the web font, the app's icon before the deployment's name in the header, at its size in
 either face and at the address `appUrl()` gives it under the base, the toolbar's three
 controls at one width, its six on one row at 1366 px, and its right group wrapping whole to
 a second row at 1280 px, form labels level with their fields, focus drawn at once, each

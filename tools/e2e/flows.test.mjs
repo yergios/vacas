@@ -1101,14 +1101,15 @@ async function inBothFaces(fn) {
 const overflowing = (controls) => controls.filter((c) => c.overflowing).map((c) => c.name);
 
 /** Measures the controls `controls` finds (the header's and the toolbar's unless told
- * otherwise) in both faces, asserts that none moves, changes width or overflows, and returns
- * the names of those measured. */
+ * otherwise) in both faces, asserts that none moves or changes width, and that none
+ * overflows in the web font, and returns the names of those measured. A label cut in the
+ * fallback face is cut only until the web font arrives, which the owner accepts
+ * (docs/decisions/0035), so that face is not asked about fit. */
 async function assertHoldsStill(controls = headerControls) {
   const { webFont, fallback } = await inBothFaces(() => page.evaluate(controls));
   const boxes = (controls) => controls.map(({ name, left, width }) => ({ name, left, width }));
   assert.deepEqual(boxes(fallback), boxes(webFont));
   assert.deepEqual(overflowing(webFont), [], "labels that do not fit in the web font");
-  assert.deepEqual(overflowing(fallback), [], "labels that do not fit in the fallback face");
   return webFont.map((c) => c.name);
 }
 
@@ -1222,7 +1223,7 @@ test(
 // The light and dark choice has a fixed width, as it had in the header before it moved to the
 // profile page (docs/decisions/0029), so it is measured as the header is, in both faces.
 test(
-  "[UI-13] on the profile page, the light and dark choice fits its labels in either face, and the form's labels are level with fields that focus at once",
+  "[UI-13] on the profile page, the light and dark choice holds still in either face and fits its labels in the web font, and the form's labels are level with fields that focus at once",
   flow(async () => {
     await openProfile();
     await page.waitFor(`document.querySelector("main #homeRegion")`, { what: "the profile form" });
@@ -1506,20 +1507,15 @@ test(
         what: `the Sort button to say "Sort: ${label}"`,
       });
       // Sort is as wide as the search box and Filter (docs/decisions/0029), which its
-      // longest option outruns in DejaVu Sans, CI's fallback, and in the web font too since
-      // the button carries an icon (docs/decisions/0034): there it may be cut, and its
-      // tooltip is where it is read in full. Nothing else may be.
+      // longest option outruns in the web font since the button carries an icon
+      // (docs/decisions/0034): it may be cut, and its tooltip is where it is read in full.
+      // Nothing else may be. The fallback face is not asked (docs/decisions/0035).
       assert.equal(await page.evaluate(sortTooltip), `Sort: ${label}`, "the Sort button's tooltip");
-      const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
+      const { webFont } = await inBothFaces(() => page.evaluate(headerControls));
       assert.deepEqual(
         overflowing(webFont).filter((name) => name !== `Sort: ${SORT_CUT_IN_WEB_FONT}`),
         [],
         `with "Sort: ${label}", in the web font`,
-      );
-      assert.deepEqual(
-        overflowing(fallback).filter((name) => name !== `Sort: ${label}`),
-        [],
-        `with "Sort: ${label}", in the fallback face`,
       );
     }
     // Back to what it was, which the browser keeps for the flows after this one.
@@ -1542,8 +1538,8 @@ test(
       await page.waitFor(`${filterLabel} === "Filter: ${next}, 12 regions"`, {
         what: "the year and the region count on Filter",
       });
-      const { webFont, fallback } = await inBothFaces(() => page.evaluate(headerControls));
-      assert.deepEqual([...overflowing(webFont), ...overflowing(fallback)], [], `with "Filter: ${next}, 12 regions"`);
+      const { webFont } = await inBothFaces(() => page.evaluate(headerControls));
+      assert.deepEqual(overflowing(webFont), [], `with "Filter: ${next}, 12 regions"`);
     } finally {
       await page.evaluate(`localStorage.removeItem(${JSON.stringify(filterKey)})`);
     }

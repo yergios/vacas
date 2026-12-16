@@ -379,6 +379,12 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   filter, keep the sort and the year, and scroll the grid so the member's own row is in view.
   Without a profile it must be disabled, saying why
   ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)). `[test]`
+- **UI-18** Below a 1366 px window, the calendar's search box, Sort and Filter must shrink to
+  their icons, keeping the toolbar on one row while it fits. Each must take its full width
+  back while it has the focus or its panel is open, and the search box also while it holds
+  text. Shrunk, Sort and Filter must mark a setting away from its default, and each of the
+  three must name itself in its tooltip
+  ([0035](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)). `[test]`
 
 ## OBS: Telemetry
 

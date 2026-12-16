@@ -10,8 +10,9 @@ against either system mode, the header and toolbar holding still as the web font
 before a profile is set up and after, and the light and dark choice holding still in
 either face and fitting its labels in the web font, the app's icon before the deployment's name in the header, at its size in
 either face and at the address `appUrl()` gives it under the base, the toolbar's three
-controls at one width, its six on one row at 1366 px, and its right group wrapping whole to
-a second row at 1280 px, form labels level with their fields, focus drawn at once, each
+controls at one width, its six on one row at 1366 px and at 1280 px, where search, Sort and
+Filter are icons that grow while used and mark a setting away from its default, and its
+right group wrapping whole to a second row at 600 px, form labels level with their fields, focus drawn at once, each
 search box under reduced motion and reached with Ctrl+K, "Find me" bringing your row back
 into view, the person dialog, the calendar page's edges at two window widths, the
 footer's attribution and its links in order, with `/LICENSE.txt` still served, a bank

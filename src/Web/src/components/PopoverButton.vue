@@ -1,9 +1,13 @@
 <template>
-  <div ref="root" class="relative">
+  <!-- A container, so a caller may make it as narrow as a control is tall
+       (docs/decisions/0035): below 6rem only the icon is drawn, centered, the label kept for
+       the accessible name, and a dot says the setting is away from its default when the
+       caller says so. -->
+  <div ref="root" class="relative @container">
     <button
       ref="trigger"
       type="button"
-      class="btn w-full justify-between"
+      class="btn w-full justify-between @max-[6rem]:justify-center @max-[6rem]:px-0"
       :class="open ? 'bg-surface' : undefined"
       :aria-expanded="open"
       @click="togglePanel"
@@ -24,10 +28,10 @@
         <span v-if="$slots.icon" class="flex shrink-0 text-secondary" aria-hidden="true">
           <slot name="icon" />
         </span>
-        <span class="truncate">{{ label }}</span>
+        <span class="truncate @max-[6rem]:sr-only">{{ label }}</span>
       </span>
       <svg
-        class="w-4 h-4 text-secondary shrink-0"
+        class="w-4 h-4 text-secondary shrink-0 @max-[6rem]:hidden"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -39,6 +43,12 @@
         <polyline points="6 9 12 15 18 9" />
       </svg>
     </button>
+    <!-- Under forced colors it takes the text's system color, which the ink fill would lose. -->
+    <span
+      v-if="marked"
+      class="hidden @max-[6rem]:block absolute top-1 right-1 size-1.5 rounded-full bg-ink pointer-events-none forced-colors:forced-color-adjust-none forced-colors:bg-[CanvasText]"
+      aria-hidden="true"
+    />
 
     <!-- Teleported for the same reason as RegionFilterSelect's own panel: an absolutely
          positioned one would be clipped by any ancestor that scrolls its own content. -->
@@ -65,9 +75,15 @@ import { useFloatingPanel } from "@/composables/useFloatingPanel";
  * its default slot. The open/close plumbing is the same as RegionFilterSelect's, which is
  * why it lives in one place now that the calendar's toolbar needs two of these.
  */
-const props = withDefaults(defineProps<{ label: string; minWidth?: number }>(), {
-  minWidth: 240,
-});
+const props = withDefaults(
+  defineProps<{
+    label: string;
+    minWidth?: number;
+    /** The setting is away from its default: marked with a dot while only the icon shows. */
+    marked?: boolean;
+  }>(),
+  { minWidth: 240, marked: false },
+);
 
 const root = ref<HTMLElement | null>(null);
 const trigger = ref<HTMLButtonElement | null>(null);

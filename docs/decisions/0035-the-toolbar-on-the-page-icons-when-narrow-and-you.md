@@ -39,7 +39,9 @@ The owner then asked (2026-12-16) for:
 - **Below a 1366 px window, search, Sort and Filter shrink to their icons**, each a square
   as tall as a control, and the toolbar stays one row. A control takes its full 264 px back
   while it has the focus, while its panel is open, and, for the search box, while it holds
-  text: a query out of sight would be a filter out of sight. Collapsed, Sort and Filter
+  text: a query out of sight would be a filter out of sight. The width changes at once
+  rather than easing, since a panel opened from a button still growing would be placed
+  where the button had been. Collapsed, Sort and Filter
   carry a dot when they are set away from their defaults ("Me first, then name", and the
   current year with no region), and each says its full label in its tooltip, as the search
   box says its name and shortcut in its own. The row still wraps, its right group whole,

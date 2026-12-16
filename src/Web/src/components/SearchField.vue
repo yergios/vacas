@@ -5,8 +5,15 @@
        transition on either would animate it too. The icon does not grow under reduced
        motion; its color still changes, which is not motion.
 
-       The caller sets the width on this wrapper, and the input fills it. -->
-  <div class="group relative">
+       The caller sets the width on this wrapper, and the input fills it. A caller may make it
+       as narrow as a control is tall (docs/decisions/0035): this wrapper is a container, and
+       below 6rem the magnifier is centered, and the input loses its padding, which would
+       otherwise hold it wider than the box, and its placeholder, the shortcut hint with it.
+       The calendar never shrinks a box holding a query, so no typed text is lost to it. -->
+  <div
+    class="group relative @container"
+    :data-tooltip="tooltip ? `${label} (${SHORTCUT})` : undefined"
+  >
     <!-- The icon and the shortcut hint are absolutely positioned over the input's own
          padding, so neither costs any layout and the input stays one element. -->
     <input
@@ -16,11 +23,11 @@
       type="search"
       :aria-label="label"
       :placeholder="placeholder"
-      class="field w-full pl-9 pr-12 transition-[background-color] duration-150 group-hover:bg-surface"
+      class="field w-full pl-9 pr-12 @max-[6rem]:px-0 @max-[6rem]:placeholder:text-transparent transition-[background-color] duration-150 group-hover:bg-surface"
       @keydown.escape="query = ''"
     />
     <svg
-      class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color,scale] duration-150 group-hover:text-ink group-hover:scale-110 motion-reduce:group-hover:scale-100"
+      class="absolute left-2.5 top-1/2 -translate-y-1/2 @max-[6rem]:left-1/2 @max-[6rem]:-translate-x-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color,scale] duration-150 group-hover:text-ink group-hover:scale-110 motion-reduce:group-hover:scale-100"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -37,7 +44,7 @@
          text, where the browser puts type=search's own clear button. -->
     <kbd
       v-if="!query"
-      class="absolute right-2 top-1/2 -translate-y-1/2 rounded-control border border-border px-1.5 py-0.5 font-sans text-xs text-secondary pointer-events-none"
+      class="absolute right-2 top-1/2 -translate-y-1/2 @max-[6rem]:hidden rounded-control border border-border px-1.5 py-0.5 font-sans text-xs text-secondary pointer-events-none"
     >
       {{ SHORTCUT }}
     </kbd>
@@ -51,7 +58,14 @@ import { onMounted, onUnmounted, useTemplateRef } from "vue";
  * The search box of every page that has one (docs/decisions/0034): the magnifier, the hover,
  * Escape to clear, and Ctrl+K (UI-16) from anywhere on the page.
  */
-defineProps<{ id: string; label: string; placeholder: string }>();
+defineProps<{
+  id: string;
+  label: string;
+  placeholder: string;
+  /** Says the box's name and shortcut in a tooltip, for a page that may shrink the box to
+   * its icon, where neither shows. */
+  tooltip?: boolean;
+}>();
 const emit = defineEmits<{
   /** Ctrl+K was taken, just before the box takes the focus: the page closes whatever
    * floating panel it has open, which would otherwise be stranded with its focus gone. */

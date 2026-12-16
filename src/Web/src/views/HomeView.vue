@@ -22,9 +22,10 @@
           <SearchField
             id="personSearch"
             v-model="searchQuery"
-            class="w-66"
+            class="toolbar-control w-66"
             label="Search people"
             placeholder="Search by name…"
+            :tooltip="toolbarNarrow"
             @shortcut="closePopovers"
           />
 
@@ -40,8 +41,9 @@
                arrival moves nothing after them (UI-13). -->
           <PopoverButton
             ref="sortPopover"
-            class="w-66"
+            class="toolbar-control w-66"
             :label="`Sort: ${sortLabel}`"
+            :marked="sortMode !== DEFAULT_SORT"
             :data-tooltip="`Sort: ${sortLabel}`"
             data-perf="sort"
             :min-width="230"
@@ -75,9 +77,10 @@
 
           <PopoverButton
             ref="regionPopover"
-            class="w-66"
+            class="toolbar-control w-66"
             :label="filterLabel"
-            :data-tooltip="filterLabel === 'Filter' ? undefined : filterLabel"
+            :marked="filterLabel !== 'Filter'"
+            :data-tooltip="toolbarNarrow || filterLabel !== 'Filter' ? filterLabel : undefined"
             data-perf="filter"
             :min-width="260"
           >
@@ -232,7 +235,7 @@
 
 <script setup lang="ts">
 import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 
 import { getAbsences } from "@/api/absences";
 import { getCatalogHolidays } from "@/api/bankHolidays";
@@ -302,7 +305,9 @@ const prefillHolidayDate = ref<string | null>(null);
 const dayAbsences = ref<AbsenceDto[]>([]);
 const editingHoliday = ref<BankHolidayDto | null>(null);
 
-const sortMode = ref<SortMode>(readCache<SortMode>("teamSortMode") ?? "mine");
+// Also what a shrunk Sort button marks a departure from (docs/decisions/0035).
+const DEFAULT_SORT: SortMode = "mine";
+const sortMode = ref<SortMode>(readCache<SortMode>("teamSortMode") ?? DEFAULT_SORT);
 // Array now, not a single code: coerced defensively since an older cached value here
 // (from before multi-select) was a plain string, not an array.
 const cachedRegionFilter = readCache<string[]>("teamRegionFilter");
@@ -534,6 +539,17 @@ const filterLabel = computed(() => {
   return narrowed.length === 0 ? "Filter" : `Filter: ${narrowed.join(", ")}`;
 });
 
+// The toolbar's own width query, the same as its style block's below: there search, Sort and
+// Filter shrink to their icons, so their tooltips have to say what the labels no longer do.
+// Read here only for the tooltips; the widths are left to CSS.
+const narrowToolbar = window.matchMedia("(width < 1366px)");
+const toolbarNarrow = ref(narrowToolbar.matches);
+function onToolbarWidth(event: MediaQueryListEvent) {
+  toolbarNarrow.value = event.matches;
+}
+narrowToolbar.addEventListener("change", onToolbarWidth);
+onUnmounted(() => narrowToolbar.removeEventListener("change", onToolbarWidth));
+
 function goToToday() {
   year.value = new Date().getFullYear();
   nextTick(() => calendarGridRef.value?.scrollToToday());
@@ -691,3 +707,22 @@ function handleHolidayDeleted(id: number) {
   writeYearCache();
 }
 </script>
+
+<style scoped>
+/* Below 1366 px the six toolbar controls no longer fit one row (docs/decisions/0031), so search,
+   Sort and Filter shrink to squares as tall as a control, where each draws only its icon
+   (docs/decisions/0035). One in use keeps its full width: holding the focus, its panel open,
+   or, the search box, a query, since a query out of sight would be a filter out of sight.
+   The width changes at once rather than easing: a panel is placed when it opens, and one
+   opened while its button was still growing would open where the button had been. The
+   query is narrowToolbar's in the script, which sets the tooltips to match. */
+@media (width < 1366px) {
+  .toolbar-control:not(
+    :focus-within,
+    :has([aria-expanded="true"]),
+    :has(input:not(:placeholder-shown))
+  ) {
+    width: var(--control-h);
+  }
+}
+</style>

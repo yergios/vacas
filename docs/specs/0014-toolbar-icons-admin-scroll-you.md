@@ -47,8 +47,9 @@ spot.
 - Below a 1366 px window, search, Sort and Filter are each a square of the control height,
   showing only their icon, centered. The toolbar stays one row.
 - A control is full width while the focus is in it, while its panel is open, and (the
-  search box) while it holds text. The width eases over the app's transition time, and does
-  not animate under reduced motion.
+  search box) while it holds text. The width changes at once, not eased: a panel is placed
+  when it opens, and one opened while its button still grew would open where the button
+  had been.
 - What shows at the narrow width follows the control's own width (a container query), so
   the components know nothing of 1366 px: the page sets the widths. The label, the chevron,
   the placeholder and the shortcut hint are not drawn while the control is narrow. Sort's

@@ -1152,7 +1152,7 @@ const toolbarRow = `(() => {
 })()`;
 
 test(
-  "[UI-13] the header and the toolbar do not move when the web font arrives; search, Sort and Filter are one width, and the toolbar is one row at 1366 px whose right group wraps whole at 1280 px",
+  "[UI-13] [UI-18] the header and toolbar hold still as the web font arrives; the toolbar is one row at 1366 px and at 1280 px, with search, Sort and Filter as icons, and wraps whole at 600 px",
   flow(async () => {
     await openCalendar();
     await assertHoldsStill();
@@ -1201,21 +1201,174 @@ test(
       assert.equal(row.innerWidth - controls.at(-1).right, controls[0].left, "the toolbar's right margin");
       assert.ok(row.scrollWidth <= row.innerWidth, `the page is ${row.scrollWidth} px wide in a ${row.innerWidth} px window`);
 
-      // Below 1366 px the row wraps, and the right group goes to the next line as a whole,
-      // still at the right, rather than one button at a time (docs/decisions/0031).
+      // Below 1366 px search, Sort and Filter shrink to their icons, and the six stay on one
+      // row (docs/decisions/0035).
       await page.send("Emulation.setDeviceMetricsOverride", { width: 1280, height, deviceScaleFactor: 1, mobile: false });
+      await page.frames(2);
+      const narrow = await page.evaluate(toolbarRow);
+      assert.equal(narrow.controls.length, 6, `the toolbar's controls at 1280 px: ${narrow.controls.map((c) => c.name)}`);
+      assert.deepEqual(
+        narrow.controls.map(({ name, top }) => ({ name, top })),
+        narrow.controls.map(({ name }) => ({ name, top: narrow.controls[0].top })),
+        "the toolbar's controls on one row at 1280 px",
+      );
+      assert.deepEqual(await page.evaluate(leftControlWidths), [CONTROL_H, CONTROL_H, CONTROL_H], "the three at 1280 px");
+      assert.equal(narrow.innerWidth - narrow.controls.at(-1).right, narrow.controls[0].left, "the toolbar's right margin at 1280 px");
+
+      // When even the icons leave no room the row wraps, and the right group goes to the
+      // next line as a whole, still at the right, rather than one button at a time
+      // (docs/decisions/0031).
+      await page.send("Emulation.setDeviceMetricsOverride", { width: 600, height, deviceScaleFactor: 1, mobile: false });
       await page.frames(2);
       const wrapped = await page.evaluate(toolbarRow);
       const [left, right] = [wrapped.controls.slice(0, 3), wrapped.controls.slice(3)];
       assert.deepEqual(
         wrapped.controls.map(({ name, top }) => ({ name, top })),
         wrapped.controls.map(({ name }, i) => ({ name, top: (i < 3 ? left : right)[0].top })),
-        "the toolbar's two groups, each on one row, at 1280 px",
+        "the toolbar's two groups, each on one row, at 600 px",
       );
       assert.ok(right[0].top > left[0].top, `the right group at top ${right[0].top}, not below the left group at ${left[0].top}`);
-      assert.equal(wrapped.innerWidth - right.at(-1).right, left[0].left, "the toolbar's right margin at 1280 px");
+      assert.equal(wrapped.innerWidth - right.at(-1).right, left[0].left, "the toolbar's right margin at 600 px");
     } finally {
       await page.send("Emulation.setDeviceMetricsOverride", { width: 1920, height, deviceScaleFactor: 1, mobile: false });
+    }
+  }),
+);
+
+/** A control's height, which is also the side of search, Sort and Filter shrunk to their
+ * icons (docs/decisions/0035). */
+const CONTROL_H = 30;
+/** The full width of search, Sort and Filter (docs/decisions/0029). */
+const TOOLBAR_CONTROL_W = 264;
+
+/** The widths of the calendar's search box, Sort and Filter, in that order. */
+const leftControlWidths = `["#personSearch", '[data-perf="sort"]', '[data-perf="filter"]']
+  .map((s) => document.querySelector(s).getBoundingClientRect().width)`;
+
+test(
+  "[UI-18] below 1366 px search, Sort and Filter are icons that take their full width while focused, open or holding a query, and Sort and Filter mark a setting away from its default",
+  flow(async () => {
+    await openCalendar();
+    const sortKey = `${STORAGE_PREFIX}teamSortMode`;
+    const filterKey = `${STORAGE_PREFIX}teamRegionFilter`;
+    const [width, height] = await page.evaluate(`[innerWidth, innerHeight]`);
+    const setWidth = async (at) => {
+      await page.send("Emulation.setDeviceMetricsOverride", { width: at, height, deviceScaleFactor: 1, mobile: false });
+      await page.frames(2);
+    };
+    const widths = () => page.evaluate(leftControlWidths);
+    const tops = `[...document.querySelector("#personSearch").closest("header").querySelectorAll("input, button")]
+      .filter((e) => e.offsetParent !== null).map((e) => e.getBoundingClientRect().top)`;
+    const oneRow = async (what) => {
+      const all = await page.evaluate(tops);
+      assert.deepEqual(all, all.map(() => all[0]), `the toolbar on one row ${what}`);
+    };
+    const blur = () => page.evaluate(`document.activeElement?.blur()`);
+    const tooltipOf = (selector) =>
+      page.evaluate(`document.querySelector(${JSON.stringify(selector)}).closest("[data-tooltip]")?.dataset.tooltip ?? null`);
+    // The dot a collapsed Sort or Filter carries, the one span its root holds beside the button.
+    const dotShown = (perf) =>
+      page.evaluate(`(() => {
+        const dot = document.querySelector('[data-perf="${perf}"] > span');
+        return !!dot && getComputedStyle(dot).display !== "none";
+      })()`);
+    const sortButton = `[data-perf="sort"] > button`;
+    try {
+      await page.evaluate(`localStorage.removeItem(${JSON.stringify(sortKey)});
+        localStorage.removeItem(${JSON.stringify(filterKey)})`);
+      await page.navigate(APP_URL.href);
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your own row" });
+      await blur();
+
+      // Wide: full width, and no tooltip that only repeats what the control says.
+      assert.deepEqual(await widths(), [TOOLBAR_CONTROL_W, TOOLBAR_CONTROL_W, TOOLBAR_CONTROL_W], "the three at 1920 px");
+      assert.equal(await tooltipOf("#personSearch"), null, "the search box's tooltip at 1920 px");
+      assert.equal(await tooltipOf('[data-perf="filter"] > button'), null, "Filter's tooltip at 1920 px");
+
+      await setWidth(1280);
+      assert.deepEqual(await widths(), [CONTROL_H, CONTROL_H, CONTROL_H], "the three at 1280 px");
+      // Only the icon is drawn, and the buttons are still named by their labels. The box's
+      // placeholder needs nothing: its padding is wider than the box, so no text is drawn.
+      const drawn = await page.evaluate(`(() => {
+        const input = document.querySelector("#personSearch");
+        const kbd = input.parentElement.querySelector("kbd");
+        const label = (perf) => document.querySelector('[data-perf="' + perf + '"] .truncate');
+        return {
+          hint: kbd ? getComputedStyle(kbd).display : "none",
+          sortLabel: label("sort").getBoundingClientRect().width <= 1,
+          filterLabel: label("filter").getBoundingClientRect().width <= 1,
+          chevrons: [...document.querySelectorAll('[data-perf] > button > svg')]
+            .map((svg) => getComputedStyle(svg).display),
+          sortName: document.querySelector('${sortButton}').textContent.trim(),
+        };
+      })()`);
+      assert.deepEqual(
+        drawn,
+        {
+          hint: "none",
+          sortLabel: true,
+          filterLabel: true,
+          chevrons: ["none", "none"],
+          sortName: "Sort: Me first, then name",
+        },
+        "what the three draw at 1280 px",
+      );
+      assert.equal(await tooltipOf("#personSearch"), `Search people (${process.platform === "darwin" ? "⌘K" : "Ctrl K"})`, "the search box's tooltip");
+      assert.equal(await tooltipOf('[data-perf="filter"] > button'), "Filter", "Filter's tooltip");
+      assert.equal(await tooltipOf(sortButton), "Sort: Me first, then name", "Sort's tooltip");
+      assert.deepEqual([await dotShown("sort"), await dotShown("filter")], [false, false], "the dots at their defaults");
+
+      // Focused, the box is full width, and the row is still one row.
+      await focusOn("#personSearch");
+      assert.deepEqual(await widths(), [TOOLBAR_CONTROL_W, CONTROL_H, CONTROL_H], "the focused search box");
+      await oneRow("with the search box focused");
+      await blur();
+      assert.deepEqual(await widths(), [CONTROL_H, CONTROL_H, CONTROL_H], "the search box left");
+
+      // Ctrl+K reaches it from anywhere and opens it too.
+      await pressCtrl("k");
+      assert.deepEqual(await widths(), [TOOLBAR_CONTROL_W, CONTROL_H, CONTROL_H], "the search box after Ctrl+K");
+
+      // A query keeps it open after the focus has gone, since a query out of sight would be a
+      // filter out of sight.
+      await page.send("Input.insertText", { text: "E2E" });
+      await blur();
+      assert.deepEqual(await widths(), [TOOLBAR_CONTROL_W, CONTROL_H, CONTROL_H], "the search box holding a query");
+      await focusOn("#personSearch");
+      await press("Escape");
+      await blur();
+      assert.deepEqual(await widths(), [CONTROL_H, CONTROL_H, CONTROL_H], "the search box emptied");
+
+      // Sort open: full width while its panel is, with the panel under it.
+      await page.click(sortButton);
+      await page.waitFor(`document.querySelector('[data-perf="sort-name"]')`, { what: "the sort panel" });
+      assert.deepEqual(await widths(), [CONTROL_H, TOOLBAR_CONTROL_W, CONTROL_H], "Sort open");
+      const [panelLeft, sortLeft] = await page.evaluate(`[
+        document.querySelector('[data-perf="sort-name"]').parentElement.getBoundingClientRect().left,
+        document.querySelector('[data-perf="sort"]').getBoundingClientRect().left]`);
+      assert.equal(panelLeft, sortLeft, "the sort panel's left edge");
+      await page.click('[data-perf="sort-name"]');
+      await blur();
+      assert.deepEqual(await widths(), [CONTROL_H, CONTROL_H, CONTROL_H], "Sort closed");
+      assert.deepEqual([await dotShown("sort"), await dotShown("filter")], [true, false], "the dots with the sort by name");
+
+      // A region filter marks Filter.
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(filterKey)}, '["R0"]')`);
+      await page.navigate(APP_URL.href);
+      await page.waitFor(`document.querySelector('[data-perf="filter"] > button')?.textContent.trim() === "Filter: 1 region"`, {
+        what: "the region filter",
+      });
+      await blur();
+      assert.deepEqual([await dotShown("sort"), await dotShown("filter")], [true, true], "the dots with a region filter");
+      assert.equal(await tooltipOf('[data-perf="filter"] > button'), "Filter: 1 region", "Filter's tooltip with a region");
+
+      // Wide again, no dot: the label says it.
+      await setWidth(1920);
+      assert.deepEqual([await dotShown("sort"), await dotShown("filter")], [false, false], "the dots at 1920 px");
+    } finally {
+      await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+      await page.evaluate(`localStorage.removeItem(${JSON.stringify(sortKey)});
+        localStorage.removeItem(${JSON.stringify(filterKey)})`);
     }
   }),
 );

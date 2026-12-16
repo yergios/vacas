@@ -39,5 +39,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [32](0032-after-the-review-of-change-spec-0011.md) | A requirement for the footer, and the changelog, after the review of change spec 0011 | 2026-12-15 | Accepted |
 | [33](0033-part-of-the-day-replaces-appointment.md) | "Part of the day" replaces Appointment, and Other is whole days only | 2026-12-15 | Accepted |
 | [34](0034-one-search-box-find-me-and-the-person-dialog.md) | One search box everywhere, "Find me", and the person form in a dialog | 2026-12-15 | Accepted |
+| [35](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md) | The toolbar on the page, its controls as icons when narrow, and "You" on your own row | 2026-12-16 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

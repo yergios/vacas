@@ -3,7 +3,8 @@
 - Status: Accepted (implementation in [change spec 0010](../specs/0010-small-ui-details-after-0009.md)),
   amended by [0030](0030-after-the-review-of-change-spec-0010.md) (the Profile link for everyone)
   and [0034](0034-one-search-box-find-me-and-the-person-dialog.md) (Sort's longest label is cut
-  in the web font too)
+  in the web font too) and [0035](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md) (no check that a label fits in the
+  fallback face)
 - Date: 2026-12-14
 - Amends: [0024](0024-light-and-dark-chosen-in-the-browser.md) (where the choice is made),
   [0025](0025-look-adjustments-after-review.md) (the widths of the toolbar's Sort and Filter)

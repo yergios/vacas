@@ -1,6 +1,7 @@
 # 22. A fixed look: one typeface, plain chrome, color kept for the calendar
 
-- Status: Accepted
+- Status: Accepted, amended by [0035](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md) (the calendar's controls are no
+  longer on a chrome band)
 - Date: 2026-12-08
 - Change spec: [0008](../specs/0008-a-fixed-look-and-absences-by-color.md)
 - Amends: [0004](0004-runtime-configuration.md) (the theme is no longer a deployer's to

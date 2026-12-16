@@ -1,6 +1,8 @@
 # 31. One toolbar row, the app icon in the header, and a shorter footer
 
-- Status: Accepted (implementation in [change spec 0011](../specs/0011-one-toolbar-row-header-icon-shorter-footer.md))
+- Status: Accepted (implementation in [change spec 0011](../specs/0011-one-toolbar-row-header-icon-shorter-footer.md)),
+  amended by [0035](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md) (below 1366 px the left controls shrink to icons
+  before the row wraps)
 - Date: 2026-12-15
 - Amends: [0019](0019-documentation-in-the-repository.md) (which repository links the footer
   carries), [0021](0021-the-product-is-called-vacas.md) and

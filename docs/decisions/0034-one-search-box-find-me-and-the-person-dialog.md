@@ -1,6 +1,7 @@
 # 34. One search box everywhere, "Find me", and the person form in a dialog
 
-- Status: Accepted (implementation in [change spec 0013](../specs/0013-search-find-me-person-dialog.md))
+- Status: Accepted (implementation in [change spec 0013](../specs/0013-search-find-me-person-dialog.md)),
+  amended by [0035](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md) (no check that a label fits in the fallback face)
 - Date: 2026-12-15
 - Amends: [0029](0029-light-and-dark-chosen-on-the-profile.md) (Sort's longest label is cut in
   the web font too)

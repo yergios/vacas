@@ -26,3 +26,4 @@ verified. It is written before the code and is what a build session works from.
 | [0011](0011-one-toolbar-row-header-icon-shorter-footer.md) | One toolbar row, "Off today", the header icon, and a shorter footer | Done |
 | [0012](0012-part-of-the-day.md) | "Part of the day" replaces Appointment, and Other is whole days only | Done |
 | [0013](0013-search-find-me-person-dialog.md) | One search box everywhere, icons in Sort and Filter, "Find me", and the person dialog | Done |
+| [0014](0014-toolbar-icons-admin-scroll-you.md) | The toolbar on the page, icons when narrow, the admin scroll bar, and "You" | Draft |

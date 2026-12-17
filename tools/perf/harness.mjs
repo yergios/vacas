@@ -151,8 +151,13 @@ function absencesFor(people, year) {
       for (let k = 0; k < count; k++) {
         const start = new Date(year, 0, 1 + Math.floor(rnd() * 358));
         const len = minD + Math.floor(rnd() * (maxD - minD + 1));
+        // No absence starts or ends on a weekend (ABS-13), as the seed keeps to: a weekend
+        // start moves to the Monday, a weekend end back to the Friday. The same draws as
+        // before either way, so every other absence is where it was.
+        while (start.getDay() === 0 || start.getDay() === 6) start.setDate(start.getDate() + 1);
         const end = new Date(start);
         end.setDate(end.getDate() + len - 1);
+        while (end.getDay() === 0 || end.getDay() === 6) end.setDate(end.getDate() - 1);
         const timed = type === "PartOfDay";
         absences.push({
           id: id++,

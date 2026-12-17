@@ -27,4 +27,30 @@ public sealed class AbsenceRequestTests
 
         response.StatusCode.ShouldBe(expected);
     }
+
+    // Through the endpoint too, for create and update alike, which share the request. A
+    // request that passes reaches the handler and answers 404, the caller having no profile
+    // and the absence not existing. 2026-03-02 is a Monday.
+    [Theory]
+    [Trait("Spec", "ABS-13")]
+    [InlineData("POST", "2026-03-02", "2026-03-06", HttpStatusCode.NotFound)]
+    [InlineData("POST", "2026-03-07", "2026-03-09", HttpStatusCode.BadRequest)]
+    [InlineData("PUT", "2026-03-02", "2026-03-08", HttpStatusCode.BadRequest)]
+    [InlineData("PUT", "2026-03-05", "2026-03-10", HttpStatusCode.NotFound)]
+    public async Task AnAbsenceStartingOrEndingOnAWeekend_IsABadRequest(
+        string method, string start, string end, HttpStatusCode expected)
+    {
+        using var app = new TestApp();
+        using var client = app.CreateClient();
+
+        using var request = new HttpRequestMessage(
+            new HttpMethod(method),
+            new Uri(method == "POST" ? "/api/absences" : "/api/absences/1", UriKind.Relative))
+        {
+            Content = JsonContent.Create(new { startDate = start, endDate = end, type = "Vacation" }),
+        };
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(expected);
+    }
 }

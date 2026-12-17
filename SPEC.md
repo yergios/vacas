@@ -179,6 +179,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   `ReportsRead`. A year outside 1900..2999, here or on the people list, is a 400. `[test]`
 - **ABS-12** Creating, updating and deleting an absence must each record an audit entry with
   the type and dates, never the note. `[test]`
+- **ABS-13** An absence must not start or end on a Saturday or Sunday, and a time-based one
+  must not fall on one; one may span a weekend. This holds for creating and updating alike.
+  A violation is a 400
+  ([0037](docs/decisions/0037-no-absence-starts-or-ends-on-a-weekend.md)). `[test]`
 
 ## HOL: Bank holidays
 

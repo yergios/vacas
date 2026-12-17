@@ -442,7 +442,9 @@ internal static class Program
         {
             var startIndex = rng.Next(0, YearDays.Length - length + 1);
             var candidate = YearDays.AsSpan(startIndex, length);
-            if (Overlaps(candidate, usedDates))
+            // Written straight to the database, so it keeps to the API's rule itself: no
+            // absence starts or ends on a weekend (ABS-13, docs/decisions/0037).
+            if (IsWeekend(candidate[0]) || IsWeekend(candidate[^1]) || Overlaps(candidate, usedDates))
                 continue;
 
             foreach (var date in candidate)
@@ -453,6 +455,9 @@ internal static class Program
 
         return null;
     }
+
+    private static bool IsWeekend(DateOnly date) =>
+        date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
 
     private static bool Overlaps(ReadOnlySpan<DateOnly> candidate, HashSet<DateOnly> usedDates)
     {

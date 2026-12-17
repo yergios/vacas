@@ -1575,7 +1575,7 @@ test(
 );
 
 test(
-  "[UI-17] Find me is as wide as Go to today, clears the search and the region filter, keeps the sort, and brings your own row into view, also when pressed while the year loads",
+  "[UI-17] Find me is as wide as Go to today, clears the search and the region filter, keeps the sort, brings your own row into view and pulses it twice, also when pressed while the year loads",
   flow(async () => {
     // Enough people before "E2E Member" by name to put that row well below the grid's
     // first screen, sorted by name and filtered to a region nobody is in, both kept by the
@@ -1625,6 +1625,40 @@ test(
         return mine.top >= header.bottom && mine.bottom <= grid.bottom;
       })()`;
       await page.waitFor(rowInView, { what: "your own row in view" });
+
+      // Then it pulses twice, under the three flashes a second WCAG 2.3.1 allows
+      // (docs/decisions/0036). The animation holds its last frame, so it is still there to
+      // read once it has run.
+      const pulse = `(() => {
+        const el = document.querySelector(".calendar-mine-pulse");
+        const [animation] = el?.getAnimations() ?? [];
+        if (!animation) return { element: !!el, animation: null };
+        const opacities = animation.effect.getKeyframes().map((k) => Number(k.opacity));
+        const peaks = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
+        return { element: true, animation: { peaks, perSecond: peaks / (animation.effect.getTiming().duration / 1000), last: opacities.at(-1) } };
+      })()`;
+      const pulsed = await page.evaluate(pulse);
+      assert.equal(pulsed.animation?.peaks, 2, `the pulse: ${JSON.stringify(pulsed)}`);
+      assert.ok(pulsed.animation.perSecond <= 3, `${pulsed.animation.perSecond} pulses a second`);
+      assert.equal(pulsed.animation.last, 0, "the pulse's last frame");
+
+      // Pressed again, it pulses again; under reduced motion it scrolls and does not pulse.
+      const first = await page.evaluate(`(window.__firstPulse = document.querySelector(".calendar-mine-pulse"), true)`);
+      assert.ok(first);
+      await page.click("main button", { text: "Find me" });
+      await page.waitFor(`document.querySelector(".calendar-mine-pulse") !== window.__firstPulse`, {
+        what: "a new pulse",
+      });
+      await page.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+      });
+      try {
+        await page.click("main button", { text: "Find me" });
+        await page.frames(2);
+        assert.deepEqual(await page.evaluate(pulse), { element: true, animation: null }, "the pulse under reduced motion");
+      } finally {
+        await page.send("Emulation.setEmulatedMedia", { features: [] });
+      }
 
       // Pressed while the year is still loading, with only the skeleton's rows to scroll,
       // it scrolls once the rows are there. The year's absences are held in the network

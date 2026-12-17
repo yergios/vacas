@@ -264,7 +264,15 @@
             v-if="!loading && mineTop !== null"
             class="calendar-mine absolute left-0 right-0 top-0 z-11 pointer-events-none"
             :style="{ height: `${ROW_H}px`, transform: `translateY(${mineTop}px)` }"
-          />
+          >
+            <!-- Find me's pulse: the hover's tint, twice. Keyed by the press, so each press
+                 starts it again. -->
+            <div
+              v-if="minePulse > 0"
+              :key="minePulse"
+              class="calendar-hover calendar-mine-pulse absolute inset-0"
+            />
+          </div>
           <div
             ref="hoverRowRef"
             class="calendar-hover absolute left-0 right-0 top-0 z-11 pointer-events-none"
@@ -635,6 +643,8 @@ async function scrollToToday() {
 
 // A Find me pressed while a year loads, waiting for its rows (see scrollToMine).
 let mineScrollPending = false;
+// How many times Find me has scrolled to the row: the key of its pulse.
+const minePulse = ref(0);
 
 /** Scrolls the grid so the viewer's own row is centered in the rows on screen, or as near as
  * the grid's ends allow. No-op if the row isn't in the grid. The horizontal position is
@@ -652,6 +662,7 @@ async function scrollToMine() {
   // mineTop is measured from under the sticky day header, which covers the top HEADER_H of
   // the scroller, so the rows on screen are the scroller's height less the header's.
   container.scrollTop = mineTop.value - (container.clientHeight - HEADER_H - ROW_H) / 2;
+  minePulse.value++;
 }
 
 // The vertical position from before a year's load. The skeleton is a screen of rows tall,
@@ -1166,6 +1177,31 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
    and at 6% Vacation and Other fell under 3:1 there in dark mode (docs/decisions/0026). */
 .calendar-mine {
   background: color-mix(in srgb, var(--color-ink) 4%, transparent);
+}
+
+/* Find me's pulse (docs/decisions/0036): the hover's tint fading in and out twice in one
+   second, under the three flashes a second WCAG 2.3.1 allows, and on a row too small a share
+   of the screen to count as a flash at all. It ends on its last frame, transparent, so it is
+   left in place, to be replaced by the next press. Not under reduced motion. */
+.calendar-mine-pulse {
+  opacity: 0;
+  animation: calendar-mine-pulse 1s ease-in-out forwards;
+}
+@keyframes calendar-mine-pulse {
+  0%,
+  50%,
+  100% {
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-mine-pulse {
+    animation: none;
+  }
 }
 
 /* Under forced colors the tint is dropped with every other author background, so the row

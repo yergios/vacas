@@ -377,8 +377,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)). `[test]`
 - **UI-17** "Find me", beside "Go to today", must clear the calendar's search box and region
   filter, keep the sort and the year, and scroll the grid so the member's own row is in view.
-  Without a profile it must be disabled, saying why
-  ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)). `[test]`
+  It must then pulse the row twice, at most three times a second, and not under reduced
+  motion. Without a profile it must be disabled, saying why
+  ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md),
+  [0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md)). `[test]`
 - **UI-18** Below a 1366 px window, the calendar's search box, Sort and Filter must shrink to
   their icons, keeping the toolbar on one row while it fits. Each must take its full width
   back while it has the focus or its panel is open, and the search box also while it holds

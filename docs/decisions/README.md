@@ -41,5 +41,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [34](0034-one-search-box-find-me-and-the-person-dialog.md) | One search box everywhere, "Find me", and the person form in a dialog | 2026-12-15 | Accepted |
 | [35](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md) | The toolbar on the page, its controls as icons when narrow, and "You" on your own row | 2026-12-16 | Accepted |
 | [36](0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md) | "Go to today" keeps your place, and "Find me" pulses your row | 2026-12-17 | Accepted |
+| [37](0037-no-absence-starts-or-ends-on-a-weekend.md) | No absence starts or ends on a weekend | 2026-12-17 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

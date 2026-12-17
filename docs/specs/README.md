@@ -28,3 +28,4 @@ verified. It is written before the code and is what a build session works from.
 | [0013](0013-search-find-me-person-dialog.md) | One search box everywhere, icons in Sort and Filter, "Find me", and the person dialog | Done |
 | [0014](0014-toolbar-icons-admin-scroll-you.md) | The toolbar on the page, icons when narrow, the admin scroll bar, and "You" | Done |
 | [0015](0015-go-to-today-keeps-the-row-find-me-pulses.md) | "Go to today" keeps your place, and "Find me" pulses your row | Done |
+| [0016](0016-no-absences-on-weekends.md) | No absences on weekends | Draft |

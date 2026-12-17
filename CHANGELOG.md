@@ -25,10 +25,14 @@
 - Arrow buttons alongside the calendar grid page it horizontally by about a viewport's width; holding one down ramps into a continuous scroll instead of repeated clicking.
 - **Find me**, beside **Go to today** under the calendar, brings your own row into view: it clears the search box and the region filter, keeps the sort and the year, and scrolls to you ([decision record](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)).
 - **Ctrl K** (⌘K on a Mac) reaches the search box on the People and Audit log admin pages too, as it does on the calendar, except while a dialog is open.
+- Your own row in the calendar carries a bar down the left of your name and a red **You** tag ([decision record](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)).
 
 ### Changed
 
-- **The calendar's controls on one row** from a 1366 px window up: search, Sort and Filter at the left, and **Off today**, **+ Add absence** and **+ Add bank holiday** at the right. On a narrower window the three buttons move to a second row together ([decision record](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md)).
+- **The calendar's controls on one row** from a 1366 px window up: search, Sort and Filter at the left, and **Off today**, **+ Add absence** and **+ Add bank holiday** at the right. On a narrower window search, Sort and Filter shrink to their icons, each growing back while in use, and the row stays one row; the three buttons move to a second row together only when even that does not fit ([decision record](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md), [narrow windows](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)).
+- The calendar's toolbar sits on the page, no longer on the header's gray band.
+- **Find me** and **Go to today** are one width.
+- On the admin pages the scroll bar is at the window's right edge, from the header to the footer.
 - Sort can put everyone with an absence today first, as **Off today first, then name**.
 - The header shows the Vacas icon before your team's name.
 - The footer links **Help**, the user guide, then Privacy, Terms, Contact and the version, after the product's attribution. The repository is a click from Help, and the license is served at `/LICENSE.txt`.

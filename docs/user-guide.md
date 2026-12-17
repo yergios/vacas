@@ -22,6 +22,10 @@ There are no letters in the blocks. The legend under the calendar shows each col
 
 Type in the search box above the grid to find someone by name; **Ctrl K** (**⌘K** on a Mac) jumps to it from anywhere on the page, and Escape clears it. Use the **Sort** and **Filter** buttons beside it to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2027, 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
 
+On a window narrower than 1366 px the search box, **Sort** and **Filter** shrink to their icons so the toolbar stays on one row. Each grows back while you use it, and the search box stays open while it holds a name. Hover an icon to read what it is set to; a dot on **Sort** or **Filter** means it is set away from its default.
+
+Your own row is marked by a bar down the left of your name and a red **You** tag after it.
+
 Under the grid, **Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and year, and scrolls to you. **Go to today** brings today's column into view.
 
 **Off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.

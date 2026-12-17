@@ -1,6 +1,6 @@
 # 0014. The toolbar on the page, icons when narrow, the admin scroll bar, and "You"
 
-- Status: Draft
+- Status: Done
 - Date: 2026-12-16
 - Requirements added or changed: UI-18 (the toolbar's controls shrink to icons), UI-19 (the
   own row's bar and "You" tag), UI-20 (the admin pages' scroll bar). See
@@ -69,8 +69,8 @@ spot.
   the footer's upper edge, with padding that keeps its content where it was. The sidebar
   does not move.
 - A flow asserts the region's right edge is the window's, its top the header's bottom, and
-  that the People page's search box is where it was (24 px inside the page's edge at a
-  1920 px window).
+  that the People table's right edge is where it was: 24 px inside the window at 1920 px,
+  and the margin that holds the page to 1920 px besides at 2400 px.
 
 ### F. "You" on the own row (`CalendarGrid.vue`, UI-19)
 

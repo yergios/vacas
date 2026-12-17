@@ -392,6 +392,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   right edge, from the header to the footer, with the section's content inside the page's
   padding
   ([0035](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)). `[test]`
+- **UI-21** "Go to today" must show the current year with today's column in view. A change
+  of year, by it or by the Filter panel, must leave the grid's vertical position where it
+  was once the year has loaded
+  ([0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md)). `[test]`
 
 ## OBS: Telemetry
 

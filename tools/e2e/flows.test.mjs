@@ -1657,6 +1657,58 @@ test(
   }),
 );
 
+// From another year, "Go to today" changes the year, and the year's skeleton, a screen of
+// rows tall, clamped the scroll to the top. The grid keeps its place across the load
+// (docs/decisions/0036).
+test(
+  "[UI-21] Go to today from another year leaves the grid scrolled where it was, with today's column in view",
+  flow(async () => {
+    const created = [];
+    for (let i = 0; i < 60; i++) {
+      const { status, body } = await api(APP_URL, "api/admin/people", {
+        method: "POST",
+        body: JSON.stringify({ username: `place${i}`, displayName: `Aaa Place ${String(i).padStart(2, "0")}` }),
+      });
+      assert.equal(status, 201, `creating person ${i}`);
+      created.push(body.id);
+    }
+    try {
+      await openCalendar();
+      const filterLabel = `document.querySelector('[data-perf="filter"] > button')?.textContent.trim()`;
+      const next = new Date().getFullYear() + 1;
+      await page.click('[data-perf="filter"] > button');
+      await page.click(`button[aria-label="Next year"]`);
+      await press("Escape");
+      await page.waitFor(`${filterLabel} === "Filter: ${next}" && document.querySelector(".calendar-mine")`, {
+        what: "the next year loaded",
+      });
+      const grid = `document.querySelector("[role=grid]")`;
+      await page.evaluate(`${grid}.scrollTop = 600`);
+      await page.frames(2);
+      const before = await page.evaluate(`${grid}.scrollTop`);
+      assert.ok(before > 0, "the grid did not scroll down");
+
+      await page.click("main button", { text: "Go to today" });
+      await page.waitFor(`${filterLabel} === "Filter" && document.querySelector(".calendar-mine")`, {
+        what: "this year loaded",
+      });
+      await page.frames(2);
+      assert.equal(await page.evaluate(`${grid}.scrollTop`), before, "the grid's vertical position");
+      assert.ok(
+        await page.evaluate(`(() => {
+          const g = ${grid}.getBoundingClientRect();
+          const today = [...document.querySelectorAll("[role=grid] .border-today")]
+            .find((e) => !e.closest(".calendar-names")).getBoundingClientRect();
+          return today.left >= g.left && today.right <= g.right;
+        })()`),
+        "today's column is not in view",
+      );
+    } finally {
+      for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
 // The own row has a bar down its name cell's left edge and a "You" tag after the name, in
 // today's red (docs/decisions/0035).
 test(

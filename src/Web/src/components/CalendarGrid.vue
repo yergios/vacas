@@ -654,12 +654,32 @@ async function scrollToMine() {
   container.scrollTop = mineTop.value - (container.clientHeight - HEADER_H - ROW_H) / 2;
 }
 
+// The vertical position from before a year's load. The skeleton is a screen of rows tall,
+// which clamps the scroll to the top, so without this "Go to today" from another year, or
+// a year picked in the Filter panel, would show the top of the team rather than the rows
+// that were on screen (docs/decisions/0036).
+let topBeforeLoad: number | null = null;
+
+// Watched before the DOM updates, so the start of a load reads the position the rows had,
+// and its end puts it back once they are rendered again.
 watch(
   () => props.loading,
-  (loading) => {
-    if (loading || !mineScrollPending) return;
-    mineScrollPending = false;
-    scrollToMine();
+  async (loading) => {
+    if (loading) {
+      topBeforeLoad = containerRef.value?.scrollTop ?? null;
+      return;
+    }
+    const top = topBeforeLoad;
+    topBeforeLoad = null;
+    // A Find me pressed during the load asked for a row of its own.
+    if (mineScrollPending) {
+      mineScrollPending = false;
+      scrollToMine();
+      return;
+    }
+    if (top === null) return;
+    await nextTick();
+    if (containerRef.value) containerRef.value.scrollTop = top;
   },
 );
 

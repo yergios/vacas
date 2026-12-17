@@ -1,6 +1,6 @@
 # 0016. No absences on weekends
 
-- Status: Draft
+- Status: Done
 - Date: 2026-12-17
 - Requirements added or changed: ABS-13 (no absence starts or ends on a weekend), UI-4 (no
   add from an empty weekend day; the dialog refuses a weekend date). See

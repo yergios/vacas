@@ -32,7 +32,8 @@ Under the grid, **Find me** brings your own row into view: it clears the search 
 
 ## Adding, editing, and deleting an absence
 
-- Click **+ Add absence**, or click any empty day in your own row to start a new absence prefilled with that date. The swatch beside **Type** shows how it will look on the calendar.
+- Click **+ Add absence**, or click any empty weekday in your own row to start a new absence prefilled with that date. The swatch beside **Type** shows how it will look on the calendar.
+- An absence can't start or end on a Saturday or Sunday, since the calendar never shows absences there, but it can run across a weekend: a vacation from Thursday to Tuesday is one absence.
 - Click one of your own absence blocks to edit its dates, type, or note — or to delete it, right from that same screen.
 - An absence is on the calendar the moment you save it. There's nothing to approve: this calendar is for coordinating, and leave entitlement is your HR system's job.
 - You can only add, edit, or delete absences for yourself. Everyone else's absences are visible but read-only.
@@ -81,7 +82,7 @@ You need a profile first — click **Set up profile** in the header.
 
 ### Why doesn't clicking a day do anything?
 
-Only your own row's empty days are clickable, to start a new absence. Other people's rows, and days that already have something on them, aren't click-to-add targets.
+Only your own row's empty weekdays are clickable, to start a new absence. Other people's rows, weekends, and days that already have something on them, aren't click-to-add targets.
 
 ### Can I edit or delete someone else's absence?
 

@@ -1339,6 +1339,23 @@ test(
       await blur();
       assert.deepEqual(await widths(), [CONTROL_H, CONTROL_H, CONTROL_H], "the search box emptied");
 
+      // Clicked with the search box open, in a browser that does not focus a button on
+      // click (Safari, Firefox on a Mac), imitated here: the box loses the focus and shrinks,
+      // and Sort, no longer under the pointer unless it grows while pressed, would miss
+      // the click.
+      await focusOn("#personSearch");
+      await page.evaluate(`document.querySelector('${sortButton}').addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        document.activeElement?.blur();
+      }, { once: true })`);
+      await page.click(sortButton);
+      await page.waitFor(`document.querySelector('[data-perf="sort-name"]')`, {
+        what: "the sort panel, clicked from the search box without taking the focus",
+      });
+      await press("Escape");
+      await blur();
+      assert.deepEqual(await widths(), [CONTROL_H, CONTROL_H, CONTROL_H], "Sort closed again");
+
       // Sort open: full width while its panel is, with the panel under it.
       await page.click(sortButton);
       await page.waitFor(`document.querySelector('[data-perf="sort-name"]')`, { what: "the sort panel" });

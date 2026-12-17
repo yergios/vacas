@@ -714,11 +714,15 @@ function handleHolidayDeleted(id: number) {
    (docs/decisions/0035). One in use keeps its full width: holding the focus, its panel open,
    or, the search box, a query, since a query out of sight would be a filter out of sight.
    The width changes at once rather than easing: a panel is placed when it opens, and one
-   opened while its button was still growing would open where the button had been. The
-   query is narrowToolbar's in the script, which sets the tooltips to match. */
+   opened while its button was still growing would open where the button had been. A button
+   being pressed is wide too: Safari, and Firefox on a Mac, do not focus a button on click,
+   so the press would shrink the control being left, slide this one from under the pointer,
+   and lose the click. The query is narrowToolbar's in the script, which sets the tooltips
+   to match. */
 @media (width < 1366px) {
   .toolbar-control:not(
     :focus-within,
+    :has(:active),
     :has([aria-expanded="true"]),
     :has(input:not(:placeholder-shown))
   ) {

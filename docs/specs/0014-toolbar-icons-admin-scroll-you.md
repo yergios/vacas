@@ -1,6 +1,9 @@
 # 0014. The toolbar on the page, icons when narrow, the admin scroll bar, and "You"
 
 - Status: Done
+- Amended after its `/code-review` (2026-12-17): a control being pressed keeps its full width
+  too, since Safari and Firefox on a Mac do not focus a button on click. The UI-18 flow
+  imitates such a click.
 - Date: 2026-12-16
 - Requirements added or changed: UI-18 (the toolbar's controls shrink to icons), UI-19 (the
   own row's bar and "You" tag), UI-20 (the admin pages' scroll bar). See

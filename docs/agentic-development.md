@@ -272,6 +272,24 @@ in the network with the DevTools `Fetch` domain, so the step under test happens 
 in flight. Holding the request is what makes them deterministic, where a slowed network
 would race.
 
+### Checks that ran in one browser, or one machine
+
+Change spec 0014 had two defects that every check here passed and that only another
+machine or another browser would meet:
+
+- **The fallback face.** The checks asked that every toolbar label fit in the face the page
+  shows before the web font arrives. Here that face is Noto Sans; on CI's runner it is
+  DejaVu Sans, which is wider, so the icons 0013 put in Sort and Filter cut three labels
+  only in CI. It had happened once before (0025). The owner chose to drop that fit check
+  ([0035](decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)) rather than
+  pin the face the browser checks use.
+- **A click that does not focus.** Below 1366 px a toolbar control is wide while it has the
+  focus. Chrome focuses a button on click, so a clicked icon grows under the pointer; Safari,
+  and Firefox on a Mac, do not, and there the press shrank the control being left, slid the
+  clicked one from under the pointer, and the click was lost. `/code-review` found it. The
+  flow now imitates such a browser, cancelling the button's mousedown and taking the focus
+  away, and failed until a pressed control was kept wide too.
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

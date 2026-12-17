@@ -1655,7 +1655,10 @@ test(
       await openCalendar();
       const cells = await page.evaluate(`(() => {
         const mineTop = document.querySelector(".calendar-mine").getBoundingClientRect().top;
-        const today = getComputedStyle(document.querySelector("[role=grid] .border-today")).borderLeftColor;
+        // Today's outline, not the tag itself, which is in the names column.
+      const marker = [...document.querySelectorAll("[role=grid] .border-today")]
+        .find((e) => !e.closest(".calendar-names"));
+      const today = getComputedStyle(marker).borderLeftColor;
         const ink = getComputedStyle(document.body).color;
         return [...document.querySelectorAll(".calendar-name")].map((cell) => {
           const tag = [...cell.children].find((e) => e.textContent.trim() === "You");
@@ -1830,7 +1833,10 @@ test(
       for (const date of [today, other])
         assert.deepEqual(await dayHeaderText(isoOf(date)), { date: ink, weekday: ink }, isoOf(date));
       assert.ok(
-        await page.evaluate(`[...document.querySelectorAll(".border-today")].length === 2`),
+        // The own row's "You" tag is outlined in today's red too (docs/decisions/0035): it is
+        // in the names column, and not counted.
+        await page.evaluate(`[...document.querySelectorAll(".border-today")]
+          .filter((e) => !e.closest(".calendar-names")).length === 2`),
         "today's outline, header and body, is not there",
       );
     } finally {

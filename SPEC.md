@@ -385,6 +385,9 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   text. Shrunk, Sort and Filter must mark a setting away from its default, and each of the
   three must name itself in its tooltip
   ([0035](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)). `[test]`
+- **UI-19** The member's own row must carry, besides its tint, a bar down its name cell's
+  left edge and a "You" tag after the name, in today's red, and no other row either
+  ([0035](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)). `[test]`
 - **UI-20** An admin section must scroll in one region whose scroll bar is at the window's
   right edge, from the header to the footer, with the section's content inside the page's
   padding

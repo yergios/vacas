@@ -126,7 +126,8 @@ const TEXT: [Drawn, Drawn[]][] = [
   ["secondary", ["background", "chrome", "sidebar", "surface", "row-alt", "mine over sidebar"]],
   // A filled button: the page's color on ink.
   ["background", ["ink"]],
-  ["today", ["background", "chrome", "surface"]],
+  // "You" on the own row's name cell (docs/decisions/0035).
+  ["today", ["background", "chrome", "surface", "mine over sidebar"]],
   ["error", ["background", "error-bg"]],
   ["on-error", ["error-solid"]],
   ["green", ["background"]],

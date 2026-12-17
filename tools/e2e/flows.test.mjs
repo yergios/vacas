@@ -1640,6 +1640,54 @@ test(
   }),
 );
 
+// The own row has a bar down its name cell's left edge and a "You" tag after the name, in
+// today's red (docs/decisions/0035).
+test(
+  "[UI-19] your own row's name cell has an ink bar at its left edge and a \"You\" tag in today's red, and no other row has either",
+  flow(async () => {
+    // Someone else, so there is a row that must have neither.
+    const { status, body } = await api(APP_URL, "api/admin/people", {
+      method: "POST",
+      body: JSON.stringify({ username: "youcheck", displayName: "Aaa Someone Else" }),
+    });
+    assert.equal(status, 201, "creating someone else");
+    try {
+      await openCalendar();
+      const cells = await page.evaluate(`(() => {
+        const mineTop = document.querySelector(".calendar-mine").getBoundingClientRect().top;
+        const today = getComputedStyle(document.querySelector("[role=grid] .border-today")).borderLeftColor;
+        const ink = getComputedStyle(document.body).color;
+        return [...document.querySelectorAll(".calendar-name")].map((cell) => {
+          const tag = [...cell.children].find((e) => e.textContent.trim() === "You");
+          const s = tag && getComputedStyle(tag);
+          return {
+            mine: cell.getBoundingClientRect().top === mineTop,
+            // Tailwind draws a shadow as several layers, all but this one transparent.
+            bar: getComputedStyle(cell).boxShadow.includes(ink + " 3px 0px 0px 0px inset"),
+            tag: s ? { color: s.color === today, outline: s.borderColor === today && s.borderStyle === "solid", width: tag.getBoundingClientRect().width > 0 } : null,
+          };
+        });
+      })()`);
+      const mine = cells.filter((c) => c.mine);
+      assert.equal(mine.length, 1, "your own row's name cell");
+      assert.deepEqual(
+        mine[0],
+        { mine: true, bar: true, tag: { color: true, outline: true, width: true } },
+        "your own name cell",
+      );
+      const others = cells.filter((c) => !c.mine);
+      assert.ok(others.length > 0, "no other rows to compare with");
+      assert.deepEqual(
+        others.filter((c) => c.bar || c.tag !== null),
+        [],
+        "other rows with the bar or the tag",
+      );
+    } finally {
+      await api(APP_URL, `api/admin/people/${body.id}`, { method: "DELETE" });
+    }
+  }),
+);
+
 /** The one Sort label too long for its button in the web font (docs/decisions/0034). Any
  * other label that is cut there fails. */
 const SORT_CUT_IN_WEB_FONT = "Off today first, then name";

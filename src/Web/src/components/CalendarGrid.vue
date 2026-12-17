@@ -159,6 +159,7 @@
               v-else
               :key="item.person.id"
               class="calendar-name absolute top-0 left-0 w-full flex items-center gap-2 px-2 text-sm cursor-grab active:cursor-grabbing"
+              :class="item.isMine ? 'shadow-[inset_3px_0_0_0_var(--color-ink)]' : undefined"
               :style="{ height: `${ROW_H}px`, transform: `translateY(${item.top}px)` }"
               draggable="true"
               role="rowheader"
@@ -179,6 +180,15 @@
                 class="truncate min-w-0 text-ink"
                 :class="item.isMine ? 'font-bold' : undefined"
                 >{{ item.person.displayName ?? item.person.username }}</span
+              >
+              <!-- With the bar down the cell's left edge, what marks the viewer's own row
+                   beyond its tint, which UI-13 holds to 4% (docs/decisions/0035). In
+                   today's red, and text, so a screen reader reads it with the name. The
+                   name is cut before it is. -->
+              <span
+                v-if="item.isMine"
+                class="shrink-0 rounded-control border border-today px-1 text-xs leading-4 text-today"
+                >You</span
               >
               <span
                 v-if="item.regionCode"

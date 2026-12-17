@@ -1,6 +1,11 @@
 # 0015. "Go to today" keeps your place, and "Find me" pulses your row
 
 - Status: Done
+- Amended after its `/code-review` (2026-12-17): the pulse is removed once it has run, so a
+  rebuilt row overlay does not replay it, and under reduced motion it is never started
+  rather than started without an animation; a Find me during a load that finds no row puts
+  the position back; a load starting before the last one's position is back keeps that
+  position. The flow covers the first two.
 - Date: 2026-12-17
 - Requirements added or changed: UI-17 (the pulse), UI-21 (the vertical position kept
   across a year's load). See [SPEC.md](../../SPEC.md).
@@ -29,7 +34,7 @@ which row it found with two pulses of the hover tint, except under reduced motio
 
 - Once `scrollToMine` has scrolled, an overlay on the own row runs one animation: the
   hover's tint fading in and out twice in one second. Each "Find me" restarts it.
-- Under `prefers-reduced-motion: reduce` it does not run.
+- Under `prefers-reduced-motion: reduce` it is not started. Once it has run it is removed.
 - The UI-17 flow reads the animation the overlay runs: its opacity keyframes peak twice,
   and its peaks per second are at most three; under reduced motion it runs none.
 

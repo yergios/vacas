@@ -271,6 +271,7 @@
               v-if="minePulse > 0"
               :key="minePulse"
               class="calendar-hover calendar-mine-pulse absolute inset-0"
+              @animationend="minePulse = 0"
             />
           </div>
           <div
@@ -643,26 +644,34 @@ async function scrollToToday() {
 
 // A Find me pressed while a year loads, waiting for its rows (see scrollToMine).
 let mineScrollPending = false;
-// How many times Find me has scrolled to the row: the key of its pulse.
+// The key of Find me's pulse, raised by each press that scrolls, and 0 once the pulse has run:
+// the pulse lives inside the own row's overlay, which is built again whenever the row comes
+// back (a year loaded, a search cleared), and a key still raised then would pulse with no
+// press at all.
 const minePulse = ref(0);
+// Not asked of CSS alone: under reduced motion a pulse that never runs would never end, and
+// would play on the next rebuild once the setting changed (docs/decisions/0036).
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Scrolls the grid so the viewer's own row is centered in the rows on screen, or as near as
- * the grid's ends allow. No-op if the row isn't in the grid. The horizontal position is
- * left alone: which day is in view is scrollToToday's business (docs/decisions/0034). */
-async function scrollToMine() {
+ * the grid's ends allow, and says whether it did. No-op if the row isn't in the grid. The
+ * horizontal position is left alone: which day is in view is scrollToToday's business
+ * (docs/decisions/0034). */
+async function scrollToMine(): Promise<boolean> {
   await nextTick();
   // While a year loads the body is only the skeleton's rows tall, too short to scroll to a
   // row far down, so the scroll waits for the rows instead of being clamped near the top.
   if (props.loading) {
     mineScrollPending = true;
-    return;
+    return false;
   }
   const container = containerRef.value;
-  if (!container || mineTop.value === null) return;
+  if (!container || mineTop.value === null) return false;
   // mineTop is measured from under the sticky day header, which covers the top HEADER_H of
   // the scroller, so the rows on screen are the scroller's height less the header's.
   container.scrollTop = mineTop.value - (container.clientHeight - HEADER_H - ROW_H) / 2;
-  minePulse.value++;
+  if (!reducedMotion.matches) minePulse.value++;
+  return true;
 }
 
 // The vertical position from before a year's load. The skeleton is a screen of rows tall,
@@ -672,25 +681,31 @@ async function scrollToMine() {
 let topBeforeLoad: number | null = null;
 
 // Watched before the DOM updates, so the start of a load reads the position the rows had,
-// and its end puts it back once they are rendered again.
+// and its end puts it back once they are rendered again. A load that starts before the last
+// one's position is back keeps that position, since the scroll it would read is the
+// skeleton's.
 watch(
   () => props.loading,
   async (loading) => {
     if (loading) {
-      topBeforeLoad = containerRef.value?.scrollTop ?? null;
+      if (topBeforeLoad === null) topBeforeLoad = containerRef.value?.scrollTop ?? null;
       return;
     }
-    const top = topBeforeLoad;
-    topBeforeLoad = null;
-    // A Find me pressed during the load asked for a row of its own.
+    // A Find me pressed during the load asked for a row of its own, unless the row is not
+    // there to scroll to, when the position is put back as for any other load.
     if (mineScrollPending) {
       mineScrollPending = false;
-      scrollToMine();
-      return;
+      if (await scrollToMine()) {
+        topBeforeLoad = null;
+        return;
+      }
+    } else {
+      await nextTick();
     }
-    if (top === null) return;
-    await nextTick();
-    if (containerRef.value) containerRef.value.scrollTop = top;
+    if (props.loading) return;
+    const top = topBeforeLoad;
+    topBeforeLoad = null;
+    if (top !== null && containerRef.value) containerRef.value.scrollTop = top;
   },
 );
 
@@ -1181,11 +1196,11 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
 
 /* Find me's pulse (docs/decisions/0036): the hover's tint fading in and out twice in one
    second, under the three flashes a second WCAG 2.3.1 allows, and on a row too small a share
-   of the screen to count as a flash at all. It ends on its last frame, transparent, so it is
-   left in place, to be replaced by the next press. Not under reduced motion. */
+   of the screen to count as a flash at all. Removed when it ends; never started under
+   reduced motion (scrollToMine). */
 .calendar-mine-pulse {
   opacity: 0;
-  animation: calendar-mine-pulse 1s ease-in-out forwards;
+  animation: calendar-mine-pulse 1s ease-in-out;
 }
 @keyframes calendar-mine-pulse {
   0%,
@@ -1196,11 +1211,6 @@ function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
   25%,
   75% {
     opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .calendar-mine-pulse {
-    animation: none;
   }
 }
 

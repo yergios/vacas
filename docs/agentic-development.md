@@ -290,6 +290,13 @@ machine or another browser would meet:
   flow now imitates such a browser, cancelling the button's mousedown and taking the focus
   away, and failed until a pressed control was kept wide too.
 
+Change spec 0015's review found the same blind spot from the other side: the flow read
+"Find me"'s pulse once, right after the press, and never looked again. The pulse sat inside
+the own row's overlay, which is built again whenever the row comes back, so a year loaded
+or a search cleared replayed it with no press. The flow now pauses animations through the
+DevTools `Animation` domain to read the pulse, lets it run out, and checks it does not come
+back when the row is hidden and shown again.
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

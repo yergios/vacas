@@ -1627,35 +1627,47 @@ test(
       await page.waitFor(rowInView, { what: "your own row in view" });
 
       // Then it pulses twice, under the three flashes a second WCAG 2.3.1 allows
-      // (docs/decisions/0036). The animation holds its last frame, so it is still there to
-      // read once it has run.
+      // (docs/decisions/0036). Read paused, so the one-second animation cannot end first.
       const pulse = `(() => {
         const el = document.querySelector(".calendar-mine-pulse");
         const [animation] = el?.getAnimations() ?? [];
         if (!animation) return { element: !!el, animation: null };
         const opacities = animation.effect.getKeyframes().map((k) => Number(k.opacity));
         const peaks = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
-        return { element: true, animation: { peaks, perSecond: peaks / (animation.effect.getTiming().duration / 1000), last: opacities.at(-1) } };
+        return { element: true, animation: { peaks, perSecond: peaks / (animation.effect.getTiming().duration / 1000) } };
       })()`;
-      const pulsed = await page.evaluate(pulse);
+      await page.send("Animation.enable");
+      await page.send("Animation.setPlaybackRate", { playbackRate: 0 });
+      let pulsed;
+      try {
+        await page.click("main button", { text: "Find me" });
+        await page.waitFor(`document.querySelector(".calendar-mine-pulse")`, { what: "the pulse" });
+        pulsed = await page.evaluate(pulse);
+      } finally {
+        await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
+      }
       assert.equal(pulsed.animation?.peaks, 2, `the pulse: ${JSON.stringify(pulsed)}`);
       assert.ok(pulsed.animation.perSecond <= 3, `${pulsed.animation.perSecond} pulses a second`);
-      assert.equal(pulsed.animation.last, 0, "the pulse's last frame");
 
-      // Pressed again, it pulses again; under reduced motion it scrolls and does not pulse.
-      const first = await page.evaluate(`(window.__firstPulse = document.querySelector(".calendar-mine-pulse"), true)`);
-      assert.ok(first);
-      await page.click("main button", { text: "Find me" });
-      await page.waitFor(`document.querySelector(".calendar-mine-pulse") !== window.__firstPulse`, {
-        what: "a new pulse",
-      });
+      // Once it has run it is gone, and hiding and showing the row again, which builds its
+      // overlay again, does not replay it: only a press pulses.
+      await page.waitFor(`!document.querySelector(".calendar-mine-pulse")`, { what: "the pulse gone once run" });
+      await focusOn("#personSearch");
+      await page.send("Input.insertText", { text: "Filler" });
+      await page.waitFor(`!document.querySelector(".calendar-mine")`, { what: "your row hidden again" });
+      await press("Escape");
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your row back" });
+      await page.frames(2);
+      assert.equal(await page.evaluate(`!!document.querySelector(".calendar-mine-pulse")`), false, "a pulse with no press");
+
+      // Under reduced motion it scrolls and does not pulse.
       await page.send("Emulation.setEmulatedMedia", {
         features: [{ name: "prefers-reduced-motion", value: "reduce" }],
       });
       try {
         await page.click("main button", { text: "Find me" });
         await page.frames(2);
-        assert.deepEqual(await page.evaluate(pulse), { element: true, animation: null }, "the pulse under reduced motion");
+        assert.deepEqual(await page.evaluate(pulse), { element: false, animation: null }, "the pulse under reduced motion");
       } finally {
         await page.send("Emulation.setEmulatedMedia", { features: [] });
       }

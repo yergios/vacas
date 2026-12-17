@@ -173,7 +173,7 @@ async function openProfile() {
 /** A weekday of this year in view in your own row, away from the name column: where to
  * click, and its date. Every day header exists, in order from 1 January, so a header's
  * position in the list is its day of the year. */
-function ownDayInView() {
+function ownDayInView({ weekend = false } = {}) {
   return page.evaluate(`(() => {
     const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
     const grid = document.querySelector("[role=grid]").getBoundingClientRect();
@@ -184,7 +184,7 @@ function ownDayInView() {
       const r = header.getBoundingClientRect();
       const date = new Date(year, 0, 1 + i, 12);
       const weekday = date.getDay() !== 0 && date.getDay() !== 6;
-      if (weekday && r.left > left + 2 * r.width && r.right < grid.right - r.width) {
+      if (weekday !== ${weekend} && r.left > left + 2 * r.width && r.right < grid.right - r.width) {
         const iso = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
           .map((n) => String(n).padStart(2, "0")).join("-");
         return { x: r.left + r.width / 2, y: mine.top + mine.height / 2, iso };
@@ -577,6 +577,51 @@ test(
     await page.click("[aria-modal=true] button", { text: "Delete" });
     await page.waitFor(modalClosed, { what: "the dialog to close after deleting" });
     assert.deepEqual(await ownAbsencesOn(day.iso), []);
+  }),
+);
+
+// The calendar never paints a weekend, and no absence starts or ends on one (ABS-13), so an
+// empty weekend day in your row offers nothing to add (docs/decisions/0037).
+test(
+  "[UI-4] an empty weekend day in your own row offers no add: no tooltip for it, no pointer, and a click opens nothing",
+  flow(async () => {
+    await openCalendar();
+    const weekday = await ownDayInView();
+    const weekend = await ownDayInView({ weekend: true });
+    assert.ok(weekday && weekend, "no weekday and weekend day of this year in view");
+    assert.deepEqual(await ownAbsencesOn(weekend.iso), [], `${weekend.iso} is not empty`);
+    // What the pointer meets there: the grid's one hover cell, which carries the cursor, and
+    // the tooltip it shows.
+    const under = ({ x, y }) =>
+      page.evaluate(`(() => {
+        const tip = document.querySelector("#app-tooltip");
+        return {
+          cursor: getComputedStyle(document.elementFromPoint(${x}, ${y})).cursor,
+          tooltip: tip.dataset.shown === "true" ? tip.textContent.trim() : "",
+        };
+      })()`);
+    const moveTo = ({ x, y }) => page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    try {
+      // A weekday offers it, so the checks below can tell.
+      await moveTo(weekday);
+      await page.waitFor(`document.querySelector("#app-tooltip").textContent.includes("Click to add absence")`, {
+        what: "the add tooltip on a weekday",
+      });
+      assert.equal((await under(weekday)).cursor, "pointer", "the cursor on a weekday");
+
+      await moveTo(weekend);
+      await page.frames(10);
+      const there = await under(weekend);
+      assert.ok(!/click to add/i.test(there.tooltip), `the tooltip on a weekend: ${there.tooltip}`);
+      assert.notEqual(there.cursor, "pointer", "the cursor on a weekend");
+
+      await page.clickAt(weekend.x, weekend.y);
+      await page.frames(5);
+      assert.ok(await page.evaluate(modalClosed), "a dialog opened from a weekend day");
+    } finally {
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+      if (await page.evaluate(modalOpen)) await press("Escape");
+    }
   }),
 );
 
@@ -2269,10 +2314,24 @@ async function whosOffSwatches() {
 
 test(
   "[UI-5] [UI-2] Off today shows each reason with the calendar's swatch for it",
-  flow(async () => {
+  flow(async (t) => {
     const today = isoOf(new Date());
+    // No absence starts or ends on a weekend (ABS-13). On one, a whole day is covered by an
+    // absence from the Friday before to the Monday after, and a part of the day cannot be
+    // had at all, so that kind is left to a weekday's run.
+    const weekend = [0, 6].includes(new Date().getDay());
+    const nearest = (weekday, step) => {
+      const d = new Date();
+      while (d.getDay() !== weekday) d.setDate(d.getDate() + step);
+      return isoOf(d);
+    };
     // One kind at a time: the list has each person once, and there is one of us.
     for (const kind of threeKinds([today, today, today])) {
+      if (weekend && kind.type === "PartOfDay") {
+        t.diagnostic("Part of the day is not checked on a weekend, where it cannot be");
+        continue;
+      }
+      if (weekend) Object.assign(kind.absence, { startDate: nearest(5, -1), endDate: nearest(1, 1) });
       const id = await addOwnAbsence(kind.absence);
       try {
         const swatches = await whosOffSwatches();

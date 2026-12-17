@@ -1,6 +1,6 @@
 # 0015. "Go to today" keeps your place, and "Find me" pulses your row
 
-- Status: Draft
+- Status: Done
 - Date: 2026-12-17
 - Requirements added or changed: UI-17 (the pulse), UI-21 (the vertical position kept
   across a year's load). See [SPEC.md](../../SPEC.md).

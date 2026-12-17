@@ -31,7 +31,7 @@
 
 - **The calendar's controls on one row** from a 1366 px window up: search, Sort and Filter at the left, and **Off today**, **+ Add absence** and **+ Add bank holiday** at the right. On a narrower window search, Sort and Filter shrink to their icons, each growing back while in use, and the row stays one row; the three buttons move to a second row together only when even that does not fit ([decision record](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md), [narrow windows](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)).
 - The calendar's toolbar sits on the page, no longer on the header's gray band.
-- **Find me** and **Go to today** are one width.
+- **Find me** and **Go to today** are one width. **Find me** pulses your row twice once it is in view, except under reduced motion ([decision record](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md)).
 - On the admin pages the scroll bar is at the window's right edge, from the header to the footer.
 - Sort can put everyone with an absence today first, as **Off today first, then name**.
 - The header shows the Vacas icon before your team's name.
@@ -80,6 +80,7 @@
 
 ### Fixed
 
+- **Go to today** from another year, or a year picked under **Filter**, no longer scrolls the calendar back to the top of the team.
 - Form labels sit level with their fields. They sat at the top of each row.
 - A required field's asterisk sits just beside its field, and the labels' words line up whether or not they are required. The asterisk used to sit a full column gap from its field.
 - Placeholders in fields are drawn in the secondary text color, which stands out at least 4.5:1 on every surface a field sits on. They were drawn at half the strength of the field's text, about 3.2:1 on the search box's hover color in light mode.

@@ -56,6 +56,12 @@ export function addDays(isoDate: string, days: number): string {
   return toIso(date);
 }
 
+/** Whether isoDate is a Saturday or Sunday, the weekend everywhere in the app. */
+export function isWeekend(isoDate: string): boolean {
+  const day = parse(isoDate).getDay();
+  return day === 0 || day === 6;
+}
+
 /** The first work day strictly after isoDate: a weekday that isHoliday doesn't reject.
  * Callers with no holiday calendar to hand omit isHoliday and get weekdays only. */
 export function nextWorkingDay(isoDate: string, isHoliday?: (iso: string) => boolean): string {

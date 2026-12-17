@@ -625,6 +625,56 @@ test(
   }),
 );
 
+// The dialog refuses what the API would (ABS-13) before sending it, as it does any other
+// incomplete form: its default button disabled, saying why (docs/decisions/0037).
+test(
+  "[UI-4] the absence dialog refuses a start, end or part of the day on a weekend, saying why",
+  flow(async () => {
+    await openCalendar();
+    await page.click("main button", { text: "+ Add absence" });
+    await page.waitFor(`document.querySelector("#absenceStart")`, { what: "the add absence dialog" });
+    // A week of this year, from its Monday.
+    const year = new Date().getFullYear();
+    const monday = new Date(year, 2, 1);
+    while (monday.getDay() !== 1) monday.setDate(monday.getDate() + 1);
+    const day = (offset) => isoOf(new Date(year, monday.getMonth(), monday.getDate() + offset));
+    const state = `(() => {
+      const button = [...document.querySelectorAll("[aria-modal=true] button")]
+        .find((b) => b.textContent.trim() === "Add absence");
+      return { disabled: button.disabled, why: button.closest("[data-tooltip]")?.dataset.tooltip ?? null };
+    })()`;
+    const refused = { disabled: true, why: "An absence can't start or end on a weekend." };
+    const accepted = { disabled: false, why: null };
+    try {
+      for (const [start, end, expected, what] of [
+        [day(5), day(7), refused, "starting on a Saturday"],
+        [day(0), day(6), refused, "ending on a Sunday"],
+        [day(3), day(8), accepted, "Thursday to Tuesday, across the weekend"],
+      ]) {
+        await setValue("#absenceStart", start);
+        await setValue("#absenceEnd", end);
+        await page.frames(1);
+        assert.deepEqual(await page.evaluate(state), expected, what);
+      }
+      await setValue("#absenceType", "PartOfDay");
+      await page.waitFor(`document.querySelector("#apptStart")`, { what: "the time fields" });
+      await setValue("#apptStart", "09:00");
+      await setValue("#apptEnd", "10:00");
+      for (const [date, expected, what] of [
+        [day(5), refused, "a part of a Saturday"],
+        [day(2), accepted, "a part of a Wednesday"],
+      ]) {
+        await setValue("#apptDate", date);
+        await page.frames(1);
+        assert.deepEqual(await page.evaluate(state), expected, what);
+      }
+    } finally {
+      await press("Escape");
+      await page.waitFor(modalClosed, { what: "the dialog closed" });
+    }
+  }),
+);
+
 test(
   "[UI-4] a day's list names each Delete by its absence's times, and deletes that absence",
   flow(async () => {

@@ -42,10 +42,14 @@ grid does not offer it, the dialog refuses it, and the API rejects it.
 
 - The default button is disabled while the start or end date, or the Part of the day's day,
   is a Saturday or Sunday, and its tooltip says "An absence can't start or end on a
-  weekend." The day list's "Add another for this day" is not offered on a weekend day.
+  weekend."
 - A new absence's default day, today when opened from the toolbar, moves to the next
-  weekday when it is a weekend.
-- `isWeekend(iso)` in `lib/dates.ts`, used by the grid and the dialog.
+  weekday when it is a weekend. No flow holds this: it turns on today's date, which the
+  browser checks do not set.
+- The day list's "Add another for this day" is left as it is: the list shows only for a day
+  holding several parts of a day, which no longer fall on a weekend, and for one saved
+  before this rule the form's refusal says why.
+- `isWeekend(iso)` in `lib/dates.ts`, for the dialog. The grid already holds each day's.
 - A flow: a Saturday start, then a Sunday end, then a Part of the day on a Saturday each
   disable "Add absence" with that tooltip; weekdays enable it.
 

@@ -156,9 +156,11 @@
           :data-tooltip="
             canSubmit
               ? undefined
-              : showTimeFields
-                ? 'Set a day and a valid time range first.'
-                : 'Set a valid start and end date first.'
+              : onWeekend
+                ? 'An absence can\'t start or end on a weekend.'
+                : showTimeFields
+                  ? 'Set a day and a valid time range first.'
+                  : 'Set a valid start and end date first.'
           "
         >
           <button
@@ -181,7 +183,15 @@ import { computed, onMounted, ref, watch } from "vue";
 import { createAbsence, deleteAbsence, updateAbsence } from "@/api/absences";
 import AppAlert from "@/components/AppAlert.vue";
 import AppModal from "@/components/AppModal.vue";
-import { formatLongDate, formatTimeRange, toApiTime, toDisplayTime, today } from "@/lib/dates";
+import {
+  formatLongDate,
+  formatTimeRange,
+  isWeekend,
+  nextWorkingDay,
+  toApiTime,
+  toDisplayTime,
+  today,
+} from "@/lib/dates";
 import { useConfigStore } from "@/stores/config";
 import {
   ABSENCE_FILL_CLASS,
@@ -265,7 +275,10 @@ const showTimeFields = computed(() => type.value === "PartOfDay");
 // Re-seeds every form field from scratch, since editingAbsence can now change mid-lifecycle
 // (openForEdit/openForAdd below) instead of being fixed for the modal's whole lifetime.
 function seedFormFrom(absence: AbsenceDto | null) {
-  const day = absence?.startDate ?? props.initialDate ?? today();
+  // A new one opened on a weekend, from the toolbar, starts on the next weekday rather than
+  // on a day the form would refuse (docs/decisions/0037).
+  const fresh = props.initialDate ?? today();
+  const day = absence?.startDate ?? (isWeekend(fresh) ? nextWorkingDay(fresh) : fresh);
   startDate.value = absence?.startDate ?? day;
   endDate.value = absence?.endDate ?? day;
   type.value = absence?.type ?? "Vacation";
@@ -309,7 +322,19 @@ watch(showTimeFields, (nowTimeBased) => {
   }
 });
 
+// The calendar never paints a weekend, so no absence starts or ends on one, and the API
+// refuses it (ABS-13, docs/decisions/0037). Refused here first, saying why, as an incomplete
+// form is. One may still span a weekend.
+const onWeekend = computed(() => {
+  if (showTimeFields.value) return !!apptDate.value && isWeekend(apptDate.value);
+  return (
+    (!!startDate.value && isWeekend(startDate.value)) ||
+    (!!endDate.value && isWeekend(endDate.value))
+  );
+});
+
 const canSubmit = computed(() => {
+  if (onWeekend.value) return false;
   if (showTimeFields.value) {
     return (
       !!apptDate.value &&

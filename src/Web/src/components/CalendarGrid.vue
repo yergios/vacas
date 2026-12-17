@@ -536,6 +536,7 @@ function setHover(point: GridPoint | null) {
       cell.style.transform = `translate(${dayAreaCss(dayX(dayIdx))}, ${rowY(rowIdx)}px)`;
       const item = rows.value[rowIdx]!;
       const segment = segmentAt(segmentsFor(item.person.id, item.person.homeCity), dayIdx);
+      const clickable = isClickable(item.isMine, !!segment, dayIdx);
       const title = segment
         ? absenceTooltip(
             item.person,
@@ -543,16 +544,16 @@ function setHover(point: GridPoint | null) {
             item.isMine,
             configStore.config?.homeTimeZone,
           )
-        : emptyCellTitle(item.isMine, dayRenderInfo.value[dayIdx]!.holidayTitle);
+        : emptyCellTitle(clickable, dayRenderInfo.value[dayIdx]!.holidayTitle);
       // Driven directly rather than through a data-tooltip attribute: this is one overlay
       // element that moves from cell to cell under a still cursor, so it never re-enters
       // anything and no delegated pointerover would ever fire for the new text. Called on
       // every change, not only when the words differ - the same text one column over still
       // has to move with the cell.
       showTooltip(cell, title);
-      if (item.isMine !== hoverPointer) {
-        hoverPointer = item.isMine;
-        cell.classList.toggle("cursor-pointer", item.isMine);
+      if (clickable !== hoverPointer) {
+        hoverPointer = clickable;
+        cell.classList.toggle("cursor-pointer", clickable);
       }
     } else {
       hideTooltip();
@@ -577,7 +578,8 @@ function handleMouseLeave() {
 // One handler for the whole grid, resolved from coordinates. A day stacking several
 // time-based absences needs one unambiguous click target rather than "click the one
 // letter currently shown", so the whole cell is clickable for the viewer's own row
-// regardless of what it holds. Non-owned rows stay non-clickable (tooltip only).
+// whatever it holds, but for an empty weekend day (isClickable). Non-owned rows stay
+// non-clickable (tooltip only).
 function handleClick(event: MouseEvent) {
   // The click that ends a resize drag isn't a click on a cell - see resizeMoved above.
   if (resizeMoved) {
@@ -593,10 +595,17 @@ function handleClick(event: MouseEvent) {
   }
   if (point.rowIdx < 0) return;
   const item = rows.value[point.rowIdx]!;
-  if (!item.isMine) return;
   const segment = segmentAt(segmentsFor(item.person.id, item.person.homeCity), point.dayIdx);
+  if (!isClickable(item.isMine, !!segment, point.dayIdx)) return;
   if (segment) emit("edit-absence", segment.absences, day.iso);
   else emit("add-absence", day.iso);
+}
+
+// A cell of the viewer's own row opens what is on it, or adds an absence on an empty day,
+// but not on an empty weekend day: no absence starts or ends on one (ABS-13,
+// docs/decisions/0037). A weekend inside an absence still opens it.
+function isClickable(isMine: boolean, hasAbsence: boolean, dayIdx: number): boolean {
+  return isMine && (hasAbsence || !days.value[dayIdx]!.isWeekend);
 }
 
 function handleScroll() {
@@ -1134,8 +1143,8 @@ function handleHeaderClick(day: { iso: string }) {
   }
 }
 
-function emptyCellTitle(isMine: boolean, holidayTitle: string): string {
-  if (!isMine) return holidayTitle;
+function emptyCellTitle(canAdd: boolean, holidayTitle: string): string {
+  if (!canAdd) return holidayTitle;
   return holidayTitle ? `${holidayTitle} (click to add absence)` : "Click to add absence";
 }
 </script>

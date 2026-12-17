@@ -327,8 +327,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   `[test]`
 - **UI-3** Hovering a cell must list every absence on it, its own or not, with time ranges
   for time-based ones labelled with `Team:HomeTimeZone`. `[test]`
-- **UI-4** A member must be able to add an absence from any empty day in their own row, and
-  edit or delete their own absences from the calendar. `[test]`
+- **UI-4** A member must be able to add an absence from any empty weekday in their own row,
+  and edit or delete their own absences from the calendar. An empty weekend day must offer
+  no add: no tooltip saying so, no pointer, and a click must open nothing
+  ([0037](docs/decisions/0037-no-absence-starts-or-ends-on-a-weekend.md)). `[test]`
 - **UI-5** "Off today" must list everyone with an absence covering today or a bank holiday
   of their own today, each person once, time-based absences first, and for whole-day
   absences the first later working day they are back, skipping their own holidays and

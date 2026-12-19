@@ -4,7 +4,8 @@
   in each mode, and fills keep their hues under forced colors; and by
   [0033](0033-part-of-the-day-replaces-appointment.md): Appointment is "Part of the day", the
   only part-day type, and Other is whole days only; and by
-  [0035](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md): today's red also marks "You"
+  [0035](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md): today's red also marks "You";
+  and by [0038](0038-indigo-and-teal-calendar-palette.md): indigo, teal and slate
 - Date: 2026-12-08
 - Change spec: [0008](../specs/0008-a-fixed-look-and-absences-by-color.md)
 

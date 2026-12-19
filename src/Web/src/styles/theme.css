@@ -38,13 +38,13 @@
   --color-border: light-dark(#d0d0d0, #3a3a3a); /* hairlines: grid lines, dividers */
   --color-border-strong: light-dark(#7d7d7d, #8a8a8a); /* inputs, selects, plain buttons */
 
-  /* The calendar, the only place a hue means something (docs/decisions/0023). Other is the
-     quietest of the three and never red: it is where illness is recorded. */
-  --color-today: light-dark(#c8102e, #ff6b6b);
-  --color-holiday: light-dark(#f7dc8f, #5e4514);
-  --color-absence-vacation: light-dark(#2f6fde, #5c9cfa);
-  --color-absence-other: light-dark(#7a7a7a, #9a9a9a);
-  --color-absence-part-of-day: light-dark(#147a36, #6cc644);
+  /* The calendar, the only place a hue means something (docs/decisions/0023, values from
+     0038). Other is the quietest of the three and never red: it is where illness is recorded. */
+  --color-today: light-dark(#be123c, #fb7185);
+  --color-holiday: light-dark(#fdeab0, #3f330f);
+  --color-absence-vacation: light-dark(#4f5ee8, #97a1fd);
+  --color-absence-other: light-dark(#7a8699, #838c9c);
+  --color-absence-part-of-day: light-dark(#0b6b63, #3ddcc8);
 
   /* Errors and success. error is tuned as text on the page and is too light in dark mode
      to carry white text, so count badges have a fill of their own. */

@@ -42,6 +42,8 @@ public sealed class TestApp : WebApplicationFactory<Program>
 
     public string DatabasePath => Path.Combine(directory, "vacas.db");
 
+    private string ReadOnlyConnectionString => $"Data Source={DatabasePath};Mode=ReadOnly";
+
     /// <summary>When set, the app runs from a content root of its own whose
     /// wwwroot/index.html holds this, as if it were the frontend build. Left unset, the
     /// content root is the Api project, whose wwwroot exists only after a frontend build, so
@@ -106,7 +108,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
     /// the app, so it also answers when the app failed to start.</summary>
     public List<string> TableNames()
     {
-        using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadOnly");
+        using var connection = new SqliteConnection(ReadOnlyConnectionString);
         connection.Open();
 
         using var command = connection.CreateCommand();
@@ -205,7 +207,14 @@ public sealed class TestApp : WebApplicationFactory<Program>
 
         // Pooled connections keep the file open, which would stop the directory going.
         // Checked first because the factory's Dispose and DisposeAsync both end up here.
-        SqliteConnection.ClearAllPools();
+        // Only this app's two pools: ClearAllPools also closed the idle connections of apps
+        // in other test classes, which xUnit runs in parallel, and one starting up then ran
+        // its migration on a disposed handle.
+        foreach (var connectionString in new[] { settings["ConnectionStrings:VacasDb"], ReadOnlyConnectionString })
+        {
+            using var connection = new SqliteConnection(connectionString);
+            SqliteConnection.ClearPool(connection);
+        }
         if (Directory.Exists(directory))
             Directory.Delete(directory, recursive: true);
     }

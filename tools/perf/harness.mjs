@@ -474,6 +474,20 @@ async function measureOnce(traceFile) {
     if (swept < 120 * 28)
       problems.push(`the horizontal sweep moved ${swept} px, not across several months`);
 
+    // The edge steps: scrolled to the period's last day, its button moves the period a
+    // quarter later, then from its first day a quarter earlier, back where it was. Only the
+    // new quarter is read; the grid keeps the days in view where they were. Held to the DOM
+    // budget only, like the year switch.
+    async function edgeStep(name, scrollLeft, hook) {
+      await evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${scrollLeft}`);
+      await frames(3);
+      await measure(name, () => clickHook(hook), 30);
+      if ((await segmentCount()) === 0)
+        problems.push(`no absence segment is drawn after ${name}, so it measured an empty grid`);
+    }
+    await edgeStep("edge-step-later", 1e7, "period-later");
+    await edgeStep("edge-step-earlier", 0, "period-earlier");
+
     // Region filter: pick the first region (shows skeleton, then applies), then unpick. A
     // region's own checkbox, not "All", which only ever clears the filter.
     async function toggleFirstRegion() {
@@ -590,7 +604,7 @@ async function measureOnce(traceFile) {
 // baseline.json holds the "after, 1000 people" column of README.md. Each interaction is
 // held to the baseline whose key its name starts with, the longest such key: every
 // search keystroke to "search-type", every sort mode to "sort", and so on. An interaction
-// with no baseline (the year switch) is held to the DOM budget only.
+// with no baseline (the year switch, the edge steps) is held to the DOM budget only.
 const baseline = JSON.parse(
   readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json"), "utf8"),
 );
@@ -619,6 +633,8 @@ const EXPECTED = [
   "scroll-vertical-20-ticks",
   "scroll-horizontal-20-ticks",
   "scroll-horizontal-months",
+  "edge-step-later",
+  "edge-step-earlier",
   "region-filter-on",
   "region-filter-off",
   "year-switch-prev",

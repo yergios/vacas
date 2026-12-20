@@ -1,10 +1,34 @@
 <template>
   <div class="flex gap-1.5 flex-1 min-h-0">
+    <!-- At the period's first day the arrow gives way to the button that moves the period a
+         quarter earlier (docs/decisions/0039): a button of its own, so the arrow's hold to
+         scroll never runs on into a move. -->
     <button
+      v-if="!canScrollLeft"
       type="button"
-      class="shrink-0 w-9 flex items-center justify-center rounded-control border border-border-strong bg-background text-ink hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background disabled:cursor-not-allowed"
+      :class="EDGE_BUTTON_CLASS"
+      aria-label="Three months earlier"
+      data-tooltip="Three months earlier"
+      data-perf="period-earlier"
+      @click="movePeriod(-1)"
+    >
+      <svg
+        class="w-5 h-5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
+      </svg>
+    </button>
+    <button
+      v-else
+      type="button"
+      :class="EDGE_BUTTON_CLASS"
       aria-label="Scroll left"
-      :disabled="!canScrollLeft"
       @click="handlePageClick(-1)"
       @mousedown="startHold(-1)"
       @mouseup="stopHold"
@@ -289,10 +313,31 @@
     </div>
 
     <button
+      v-if="!canScrollRight"
       type="button"
-      class="shrink-0 w-9 flex items-center justify-center rounded-control border border-border-strong bg-background text-ink hover:bg-surface transition-colors disabled:opacity-40 disabled:hover:bg-background disabled:cursor-not-allowed"
+      :class="EDGE_BUTTON_CLASS"
+      aria-label="Three months later"
+      data-tooltip="Three months later"
+      data-perf="period-later"
+      @click="movePeriod(1)"
+    >
+      <svg
+        class="w-5 h-5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M13 17l5-5-5-5M6 17l5-5-5-5" />
+      </svg>
+    </button>
+    <button
+      v-else
+      type="button"
+      :class="EDGE_BUTTON_CLASS"
       aria-label="Scroll right"
-      :disabled="!canScrollRight"
       @click="handlePageClick(1)"
       @mousedown="startHold(1)"
       @mouseup="stopHold"
@@ -326,7 +371,7 @@ import {
   segmentAt,
   segmentsForPerson,
 } from "@/lib/absenceSegments";
-import { parse, toIso, today } from "@/lib/dates";
+import { daysBetween, parse, toIso, today } from "@/lib/dates";
 import {
   COL_W,
   DAY_H,
@@ -375,7 +420,14 @@ const emit = defineEmits<{
   "edit-holiday": [holiday: BankHolidayDto];
   "add-holiday": [date: string];
   reorder: [personId: number, targetPersonId: number];
+  /** Move the period by this many quarters, later when positive (lib/period.ts). */
+  "move-period": [quarters: 1 | -1];
 }>();
+
+// The scroll arrows and the edge buttons that take their place at the period's ends, one
+// look for the four.
+const EDGE_BUTTON_CLASS =
+  "shrink-0 w-9 flex items-center justify-center rounded-control border border-border-strong bg-background text-ink hover:bg-surface transition-colors";
 
 // Rows rendered beyond the visible ones on each side, so a scroll of a few rows lands on
 // rows that already exist and the window only has to catch up, not race the frame.
@@ -843,6 +895,35 @@ function handlePageClick(direction: 1 | -1) {
   }
   scrollByPage(direction);
 }
+
+// A hold that scrolled to the end swapped its arrow for the edge button under the pointer,
+// so the arrow's mouseup never came: what the hold left set is cleared before the move.
+function movePeriod(quarters: 1 | -1) {
+  stopHold();
+  holdEngaged = false;
+  emit("move-period", quarters);
+}
+
+// A new period keeps the days in view where they were on screen: the scroll moves by the
+// days the period's start moved (UI-23). Read before the DOM changes, since a shorter
+// content box clamps the scroll, and written after, before anything awaiting the next tick
+// (Go to today, a year picked) puts the view where it wants it instead.
+let leftBeforePeriod = 0;
+watch(
+  () => props.period,
+  () => {
+    leftBeforePeriod = containerRef.value?.scrollLeft ?? 0;
+  },
+);
+watch(
+  () => props.period,
+  (next, prev) => {
+    const container = containerRef.value;
+    if (!container) return;
+    container.scrollLeft = leftBeforePeriod - daysBetween(prev.from, next.from) * COL_W;
+  },
+  { flush: "post" },
+);
 
 // ---- Days and columns ------------------------------------------------------------------
 

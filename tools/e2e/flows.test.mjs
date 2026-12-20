@@ -1905,6 +1905,136 @@ test(
   }),
 );
 
+/** Adds `count` people named to sort before "E2E Member", so the grid can scroll down, and
+ * returns their ids. */
+async function addFillers(count, prefix) {
+  const created = [];
+  for (let i = 0; i < count; i++) {
+    const { status, body } = await api(APP_URL, "api/admin/people", {
+      method: "POST",
+      body: JSON.stringify({ username: `${prefix}${i}`, displayName: `Aaa ${prefix} ${String(i).padStart(2, "0")}` }),
+    });
+    assert.equal(status, 201, `creating ${prefix} ${i}`);
+    created.push(body.id);
+  }
+  return created;
+}
+
+/** The day header nearest the given edge of the grid's day area, with where it is, its date
+ * from its column index, and the grid's scroll. */
+function edgeDay(edge) {
+  const start = periodStart();
+  return page.evaluate(`(() => {
+    const g = document.querySelector("[role=grid]");
+    const [corner, ...headers] = g.querySelectorAll("[role=columnheader]");
+    const left = corner.getBoundingClientRect().right;
+    const right = g.getBoundingClientRect().left + g.clientLeft + g.clientWidth;
+    const inView = headers.filter((h) => {
+      const r = h.getBoundingClientRect();
+      return r.left >= left - 0.5 && r.right <= right + 0.5;
+    });
+    const h = ${edge === "right" ? "inView.at(-1)" : "inView[0]"};
+    return {
+      col: Number(h.getAttribute("aria-colindex")),
+      x: h.getBoundingClientRect().left,
+      colCount: Number(g.getAttribute("aria-colcount")),
+      top: g.scrollTop,
+    };
+  })()`).then((d) => ({ ...d, iso: isoOf(new Date(start.getFullYear(), start.getMonth(), start.getDate() + d.col - 2, 12)) }));
+}
+
+// At either end of the period a button moves it a quarter that way, keeping its length, with
+// the view where it was (docs/decisions/0039).
+test(
+  "[UI-23] [UI-21] at either end of the period its button moves it three months that way, keeping its length, the days in view where they were and the grid's vertical position",
+  flow(async () => {
+    const created = await addFillers(60, "edge");
+    try {
+      await openCalendar();
+      const grid = `document.querySelector("[role=grid]")`;
+      const later = `[data-perf="period-later"]`;
+      const earlier = `[data-perf="period-earlier"]`;
+      const start = periodStart();
+      // Days in the period moved by `months`: its length kept, in months.
+      const daysMoved = (months) =>
+        Math.round(
+          (new Date(start.getFullYear(), start.getMonth() + 16 + months, 1, 12) -
+            new Date(start.getFullYear(), start.getMonth() + months, 1, 12)) /
+            86_400_000,
+        );
+      const firstDay = `(() => {
+        const h = document.querySelector('[role=columnheader][aria-colindex="2"]');
+        return h ? h.firstElementChild.textContent.trim() : null;
+      })()`;
+
+      // Away from either end, neither button is offered: the arrows scroll.
+      await scrollGridTo(1400);
+      assert.deepEqual(
+        await page.evaluate(`[!!document.querySelector('${later}'), !!document.querySelector('${earlier}')]`),
+        [false, false],
+        "a period button away from the ends",
+      );
+
+      await page.evaluate(`${grid}.scrollTop = 600`);
+      await scrollGridTo(1e7);
+      const before = await edgeDay("right");
+      assert.ok(before.top > 0, "the grid did not scroll down");
+      assert.equal(before.col, before.colCount, "the last day in view at the right end is not the period's last");
+      assert.equal(
+        await page.evaluate(`document.querySelector('${later}')?.getAttribute("aria-label")`),
+        "Three months later",
+        "the button at the right end",
+      );
+      await page.click(later);
+      await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${daysMoved(3) + 1}"`, {
+        what: "the period moved three months later",
+      });
+      await page.frames(3);
+      // The same day, now three months nearer the period's start.
+      const laterStart = new Date(start.getFullYear(), start.getMonth() + 3, 1, 12);
+      const [y, m, d] = before.iso.split("-").map(Number);
+      const laterCol = Math.round((new Date(y, m - 1, d, 12) - laterStart) / 86_400_000) + 2;
+      const after = await page.evaluate(`(() => {
+        const h = document.querySelector('[role=columnheader][aria-colindex="${laterCol}"]');
+        return h && { x: h.getBoundingClientRect().left, day: h.firstElementChild.textContent.trim(), top: ${grid}.scrollTop };
+      })()`);
+      assert.ok(after, `the day ${before.iso} is not rendered after the move`);
+      assert.equal(after.day, String(d), `column ${laterCol} is not ${before.iso}`);
+      assert.ok(Math.abs(after.x - before.x) < 1, `${before.iso} moved from x ${before.x} to ${after.x}`);
+      assert.equal(after.top, before.top, "the grid's vertical position after the move later");
+      assert.equal(await page.evaluate(`!!document.querySelector('${later}')`), false, "the button still offered once moved");
+
+      // The same at the left end, back where the period started.
+      await scrollGridTo(0);
+      const left = await edgeDay("left");
+      assert.equal(left.col, 2, "the first day in view at the left end is not the period's first");
+      const leftIso = isoOf(laterStart);
+      assert.equal(
+        await page.evaluate(`document.querySelector('${earlier}')?.getAttribute("aria-label")`),
+        "Three months earlier",
+        "the button at the left end",
+      );
+      await page.click(earlier);
+      await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${daysMoved(0) + 1}"`, {
+        what: "the period moved three months earlier",
+      });
+      await page.frames(3);
+      // dayHeader counts from the period around today, which this is again.
+      const back = await page.evaluate(`(() => {
+        const h = ${dayHeader(leftIso)};
+        return h && { x: h.getBoundingClientRect().left, top: ${grid}.scrollTop };
+      })()`);
+      assert.ok(back, `the day ${leftIso} is not rendered after the move back`);
+      assert.ok(Math.abs(back.x - left.x) < 1, `${leftIso} moved from x ${left.x} to ${back.x}`);
+      assert.equal(back.top, before.top, "the grid's vertical position after the move earlier");
+      await scrollGridTo(0);
+      assert.equal(await page.evaluate(firstDay), "1", "the period's first day");
+    } finally {
+      for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
 // Only the months in view, and one either side, have their day headers and columns rendered,
 // so the period's length costs the DOM nothing (docs/decisions/0039).
 test(

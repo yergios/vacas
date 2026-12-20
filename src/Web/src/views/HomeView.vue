@@ -169,6 +169,7 @@
       @edit-holiday="openEditHoliday"
       @add-holiday="openAddBankHoliday"
       @reorder="handleReorder"
+      @move-period="(quarters) => setPeriod(shiftPeriod(period, quarters))"
     />
 
     <div class="flex items-center justify-between flex-wrap gap-3">
@@ -258,6 +259,7 @@ import {
   periodFromYear,
   quartersOf,
   requestRanges,
+  shiftPeriod,
 } from "@/lib/period";
 import { reconcileList, sameList } from "@/lib/reconcile";
 import { groupRegions } from "@/lib/regionGroups";

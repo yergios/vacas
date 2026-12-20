@@ -1,3 +1,5 @@
+import { daysBetween } from "@/lib/dates";
+
 /**
  * The span of days the calendar shows: whole months around today, rather than a calendar
  * year, so an absence crossing 31 December is drawn whole (docs/decisions/0039). Lined up
@@ -64,11 +66,7 @@ function months(first: number, count: number): Period {
 
 /** Days from `from` to `to`, both included. */
 function daysIn({ from, to }: DateRange): number {
-  const utc = (isoDate: string) => {
-    const [y, m, d] = isoDate.split("-").map(Number);
-    return Date.UTC(y!, m! - 1, d!);
-  };
-  return (utc(to) - utc(from)) / 86_400_000 + 1;
+  return daysBetween(from, to) + 1;
 }
 
 /** The period the calendar opens on: from the 1st of the month three months before

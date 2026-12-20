@@ -56,6 +56,16 @@ export function addDays(isoDate: string, days: number): string {
   return toIso(date);
 }
 
+/** Whole days from one date to another, negative when `to` is the earlier. In UTC, so a DST
+ * change in between counts no hour. */
+export function daysBetween(from: string, to: string): number {
+  const utc = (isoDate: string) => {
+    const [y, m, d] = isoDate.split("-").map(Number);
+    return Date.UTC(y!, m! - 1, d!);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
+}
+
 /** Whether isoDate is a Saturday or Sunday, the weekend everywhere in the app. */
 export function isWeekend(isoDate: string): boolean {
   const day = parse(isoDate).getDay();

@@ -316,8 +316,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 ## UI: Calendar and browser
 
 - **UI-1** The calendar must show one row per person and one column per day of the selected
-  year, render only the rows in view, and keep the DOM size independent of team size
-  ([0010](docs/decisions/0010-windowed-calendar-grid.md)). `[review]`
+  year, render only the rows in view and the day headers and columns of the months in view
+  and one either side, and keep the DOM size independent of team size and of the number of
+  days shown ([0010](docs/decisions/0010-windowed-calendar-grid.md),
+  [0039](docs/decisions/0039-a-period-around-today.md)). `[review]`
 - **UI-2** An absence must be drawn as runs of days with identical content. A run is painted
   except on weekends and on that person's own bank holidays (HOL-9). A painted run is filled
   with its type's color: solid when a whole-day absence covers it, hatched when it holds

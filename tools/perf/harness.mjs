@@ -437,6 +437,33 @@ async function measureOnce(traceFile) {
       6,
     );
 
+    // Horizontal sweep across the months, from the grid's first day: the day headers and
+    // columns are rendered for the months in view and one either side, so each month
+    // boundary crossing the view's edge swaps a month of them (docs/decisions/0039). Held to
+    // the scroll baseline.
+    await evaluate(`document.querySelector('.overflow-auto').scrollLeft = 0`);
+    await frames(3);
+    await measure(
+      "scroll-horizontal-months",
+      async () => {
+        for (let i = 0; i < 40; i++) {
+          await send("Input.dispatchMouseEvent", {
+            type: "mouseWheel",
+            x: box.x,
+            y: box.y,
+            deltaX: 240,
+            deltaY: 0,
+          });
+          await frames(1);
+        }
+      },
+      6,
+    );
+    // Under about four months, it measured too few month boundaries to say anything.
+    const swept = await evaluate(`document.querySelector('.overflow-auto').scrollLeft`);
+    if (swept < 120 * 28)
+      problems.push(`the horizontal sweep moved ${swept} px, not across several months`);
+
     // Region filter: pick the first region (shows skeleton, then applies), then unpick. A
     // region's own checkbox, not "All", which only ever clears the filter.
     async function toggleFirstRegion() {
@@ -581,6 +608,7 @@ const EXPECTED = [
   "hover-sweep-20-rows",
   "scroll-vertical-20-ticks",
   "scroll-horizontal-20-ticks",
+  "scroll-horizontal-months",
   "region-filter-on",
   "region-filter-off",
   "year-switch-prev",

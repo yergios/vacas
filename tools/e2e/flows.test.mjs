@@ -170,19 +170,54 @@ async function openProfile() {
   });
 }
 
-/** A weekday of this year in view in your own row, away from the name column: where to
- * click, and its date. Every day header exists, in order from 1 January, so a header's
- * position in the list is its day of the year. */
+/** The first day the calendar shows, at midday: 1 January of this year. */
+function periodStart() {
+  return new Date(new Date().getFullYear(), 0, 1, 12);
+}
+
+/** How many days the calendar shows. */
+function periodDays() {
+  const start = periodStart();
+  return Math.round((new Date(start.getFullYear() + 1, 0, 1, 12) - start) / 86_400_000);
+}
+
+/** The index of the day `iso` in the calendar's days, from 0 on its first. */
+function dayIndexOf(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Math.round((new Date(y, m - 1, d, 12) - periodStart()) / 86_400_000);
+}
+
+/** The day header of the day `iso`, by its column index, which counts the names column
+ * first. Only the months in view have day headers, so this finds one only there. */
+const dayHeader = (iso) => `document.querySelector('[role=columnheader][aria-colindex="${dayIndexOf(iso) + 2}"]')`;
+
+/** Scrolls the grid so the day `iso` is in the middle of its day area, where its header and
+ * column are rendered. */
+async function showDay(iso) {
+  await page.evaluate(`(() => {
+    const grid = document.querySelector("[role=grid]");
+    const [corner, day] = grid.querySelectorAll("[role=columnheader]");
+    const width = day.getBoundingClientRect().width;
+    const names = corner.getBoundingClientRect().width;
+    grid.scrollLeft = ${dayIndexOf(iso)} * width - (grid.clientWidth - names - width) / 2;
+  })()`);
+  await page.waitFor(dayHeader(iso), { what: `the day header of ${iso}` });
+  await page.frames(2);
+}
+
+/** A weekday in view in your own row, away from the name column: where to click, and its
+ * date. A day header's column index gives its day. */
 function ownDayInView({ weekend = false } = {}) {
+  const start = periodStart();
   return page.evaluate(`(() => {
     const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
     const grid = document.querySelector("[role=grid]").getBoundingClientRect();
     const [corner, ...days] = document.querySelectorAll("[role=columnheader]");
     const left = corner.getBoundingClientRect().right;
-    const year = new Date().getFullYear();
-    for (const [i, header] of days.entries()) {
+    for (const header of days) {
       const r = header.getBoundingClientRect();
-      const date = new Date(year, 0, 1 + i, 12);
+      const i = Number(header.getAttribute("aria-colindex")) - 2;
+      const date = new Date(${start.getFullYear()}, ${start.getMonth()}, ${start.getDate()} + i, 12);
       const weekday = date.getDay() !== 0 && date.getDay() !== 6;
       if (weekday !== ${weekend} && r.left > left + 2 * r.width && r.right < grid.right - r.width) {
         const iso = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -1850,6 +1885,71 @@ test(
   }),
 );
 
+// Only the months in view, and one either side, have their day headers and columns rendered,
+// so the period's length costs the DOM nothing (docs/decisions/0039).
+test(
+  "[UI-1] scrolled across the months, the rendered day headers cover the view, carry their column indexes, and do not grow in number with the distance scrolled",
+  flow(async () => {
+    await openCalendar();
+    const grid = `document.querySelector("[role=grid]")`;
+    const days = periodDays();
+    assert.equal(
+      await page.evaluate(`${grid}.getAttribute("aria-colcount")`),
+      String(days + 1),
+      "the grid's column count: the names, then every day",
+    );
+    const start = periodStart();
+    const seen = `(() => {
+      const g = ${grid};
+      const [corner, ...headers] = g.querySelectorAll("[role=columnheader]");
+      const cornerRight = corner.getBoundingClientRect().right;
+      return {
+        cornerRight,
+        right: g.getBoundingClientRect().left + g.clientLeft + g.clientWidth,
+        // Where the period's first day would be: the day area scrolls under the names.
+        dayZero: cornerRight - g.scrollLeft,
+        width: headers[0].getBoundingClientRect().width,
+        scrollLeft: g.scrollLeft,
+        maxScroll: g.scrollWidth - g.clientWidth,
+        headers: headers.map((h) => ({
+          col: Number(h.getAttribute("aria-colindex")),
+          day: h.firstElementChild.textContent.trim(),
+          left: h.getBoundingClientRect().left,
+          right: h.getBoundingClientRect().right,
+        })).sort((a, b) => a.col - b.col),
+      };
+    })()`;
+    const counts = [];
+    let view;
+    // From the period's first day to its last, about seven weeks a step.
+    for (let at = 0; ; at += 1400) {
+      await page.evaluate(`${grid}.scrollLeft = ${at}`);
+      await page.frames(3);
+      view = await page.evaluate(seen);
+      const where = `scrolled to ${view.scrollLeft}`;
+      const { headers, width } = view;
+      counts.push(headers.length);
+      assert.ok(headers.length > 0, `no day header ${where}`);
+      headers.forEach((h, i) => {
+        assert.equal(h.col, headers[0].col + i, `the column indexes run on ${where}`);
+        const index = h.col - 2;
+        assert.ok(Math.abs(h.left - (view.dayZero + index * width)) < 1, `column ${h.col} is not where its index puts it ${where}`);
+        const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index, 12);
+        assert.equal(h.day, String(date.getDate()), `column ${h.col} is not ${isoOf(date)} ${where}`);
+      });
+      assert.ok(headers[0].left <= view.cornerRight, `the first day in view has no header ${where}`);
+      const last = headers.at(-1);
+      assert.ok(last.right >= view.right || last.col === days + 1, `the last day in view has no header ${where}`);
+      if (view.scrollLeft >= view.maxScroll - 1) break;
+    }
+    assert.ok(counts.length >= 4, `only ${counts.length} positions across the period`);
+    // The months in view and one either side: never more than that, wherever the view is.
+    const inView = Math.ceil((view.right - view.cornerRight) / view.width);
+    const most = (Math.ceil(inView / 28) + 3) * 31;
+    assert.ok(Math.max(...counts) <= most, `day headers at each position: ${counts}, more than ${most}`);
+  }),
+);
+
 // The own row has a bar down its name cell's left edge and a "You" tag after the name, in
 // today's red (docs/decisions/0035).
 test(
@@ -1996,14 +2096,12 @@ function tokenColor(token) {
   })()`);
 }
 
-/** The colors of the date and the weekday in the day header of `iso`, a date this year.
- * Every day header exists, in order from 1 January, after the corner cell. */
-function dayHeaderText(iso) {
+/** The colors of the date and the weekday in the day header of `iso`, a day the calendar
+ * shows, scrolled into view. */
+async function dayHeaderText(iso) {
+  await showDay(iso);
   return page.evaluate(`(() => {
-    const [y, m, d] = ${JSON.stringify(iso)}.split("-").map(Number);
-    const index = Math.round((new Date(y, m - 1, d) - new Date(y, 0, 1)) / 86400000);
-    const header = document.querySelectorAll("[role=columnheader]")[1 + index];
-    const [date, weekday] = header.children;
+    const [date, weekday] = ${dayHeader(iso)}.children;
     return { date: getComputedStyle(date).color, weekday: getComputedStyle(weekday).color };
   })()`);
 }
@@ -2036,8 +2134,9 @@ test(
         created.push(body.id);
       }
       await openCalendar();
-      await page.waitFor(`document.querySelectorAll("[role=columnheader].bg-holiday").length >= 2`, {
-        what: "the two holidays in the day headers",
+      // Today's header is in view; the other day's is scrolled to by dayHeaderText.
+      await page.waitFor(`${dayHeader(isoOf(today))}?.classList.contains("bg-holiday")`, {
+        what: "today's holiday in its day header",
       });
       const ink = await tokenColor("ink");
       for (const date of [today, other])
@@ -2076,15 +2175,14 @@ function spacedWeekdays(count) {
   return found;
 }
 
-/** How the day `iso` of this year is drawn: the run in your own row there and the column
- * under it, each as its computed style says, and your own row's overlay. Found by position,
- * since the grid places everything by its geometry: the day's header gives the column, your
- * row's overlay the row. */
-function drawnOn(iso) {
+/** How the day `iso` is drawn, scrolled into view: the run in your own row there and the
+ * column under it, each as its computed style says, and your own row's overlay. Found by
+ * position, since the grid places everything by its geometry: the day's header gives the
+ * column, your row's overlay the row. */
+async function drawnOn(iso) {
+  await showDay(iso);
   return page.evaluate(`(() => {
-    const [y, m, d] = ${JSON.stringify(iso)}.split("-").map(Number);
-    const index = Math.round((new Date(y, m - 1, d) - new Date(y, 0, 1)) / 86400000);
-    const header = document.querySelectorAll("[role=columnheader]")[1 + index].getBoundingClientRect();
+    const header = ${dayHeader(iso)}.getBoundingClientRect();
     const mine = document.querySelector(".calendar-mine");
     const x = header.left + header.width / 2;
     const y0 = mine.getBoundingClientRect().top + mine.getBoundingClientRect().height / 2;

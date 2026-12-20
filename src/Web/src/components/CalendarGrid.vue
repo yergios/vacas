@@ -68,8 +68,8 @@
           </div>
 
           <div
-            v-for="group in monthGroups"
-            :key="group.month"
+            v-for="group in renderedMonths"
+            :key="group.iso"
             class="absolute top-0 border-l-2 border-b border-border text-center text-xs font-semibold text-ink bg-chrome truncate"
             :style="{
               left: dayAreaCss(dayX(group.start)),
@@ -81,12 +81,14 @@
             {{ group.label }}
           </div>
 
-          <!-- Memo'd on the day's precomputed info, like the body columns below: the
-               365 header cells are static within a year and must not be re-diffed on
-               every scroll or reorder render of the grid. -->
+          <!-- Only the months in view and one either side (renderedDays), each cell memo'd on
+               its day's precomputed info, like the body columns below: a cell is static
+               for a given set of days and must not be re-diffed on every scroll or reorder
+               render of the grid. Its column index says which day it is, the names column
+               being the first, since the cells before it are not there to count. -->
           <div
-            v-for="(day, i) in days"
-            :key="day.iso"
+            v-for="i in renderedDays"
+            :key="days[i]!.iso"
             v-memo="[dayRenderInfo[i]]"
             class="absolute border-b border-border flex flex-col items-center justify-center text-xs"
             :class="dayRenderInfo[i]!.headerClass"
@@ -98,12 +100,13 @@
             }"
             :data-tooltip="dayRenderInfo[i]!.headerTitle"
             role="columnheader"
+            :aria-colindex="i + 2"
           >
             <div class="font-semibold" :class="dayRenderInfo[i]!.dayNumClass">
-              {{ day.dayNum }}
+              {{ days[i]!.dayNum }}
             </div>
             <div class="text-xs" :class="dayRenderInfo[i]!.weekdayClass">
-              {{ day.weekdayLabel }}
+              {{ days[i]!.weekdayLabel }}
             </div>
           </div>
 
@@ -124,11 +127,11 @@
 
         <div class="calendar-body relative" :style="{ height: `${bodyHeight}px` }">
           <!-- Day columns: the weekend/holiday tint and the day and month dividers, drawn
-               once per day for the full height of the body rather than once per cell.
-               Static for a given year and holiday set. -->
+               once per day for the full height of the body rather than once per cell, for
+               the same days as the header. Static for a given set of days and holidays. -->
           <div
-            v-for="(day, i) in days"
-            :key="day.iso"
+            v-for="i in renderedDays"
+            :key="days[i]!.iso"
             v-memo="[dayRenderInfo[i]]"
             class="absolute top-0 bottom-0"
             :class="dayRenderInfo[i]!.columnClass"
@@ -498,8 +501,9 @@ function endResize() {
   window.removeEventListener("pointerup", endResize);
   window.removeEventListener("pointercancel", endResize);
   // The content box grew or shrank with the column, so how far the grid can scroll - and
-  // whether the arrow buttons are live - changed with it.
+  // whether the arrow buttons are live - changed with it, and so did which days are in view.
   updateScrollButtons();
+  updateDayWindow();
 }
 
 // Holding the middle button drags the grid around, both ways at once. Mouse events rather
@@ -652,6 +656,7 @@ function isClickable(isMine: boolean, hasAbsence: boolean, dayIdx: number): bool
 function handleScroll() {
   updateScrollButtons();
   updateWindow();
+  updateDayWindow();
   if (!Number.isNaN(lastClientX)) setHover(locate(lastClientX, lastClientY));
 }
 
@@ -663,6 +668,7 @@ onMounted(() => {
 
   updateRowCapacity();
   updateWindow();
+  updateDayWindow();
   updateScrollButtons();
   if (containerRef.value) {
     resizeObserver = new ResizeObserver(scheduleRowCapacityUpdate);
@@ -880,7 +886,7 @@ const contentWidth = computed(() => dayAreaCss(days.value.length * COL_W));
 
 const monthGroups = computed(() => {
   const fmt = new Intl.DateTimeFormat(navigator.language, { month: "long" });
-  const groups: { month: number; label: string; start: number; span: number }[] = [];
+  const groups: { month: number; iso: string; label: string; start: number; span: number }[] = [];
 
   days.value.forEach((day, index) => {
     const current = groups[groups.length - 1];
@@ -889,6 +895,7 @@ const monthGroups = computed(() => {
     } else {
       groups.push({
         month: day.month,
+        iso: day.iso,
         label: fmt.format(new Date(props.year, day.month, 1)),
         start: index,
         span: 1,
@@ -898,6 +905,49 @@ const monthGroups = computed(() => {
 
   return groups;
 });
+
+// Each day's month, as an index into monthGroups: what the day window below works in.
+const monthOfDay = computed(() =>
+  monthGroups.value.flatMap((group, month) => Array<number>(group.span).fill(month)),
+);
+
+// The months whose labels, day headers and day columns exist in the DOM: those in view and
+// one either side, so that the number of days shown costs the DOM nothing
+// (docs/decisions/0039). Months rather than days, like the row window's overscan: a scroll
+// re-renders nothing until a month boundary crosses the edge of the view, and then the
+// window moves a month. The rows' segments are not windowed by day: a run is one element
+// however long, where a day is a header cell and a column.
+const firstMonth = ref(0);
+const lastMonth = ref(0);
+
+function updateDayWindow() {
+  const container = containerRef.value;
+  const months = monthOfDay.value;
+  if (!container || months.length === 0) return;
+  const clamp = (dayIdx: number) => Math.min(months.length - 1, Math.max(0, dayIdx));
+  const first = clamp(Math.floor(container.scrollLeft / COL_W));
+  const last = clamp(Math.floor((container.scrollLeft + container.clientWidth - nameW) / COL_W));
+  // A ref set to the value it holds triggers nothing, so most scroll events end here.
+  firstMonth.value = Math.max(0, months[first]! - 1);
+  lastMonth.value = Math.min(monthGroups.value.length - 1, months[last]! + 1);
+}
+
+const renderedMonths = computed(() =>
+  monthGroups.value.slice(firstMonth.value, lastMonth.value + 1),
+);
+
+const renderedDays = computed(() => {
+  const months = renderedMonths.value;
+  if (months.length === 0) return [];
+  const last = months.at(-1)!;
+  const result: number[] = [];
+  for (let i = months[0]!.start; i < last.start + last.span; i++) result.push(i);
+  return result;
+});
+
+// New days, a new month window: the scroll position may not move, so no scroll event
+// would ask for it.
+watch(days, () => nextTick(updateDayWindow));
 
 const holidayMap = computed(() => {
   const map = new Map<string, BankHolidayDto[]>();
@@ -1102,6 +1152,7 @@ function scheduleRowCapacityUpdate() {
     measureScheduled = false;
     updateRowCapacity();
     updateWindow();
+    updateDayWindow();
     // Piggybacks on the same pass: a year change resizes the content (and so scrollWidth)
     // without necessarily moving scrollLeft, which the scroll listener alone wouldn't catch.
     updateScrollButtons();

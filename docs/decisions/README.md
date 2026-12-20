@@ -14,7 +14,7 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [7](0007-no-special-category-data.md) | Store no special-category data, and keep notes inside the app | 2026-09-02 | Accepted, amended by 14 |
 | [8](0008-in-app-notifications-only.md) | Notifications stay inside the app: no email, no webhooks | 2026-09-03 | Accepted, amended by 14 |
 | [9](0009-regions-follow-the-team.md) | Tracked regions follow where people are | 2026-08-13 | Accepted |
-| [10](0010-windowed-calendar-grid.md) | Render the calendar as a windowed grid of absence segments | 2026-09-02 | Accepted |
+| [10](0010-windowed-calendar-grid.md) | Render the calendar as a windowed grid of absence segments | 2026-09-02 | Accepted, extended by 39 |
 | [11](0011-client-side-stale-while-revalidate.md) | Cache in the client with stale-while-revalidate | 2026-09-02 | Accepted |
 | [12](0012-elastic-license-unmodified.md) | Elastic License 2.0, unmodified, with attribution carried by trademark | 2026-08-12 | Accepted, amended by 22 and 31 |
 | [13](0013-strict-static-analysis.md) | Every analyzer rule on, warnings fail the build | 2026-11-22 | Accepted |
@@ -43,5 +43,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [36](0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md) | "Go to today" keeps your place, and "Find me" pulses your row | 2026-12-17 | Accepted |
 | [37](0037-no-absence-starts-or-ends-on-a-weekend.md) | No absence starts or ends on a weekend | 2026-12-17 | Accepted |
 | [38](0038-indigo-and-teal-calendar-palette.md) | Indigo and teal for the calendar's colors | 2026-12-19 | Accepted |
+| [39](0039-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | 2026-12-20 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

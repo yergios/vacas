@@ -29,3 +29,4 @@ verified. It is written before the code and is what a build session works from.
 | [0014](0014-toolbar-icons-admin-scroll-you.md) | The toolbar on the page, icons when narrow, the admin scroll bar, and "You" | Done |
 | [0015](0015-go-to-today-keeps-the-row-find-me-pulses.md) | "Go to today" keeps your place, and "Find me" pulses your row | Done |
 | [0016](0016-no-absences-on-weekends.md) | No absences on weekends | Done |
+| [0017](0017-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | Pending |

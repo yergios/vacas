@@ -1,6 +1,7 @@
 # 10. Render the calendar as a windowed grid of absence segments
 
-- Status: Accepted
+- Status: Accepted, extended by [0039](0039-a-period-around-today.md): days are windowed as
+  well as rows
 - Date: 2026-09-02
 - Source: commit `0320114`, [tools/perf](../../tools/perf/README.md)
 

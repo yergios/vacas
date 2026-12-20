@@ -62,6 +62,12 @@ export interface AbsenceSegment {
   /** Whether the run takes only part of its day, which is what hatches its fill: true
    * when no whole-day absence is on it. Set on an unpainted run too. */
   partDay: boolean;
+  /** Whether an absence on this run goes on before the first day, and this is the first run
+   * of it that paints: it fades toward that edge, saying the absence goes on beyond
+   * (docs/decisions/0039). Never set on an unpainted run, which has nothing to fade. */
+  cutBefore: boolean;
+  /** The same toward the last day. */
+  cutAfter: boolean;
 }
 
 /** Maps each day's ISO date to its index in the array, built once per year. */
@@ -84,8 +90,9 @@ function ownerOf(dayAbsences: AbsenceDto[]): AbsenceDto {
  * unpainted run (still carrying the absence for its tooltip), and a time-based absence,
  * being single-day, always ends up in a run of its own.
  *
- * Absences are clamped to the year: the API returns anything overlapping the range, so a
- * stretch can start before January 1 or end after December 31.
+ * Absences are clamped to the days: the API returns anything overlapping the range, so a
+ * stretch can start before the first day or end after the last. The first and last runs of
+ * it that paint are marked cut on that side (cutBefore, cutAfter).
  *
  * `personHomeCity` and `holidaysByIso` decide which days are *that person's* bank
  * holidays (see `painted` on AbsenceSegment) - both optional so callers that don't care
@@ -104,7 +111,9 @@ export function segmentsForPerson(
 
   // Sparse: only days touched by an absence get an array, everything else stays undefined.
   const byDay = new Array<AbsenceDto[] | undefined>(days.length);
+  let cut = false;
   for (const absence of absences) {
+    if (absence.startDate < firstIso || absence.endDate > lastIso) cut = true;
     const start = absence.startDate < firstIso ? 0 : dayIndex.get(absence.startDate);
     const end = absence.endDate > lastIso ? days.length - 1 : dayIndex.get(absence.endDate);
     if (start === undefined || end === undefined) continue;
@@ -139,10 +148,38 @@ export function segmentsForPerson(
       painted,
       type: owner.type,
       partDay: Boolean(owner.startTime),
+      cutBefore: false,
+      cutAfter: false,
     };
     segments.push(current);
   }
+  if (cut) markCuts(segments, firstIso, lastIso);
   return segments;
+}
+
+// Marks, for each absence running past the first or last day, the run nearest that edge
+// that paints. Not the run at the edge itself: where the days end on a weekend, that run
+// paints nothing, and the fade belongs on the last run that shows the absence.
+function markCuts(segments: AbsenceSegment[], firstIso: string, lastIso: string): void {
+  const before = new Set<AbsenceDto>();
+  for (const segment of segments) {
+    if (!segment.painted) continue;
+    for (const a of segment.absences) {
+      if (a.startDate >= firstIso || before.has(a)) continue;
+      before.add(a);
+      segment.cutBefore = true;
+    }
+  }
+  const after = new Set<AbsenceDto>();
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const segment = segments[i]!;
+    if (!segment.painted) continue;
+    for (const a of segment.absences) {
+      if (a.endDate <= lastIso || after.has(a)) continue;
+      after.add(a);
+      segment.cutAfter = true;
+    }
+  }
 }
 
 /** The segment covering a day index, if any. Segments are few and ordered, so a linear scan

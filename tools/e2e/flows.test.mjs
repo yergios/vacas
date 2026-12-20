@@ -170,15 +170,32 @@ async function openProfile() {
   });
 }
 
-/** The first day the calendar shows, at midday: 1 January of this year. */
+/** The first day the calendar opens on, at midday: the 1st of the month three months before
+ * today's (UI-22). */
 function periodStart() {
-  return new Date(new Date().getFullYear(), 0, 1, 12);
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth() - 3, 1, 12);
+}
+
+/** The day after the last the calendar opens on: the 1st of the thirteenth month after
+ * today's. */
+function periodEnd() {
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth() + 13, 1, 12);
 }
 
 /** How many days the calendar shows. */
 function periodDays() {
+  return Math.round((periodEnd() - periodStart()) / 86_400_000);
+}
+
+/** The calendar quarters the period touches, as the cache names them (lib/period.ts). */
+function periodQuarters() {
+  const keys = [];
   const start = periodStart();
-  return Math.round((new Date(start.getFullYear() + 1, 0, 1, 12) - start) / 86_400_000);
+  for (const d = new Date(start.getFullYear(), start.getMonth() - (start.getMonth() % 3), 1, 12); d < periodEnd(); d.setMonth(d.getMonth() + 3))
+    keys.push(`${d.getFullYear()}-Q${d.getMonth() / 3 + 1}`);
+  return keys;
 }
 
 /** The index of the day `iso` in the calendar's days, from 0 on its first. */
@@ -1705,7 +1722,7 @@ test(
 );
 
 test(
-  "[UI-17] Find me is as wide as Go to today, clears the search and the region filter, keeps the sort, brings your own row into view and pulses it twice, also when pressed while the year loads",
+  "[UI-17] Find me is as wide as Go to today, clears the search and the region filter, keeps the sort, brings your own row into view and pulses it twice, also when pressed while the period loads",
   flow(async () => {
     // Enough people before "E2E Member" by name to put that row well below the grid's
     // first screen, sorted by name and filtered to a region nobody is in, both kept by the
@@ -1802,22 +1819,25 @@ test(
         await page.send("Emulation.setEmulatedMedia", { features: [] });
       }
 
-      // Pressed while the year is still loading, with only the skeleton's rows to scroll,
-      // it scrolls once the rows are there. The year's absences are held in the network
-      // until then, and the cache that would paint them at once is emptied first.
+      // Pressed while the period is still loading, with only the skeleton's rows to scroll,
+      // it scrolls once the rows are there. The period's first range of absences is held in
+      // the network until then, and the cache that would paint them at once is emptied
+      // first.
       await page.evaluate(`Object.keys(localStorage)
         .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)}))
         .forEach((k) => localStorage.removeItem(k))`);
-      await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/absences*" }] });
+      const [year, quarter] = periodQuarters()[0].split("-Q").map(Number);
+      const firstRange = `${year}-${String((quarter - 1) * 3 + 1).padStart(2, "0")}-01`;
+      await page.send("Fetch.enable", { patterns: [{ urlPattern: `*/api/absences?from=${firstRange}*` }] });
       try {
         const paused = page.once("Fetch.requestPaused");
         await page.navigate(APP_URL.href);
         const { requestId } = await paused;
         await page.waitFor(
           `[...document.querySelectorAll("main button")].some((b) => b.textContent.trim() === "Find me" && !b.disabled)`,
-          { what: "Find me enabled while the year loads" },
+          { what: "Find me enabled while the period loads" },
         );
-        assert.ok(await page.evaluate(`!document.querySelector(".calendar-mine")`), "the year had loaded");
+        assert.ok(await page.evaluate(`!document.querySelector(".calendar-mine")`), "the period had loaded");
         await page.click("main button", { text: "Find me" });
         await page.send("Fetch.continueRequest", { requestId });
       } finally {
@@ -1947,6 +1967,199 @@ test(
     const inView = Math.ceil((view.right - view.cornerRight) / view.width);
     const most = (Math.ceil(inView / 28) + 3) * 31;
     assert.ok(Math.max(...counts) <= most, `day headers at each position: ${counts}, more than ${most}`);
+  }),
+);
+
+/** The grid's month labels rendered now, each with the index of the day its left edge
+ * stands on and its text. */
+const monthLabels = `(() => {
+  const g = document.querySelector("[role=grid]");
+  const [corner, day] = g.querySelectorAll("[role=columnheader]");
+  const width = day.getBoundingClientRect().width;
+  const dayZero = corner.getBoundingClientRect().right - g.scrollLeft;
+  return [...g.querySelectorAll("[role=row]:first-child > div:not([role]):not(.border-today)")].map((label) => {
+    const index = Math.round((label.getBoundingClientRect().left - dayZero) / width);
+    return { index, text: label.textContent.trim() };
+  });
+})()`;
+
+/** Scrolls the grid to `left`, and back the position it reached. */
+async function scrollGridTo(left) {
+  await page.evaluate(`document.querySelector("[role=grid]").scrollLeft = ${left}`);
+  await page.frames(3);
+  return page.evaluate(`(() => {
+    const g = document.querySelector("[role=grid]");
+    return { left: g.scrollLeft, end: g.scrollLeft >= g.scrollWidth - g.clientWidth - 1 };
+  })()`);
+}
+
+// The grid opens on the period around today, every visit, and caches it per calendar
+// quarter, the quarters of that period alone (docs/decisions/0039).
+test(
+  "[UI-22] [UI-8] the grid opens on the period around today, from the first day of the month three months back to the last of the twelfth month ahead, and caches its quarters alone",
+  flow(async () => {
+    const absencesKeys = `Object.keys(localStorage).filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)})).sort()`;
+    const holidaysKeys = `Object.keys(localStorage).filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}holidays:`)})).sort()`;
+    // A year's cache as the calendar kept it before, and no copy of the period's, so the
+    // period is read from the network and written.
+    await openCalendar();
+    await page.evaluate(`[...${absencesKeys}, ...${holidaysKeys}].forEach((k) => localStorage.removeItem(k));
+      localStorage.setItem(${JSON.stringify(`${STORAGE_PREFIX}absences:${new Date().getFullYear()}.v3`)}, "[]")`);
+    await openCalendar();
+
+    assert.equal(
+      await page.evaluate(`document.querySelector("[role=grid]").getAttribute("aria-colcount")`),
+      String(periodDays() + 1),
+      "the grid's column count: the names, then every day of the period",
+    );
+    await scrollGridTo(0);
+    const first = await page.evaluate(`(() => {
+      const h = document.querySelector('[role=columnheader][aria-colindex="2"]');
+      return h && { day: h.firstElementChild.textContent.trim(), weekday: h.lastElementChild.textContent.trim() };
+    })()`);
+    const start = periodStart();
+    const weekday = await page.evaluate(`new Intl.DateTimeFormat(navigator.language, { weekday: "short" }).format(new Date(${start.getFullYear()}, ${start.getMonth()}, 1, 12))`);
+    assert.deepEqual(first, { day: "1", weekday }, "the period's first day");
+    const view = await scrollGridTo(1e7);
+    assert.ok(view.end, "the grid did not scroll to its end");
+    const last = await page.evaluate(`(() => {
+      const h = document.querySelector('[role=columnheader][aria-colindex="${periodDays() + 1}"]');
+      return h && h.firstElementChild.textContent.trim();
+    })()`);
+    const lastDay = new Date(periodEnd().getFullYear(), periodEnd().getMonth(), 0, 12);
+    assert.equal(last, String(lastDay.getDate()), `the period's last day, ${isoOf(lastDay)}`);
+    assert.equal(
+      await page.evaluate(`document.querySelector('[role=columnheader][aria-colindex="${periodDays() + 2}"]')`),
+      null,
+      "a day after the period's last",
+    );
+
+    // Each quarter of the period, and nothing else: the older year's key is swept.
+    const expected = periodQuarters();
+    await page.waitFor(`${absencesKeys}.length === ${expected.length}`, { what: "the period's quarters cached" });
+    assert.deepEqual(
+      await page.evaluate(absencesKeys),
+      expected.map((q) => `${STORAGE_PREFIX}absences:${q}.v4`).sort(),
+      "the absences cached",
+    );
+    assert.deepEqual(
+      await page.evaluate(holidaysKeys),
+      expected.map((q) => `${STORAGE_PREFIX}holidays:${q}.v2`).sort(),
+      "the holidays cached",
+    );
+  }),
+);
+
+/** A weekday on or before (`step` -1) or on or after (`step` 1) the date. */
+function weekdayFrom(date, step) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + step);
+  return d;
+}
+
+// An absence is clamped to the period, not to a year: across 31 December it is one run, and
+// where the period's edge cuts it, it fades toward that edge (docs/decisions/0039).
+test(
+  "[UI-2] an absence across 31 December is one run, and one the period's edge cuts fades toward that edge only",
+  flow(async (t) => {
+    const start = periodStart();
+    const end = periodEnd();
+    const day = (base, offset) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset, 12);
+    // The first 31 December of the period with the next day in it too, both weekdays so the
+    // run is painted on either side of it.
+    let newYearsEve = null;
+    for (let y = start.getFullYear(); y <= end.getFullYear() && !newYearsEve; y++) {
+      const d = new Date(y, 11, 31, 12);
+      if (d >= start && day(d, 1) < end && ![0, 5, 6].includes(d.getDay())) newYearsEve = d;
+    }
+    const absences = [
+      // Cut by the period's first day, and by its last.
+      { startDate: isoOf(weekdayFrom(day(start, -5), -1)), endDate: isoOf(weekdayFrom(day(start, 10), 1)), type: "Vacation" },
+      { startDate: isoOf(weekdayFrom(day(end, -12), -1)), endDate: isoOf(weekdayFrom(day(end, 4), 1)), type: "Vacation" },
+    ];
+    if (newYearsEve)
+      absences.push({ startDate: isoOf(weekdayFrom(day(newYearsEve, -2), -1)), endDate: isoOf(weekdayFrom(day(newYearsEve, 3), 1)), type: "Other" });
+    else t.diagnostic("no 31 December in the period with weekdays either side of it");
+    const seeded = [];
+    try {
+      for (const absence of absences) seeded.push(await addOwnAbsence(absence));
+      await openCalendar();
+      await page.waitFor(`document.querySelectorAll(".calendar-row [role=gridcell][class]").length >= 2`, {
+        what: "the seeded absences drawn",
+      });
+      // The period's first weekday and its last: the runs there are the ones cut.
+      const fade = "rgba(0, 0, 0, 0.2)";
+      const fades = (mask) => mask.split(fade).length - 1;
+      const first = (await drawnOn(isoOf(weekdayFrom(start, 1)))).run;
+      assert.ok(first, "nothing drawn on the period's first weekday");
+      assert.match(first.mask, /^linear-gradient\((to right|90deg),/, "the run cut by the period's start");
+      assert.equal(fades(first.mask), 1, `the run cut by the period's start fades at one end: ${first.mask}`);
+      const last = (await drawnOn(isoOf(weekdayFrom(day(end, -1), -1)))).run;
+      assert.ok(last, "nothing drawn on the period's last weekday");
+      assert.match(last.mask, /^linear-gradient\((to left|270deg),/, "the run cut by the period's end");
+      assert.equal(fades(last.mask), 1, `the run cut by the period's end fades at one end: ${last.mask}`);
+      // The run after the cut one, still the same absence, does not fade.
+      const inside = (await drawnOn(isoOf(weekdayFrom(day(start, 10), 1)))).run;
+      assert.equal(inside?.mask, "none", "a run of the cut absence away from the edge");
+
+      if (newYearsEve) {
+        const eve = await drawnOn(isoOf(newYearsEve));
+        assert.ok(eve.run, "the absence across 31 December is not drawn");
+        assert.equal(eve.run.mask, "none", "the run across 31 December fades");
+        // One element under both days, in your own row.
+        const oneRun = await page.evaluate(`(() => {
+          const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
+          const y = mine.top + mine.height / 2;
+          const runAt = (header) => {
+            const r = header.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            return [...document.querySelectorAll(".calendar-row [role=gridcell]")].find((e) => {
+              const b = e.getBoundingClientRect();
+              return b.left <= x && x <= b.right && b.top <= y && y <= b.bottom;
+            });
+          };
+          const eve = runAt(${dayHeader(isoOf(newYearsEve))});
+          return !!eve && eve === runAt(${dayHeader(isoOf(day(newYearsEve, 1)))});
+        })()`);
+        assert.ok(oneRun, "31 December and 1 January are not one run");
+      }
+    } finally {
+      for (const id of seeded) await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
+// The year is said in the month labels, where it changes and where the period starts, rather
+// than in a header row of its own (docs/decisions/0039).
+test(
+  "[UI-24] each January's label and the period's first month's name their year, and no other month's does",
+  flow(async () => {
+    await openCalendar();
+    const start = periodStart();
+    const seen = new Map();
+    for (let at = 0; ; at += 1400) {
+      const view = await scrollGridTo(at);
+      for (const label of await page.evaluate(monthLabels)) seen.set(label.index, label);
+      if (view.end) break;
+    }
+    const months = [];
+    for (const d = new Date(start); d < periodEnd(); d.setMonth(d.getMonth() + 1)) months.push(new Date(d));
+    assert.deepEqual(
+      [...seen.keys()].sort((a, b) => a - b),
+      months.map((m) => dayIndexOf(isoOf(m))),
+      "a label at the start of every month of the period",
+    );
+    const expected = await page.evaluate(`(() => {
+      const long = new Intl.DateTimeFormat(navigator.language, { month: "long" });
+      const withYear = new Intl.DateTimeFormat(navigator.language, { month: "long", year: "numeric" });
+      return ${JSON.stringify(months.map((m) => [m.getFullYear(), m.getMonth()]))}
+        .map(([y, m], i) => (i === 0 || m === 0 ? withYear : long).format(new Date(y, m, 1, 12)));
+    })()`);
+    assert.deepEqual(
+      months.map((m) => seen.get(dayIndexOf(isoOf(m))).text),
+      expected,
+      "the month labels",
+    );
   }),
 );
 
@@ -2119,8 +2332,9 @@ test(
   "[UI-13] a bank holiday's day header is written in ink, today's included, and today keeps its outline",
   flow(async () => {
     const today = new Date();
-    // Another day of this year, so a holiday that is not today is looked at too.
-    const other = new Date(today.getFullYear(), 0, today.getMonth() === 0 && today.getDate() <= 2 ? 10 : 2);
+    // Another day of the period, months before today, so a holiday that is not today is
+    // looked at too.
+    const other = new Date(periodStart().getFullYear(), periodStart().getMonth() + 1, 2, 12);
     const created = [];
     // A holiday can be added only in a region someone in the team is in.
     await setOwnRegion("FR");
@@ -2165,12 +2379,13 @@ async function addOwnAbsence(absence) {
   return body.id;
 }
 
-/** `count` weekdays of this year, two days apart or more and none of them today: dates for
- * seeded absences that each come out as a run of its own. */
+/** `count` weekdays from the period's second month, two days apart or more and none of them
+ * today: dates for seeded absences that each come out as a run of its own. */
 function spacedWeekdays(count) {
   const today = isoOf(new Date());
   const found = [];
-  for (const d = new Date(new Date().getFullYear(), 1, 1); found.length < count; d.setDate(d.getDate() + 2))
+  const start = periodStart();
+  for (const d = new Date(start.getFullYear(), start.getMonth() + 1, 1, 12); found.length < count; d.setDate(d.getDate() + 2))
     if (d.getDay() !== 0 && d.getDay() !== 6 && isoOf(d) !== today) found.push(isoOf(d));
   return found;
 }
@@ -2202,6 +2417,7 @@ async function drawnOn(iso) {
         borderStyle: s.borderTopStyle,
         outline: s.outlineStyle === "none" ? 0 : parseFloat(s.outlineWidth),
         outlineColor: s.outlineColor,
+        mask: s.maskImage,
       };
     };
     return {

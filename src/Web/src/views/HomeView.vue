@@ -99,8 +99,8 @@
             </template>
             <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border">
               <span class="text-xs font-semibold text-secondary">Year</span>
-              <YearPicker v-model="year">
-                <span class="text-sm font-semibold px-1 tabular-nums">{{ year }}</span>
+              <YearPicker v-model="shownYear">
+                <span class="text-sm font-semibold px-1 tabular-nums">{{ shownYear }}</span>
               </YearPicker>
             </div>
 
@@ -161,7 +161,7 @@
       :order="visibleOrder"
       :absences="absences"
       :holidays="holidays"
-      :year="year"
+      :period="period"
       :loading="loading"
       :reorderable="searchScores === null"
       @add-absence="openAddAbsence"
@@ -249,9 +249,17 @@ import WhosOffTodayModal from "@/components/WhosOffTodayModal.vue";
 import YearPicker from "@/components/YearPicker.vue";
 import { useStaleGuard } from "@/composables/useStaleGuard";
 import { clearCacheGroup, readCache, writeCache } from "@/lib/browserCache";
-import { toIso, today } from "@/lib/dates";
+import { today } from "@/lib/dates";
 import { fuzzyScore, normalizeForSearch } from "@/lib/fuzzy";
-import { reconcileList } from "@/lib/reconcile";
+import {
+  type Period,
+  type Quarter,
+  periodAround,
+  periodFromYear,
+  quartersOf,
+  requestRanges,
+} from "@/lib/period";
+import { reconcileList, sameList } from "@/lib/reconcile";
 import { groupRegions } from "@/lib/regionGroups";
 import { useConfigStore } from "@/stores/config";
 import { usePeopleStore } from "@/stores/people";
@@ -286,13 +294,21 @@ const configStore = useConfigStore();
 // joining a new region show up here without a redeploy.
 const regionGroups = computed(() => groupRegions(regionLabels.value));
 
-// Fixed at load, and only ever compared against: it's what "the year isn't the default
-// one" means for the filter button's label, not a value anything renders.
-const currentYear = new Date().getFullYear();
-const year = ref(currentYear);
-// shallowRef: both are only ever replaced wholesale by loadYear, never mutated in place,
-// and a deep ref would wrap a whole year of absence objects in reactive proxies - memory
-// spent on tracking nothing, plus proxy overhead in every computed that iterates them.
+// The period around today on every visit, whatever was shown last (docs/decisions/0039).
+const period = ref<Period>(periodAround(today()));
+// Only when it is another: a new object for the same days would reload them for nothing.
+function setPeriod(next: Period) {
+  if (next.from !== period.value.from || next.to !== period.value.to) period.value = next;
+}
+// The year the Filter panel's picker shows and moves from: the period's first year. Moving
+// it starts the period on 1 January of the year picked.
+const shownYear = computed({
+  get: () => Number(period.value.from.slice(0, 4)),
+  set: (y: number) => setPeriod(periodFromYear(y)),
+});
+// shallowRef: both are only ever replaced wholesale, never mutated in place, and a deep ref
+// would wrap a period of absence objects in reactive proxies - memory spent on tracking
+// nothing, plus proxy overhead in every computed that iterates them.
 const absences = shallowRef<AbsenceDto[]>([]);
 const holidays = shallowRef<BankHolidayDto[]>([]);
 const loading = ref(false);
@@ -321,12 +337,6 @@ const searchQuery = ref("");
 
 watch(sortMode, (mode) => writeCache("teamSortMode", mode));
 watch(regionFilter, (regions) => writeCache("teamRegionFilter", regions));
-
-const yearRange = computed(() => {
-  const from = new Date(year.value, 0, 1);
-  const to = new Date(year.value, 11, 31);
-  return { from: toIso(from), to: toIso(to) };
-});
 
 function openAddAbsence(date: string | null = null) {
   dayAbsences.value = [];
@@ -526,14 +536,14 @@ function selectSort(mode: SortMode) {
 
 // What the two toolbar buttons say. Their controls are out of sight while the panels are
 // closed, so the button itself names the sort in force, and whatever the filter holds
-// that is away from its default: the year, then how many regions.
+// that is away from its default: a year picked, then how many regions.
 const sortLabel = computed(
   () => SORT_OPTIONS.find((option) => option.value === sortMode.value)?.label ?? "",
 );
 
 const filterLabel = computed(() => {
   const narrowed: string[] = [];
-  if (year.value !== currentYear) narrowed.push(String(year.value));
+  if (period.value.from !== periodAround(today()).from) narrowed.push(String(shownYear.value));
   const regions = regionFilter.value.length;
   if (regions > 0) narrowed.push(regions === 1 ? "1 region" : `${regions} regions`);
   return narrowed.length === 0 ? "Filter" : `Filter: ${narrowed.join(", ")}`;
@@ -551,13 +561,13 @@ narrowToolbar.addEventListener("change", onToolbarWidth);
 onUnmounted(() => narrowToolbar.removeEventListener("change", onToolbarWidth));
 
 function goToToday() {
-  year.value = new Date().getFullYear();
+  setPeriod(periodAround(today()));
   nextTick(() => calendarGridRef.value?.scrollToToday());
 }
 
 // Whatever hides your row is undone first, the search and the region filter, since a
 // button that only works once you've found and cleared them yourself isn't much of a
-// shortcut. The sort and the year stay: they decide where the row is, not whether it's
+// shortcut. The sort and the period stay: they decide where the row is, not whether it's
 // there (docs/decisions/0034).
 function findMe() {
   searchQuery.value = "";
@@ -565,76 +575,143 @@ function findMe() {
   nextTick(() => calendarGridRef.value?.scrollToMine());
 }
 
-const isLatestYearLoad = useStaleGuard();
+const isLatestLoad = useStaleGuard();
 
-// Bump the version suffix whenever AbsenceDto/BankHolidayDto's shape changes: the key
-// carries it, so an old browser's copy simply misses and refetches instead of being
-// trusted with fields it predates (the incident stores/config.ts describes). Absences v2
-// dropped `status`; v3 renamed the type `Appointment` to `PartOfDay` (0033).
+// Bump the version suffix whenever AbsenceDto/BankHolidayDto's shape, or what a key holds,
+// changes: the key carries it, so an old browser's copy simply misses and refetches instead
+// of being trusted with fields it predates (the incident stores/config.ts describes).
+// Absences v2 dropped `status`; v3 renamed the type `Appointment` to `PartOfDay` (0033);
+// v4, and holidays v2, hold a calendar quarter rather than a year (0039).
 const ABSENCES_CACHE_GROUP = "absences:";
 const HOLIDAYS_CACHE_GROUP = "holidays:";
-const absencesCacheKey = (y: number) => `${ABSENCES_CACHE_GROUP}${y}.v3`;
-const holidaysCacheKey = (y: number) => `${HOLIDAYS_CACHE_GROUP}${y}.v1`;
+const absencesCacheKey = (q: Quarter) => `${ABSENCES_CACHE_GROUP}${q.key}.v4`;
+const holidaysCacheKey = (q: Quarter) => `${HOLIDAYS_CACHE_GROUP}${q.key}.v2`;
 
-// One cached year per type: the sweep before the write is also what evicts other years
-// and any stale schema version, since every key shares its group's prefix.
-function writeYearCache() {
-  clearCacheGroup(ABSENCES_CACHE_GROUP);
-  clearCacheGroup(HOLIDAYS_CACHE_GROUP);
-  writeCache(absencesCacheKey(year.value), absences.value);
-  writeCache(holidaysCacheKey(year.value), holidays.value);
+// What is known of each quarter of the period, from the cache or the network, and which
+// quarters the network has confirmed since the page loaded. Kept per quarter, as the cache
+// is, so a period moved by a quarter paints the quarters it shares at once and reads only
+// the new one (docs/decisions/0039). Plain, not reactive: what the grid draws is the merged
+// lists below.
+interface QuarterData {
+  absences: AbsenceDto[];
+  holidays: BankHolidayDto[];
+}
+const quarterData = new Map<string, QuarterData>();
+const confirmed = new Set<string>();
+
+const overlaps = (a: AbsenceDto, q: Quarter) => a.endDate >= q.from && a.startDate <= q.to;
+const within = (h: BankHolidayDto, q: Quarter) => h.date >= q.from && h.date <= q.to;
+
+// The quarters' lists as one each, an absence held by several quarters once: the first
+// quarter's object, so the same quarters give the same objects. A holiday falls in one
+// quarter, a recurring one once in each year, so its occurrences are not merged.
+function paint(quarters: readonly Quarter[]) {
+  const seen = new Set<number>();
+  const nextAbsences: AbsenceDto[] = [];
+  const nextHolidays: BankHolidayDto[] = [];
+  for (const q of quarters) {
+    const data = quarterData.get(q.key);
+    if (!data) continue;
+    for (const a of data.absences) {
+      if (seen.has(a.id)) continue;
+      seen.add(a.id);
+      nextAbsences.push(a);
+    }
+    nextHolidays.push(...data.holidays);
+  }
+  // Unchanged lists keep their identity, which is what the grid's caches compare.
+  if (!sameList(absences.value, nextAbsences)) absences.value = nextAbsences;
+  if (!sameList(holidays.value, nextHolidays)) holidays.value = nextHolidays;
 }
 
-async function loadYear() {
-  const isCurrent = isLatestYearLoad();
-  const { from, to } = yearRange.value;
+// The period's quarters alone stay cached: the sweep before the write is also what evicts
+// quarters the period has left and any stale schema version, since every key shares its
+// group's prefix.
+function writePeriodCache() {
+  clearCacheGroup(ABSENCES_CACHE_GROUP);
+  clearCacheGroup(HOLIDAYS_CACHE_GROUP);
+  for (const q of quartersOf(period.value)) {
+    const data = quarterData.get(q.key);
+    if (!data) continue;
+    writeCache(absencesCacheKey(q), data.absences);
+    writeCache(holidaysCacheKey(q), data.holidays);
+  }
+}
 
-  const cachedAbsences = readCache<AbsenceDto[]>(absencesCacheKey(year.value));
-  const cachedHolidays = readCache<BankHolidayDto[]>(holidaysCacheKey(year.value));
-  const fromCache = cachedAbsences !== null && cachedHolidays !== null;
-  if (fromCache) {
-    // Paint straight from the cache and revalidate behind it: no skeleton, and the
-    // reconcile below patches in only what actually changed since the cache was written.
-    // Reconciled rather than assigned, for the callers that reuse loadYear as a
-    // revalidate-in-place (recurring holiday saves): the parsed copy is content-equal to
-    // what's already on screen, and handing the grid fresh identities for it would
-    // rebuild every row just to show the same pixels.
-    absences.value = reconcileList(absences.value, cachedAbsences);
-    holidays.value = reconcileList(holidays.value, cachedHolidays);
-  } else {
-    loading.value = true;
+async function loadPeriod() {
+  const isCurrent = isLatestLoad();
+  const quarters = quartersOf(period.value);
+  const keys = new Set(quarters.map((q) => q.key));
+  for (const key of [...quarterData.keys()]) {
+    if (keys.has(key)) continue;
+    quarterData.delete(key);
+    confirmed.delete(key);
   }
 
+  // Paint from what is known and revalidate behind it: no skeleton unless nothing of the
+  // period is known at all. A quarter only the network can give shows empty until it does.
+  for (const q of quarters) {
+    if (quarterData.has(q.key)) continue;
+    const cachedAbsences = readCache<AbsenceDto[]>(absencesCacheKey(q));
+    const cachedHolidays = readCache<BankHolidayDto[]>(holidaysCacheKey(q));
+    if (cachedAbsences !== null && cachedHolidays !== null)
+      quarterData.set(q.key, { absences: cachedAbsences, holidays: cachedHolidays });
+  }
+  if (quarters.some((q) => quarterData.has(q.key))) paint(quarters);
+  else loading.value = true;
+
+  // Every quarter not confirmed since the page loaded, cached or not, is read: a visit
+  // revalidates all of them (UI-7), a move by a quarter only the new one.
+  const stale = quarters.filter((q) => !confirmed.has(q.key));
   try {
-    const [absencesRes, holidaysRes] = await Promise.all([
-      getAbsences(from, to),
-      getCatalogHolidays(from, to),
-    ]);
+    const responses = await Promise.all(
+      requestRanges(stale).map(({ from, to }) =>
+        Promise.all([getAbsences(from, to), getCatalogHolidays(from, to)]),
+      ),
+    );
     if (!isCurrent()) return;
-    // reconcileList hands back the previous objects (and, when nothing changed at all,
-    // the previous arrays) wherever the fresh copies are field-for-field equal, so a
-    // revalidate that confirms the cache re-renders nothing: the grid's segment cache and
-    // v-memo compare exactly these identities. See lib/reconcile.ts.
-    const nextAbsences = reconcileList(absences.value, absencesRes.absences);
-    const nextHolidays = reconcileList(holidays.value, holidaysRes.holidays);
+    // An absence crossing from one range into the next comes in both: once is enough.
+    const fetchedAbsences = [
+      ...new Map(responses.flatMap(([a]) => a.absences).map((a) => [a.id, a])).values(),
+    ];
+    const fetchedHolidays = responses.flatMap(([, h]) => h.holidays);
+    let changed = false;
+    for (const q of stale) {
+      // reconcileList hands back the previous objects (and, when nothing changed at all,
+      // the previous arrays) wherever the fresh copies are field-for-field equal, so a
+      // revalidate that confirms the cache re-renders nothing: the grid's segment cache and
+      // v-memo compare exactly these identities. See lib/reconcile.ts. Per quarter, where
+      // an id is unique: a recurring holiday occurs once a year.
+      const previous = quarterData.get(q.key);
+      const next = {
+        absences: reconcileList(
+          previous?.absences ?? [],
+          fetchedAbsences.filter((a) => overlaps(a, q)),
+        ),
+        holidays: reconcileList(
+          previous?.holidays ?? [],
+          fetchedHolidays.filter((h) => within(h, q)),
+        ),
+      };
+      if (next.absences !== previous?.absences || next.holidays !== previous?.holidays) {
+        quarterData.set(q.key, next);
+        changed = true;
+      }
+      confirmed.add(q.key);
+    }
+    paint(quarters);
     // The expected steady state is a revalidate that confirms the cache; skipping the
-    // rewrite then saves two localStorage sweeps and two year-sized JSON.stringify calls
-    // that would store bytes identical to what readCache just parsed. isCurrent above
-    // also guards the write: year.value still is the year this call captured, since a
-    // change would have started a newer loadYear.
-    const unchanged =
-      fromCache && nextAbsences === absences.value && nextHolidays === holidays.value;
-    absences.value = nextAbsences;
-    holidays.value = nextHolidays;
-    if (!unchanged) writeYearCache();
+    // rewrite then saves the localStorage sweeps and the JSON.stringify calls that would
+    // store bytes identical to what readCache just parsed.
+    if (changed) writePeriodCache();
   } catch (error: unknown) {
-    console.error("ERROR => Failed to load absences/holidays for year:", error);
+    console.error("ERROR => Failed to load absences/holidays for the period:", error);
   } finally {
     if (isCurrent()) loading.value = false;
   }
 }
 
-watch(yearRange, loadYear, { immediate: true });
+watch(period, loadPeriod, { immediate: true });
 
 onMounted(() => {
   usePeopleStore()
@@ -647,32 +724,42 @@ onMounted(() => {
   });
 });
 
-// Saving and deleting no longer reload the year: one absence edit cannot change the
-// bank-holiday catalog or anyone else's row, and the mutation endpoints return the
-// affected record, so the response is patched in directly. The grid's per-person cell
-// cache then rebuilds exactly one row instead of the whole grid.
+// Saving and deleting reload nothing: one absence edit cannot change the bank-holiday
+// catalog or anyone else's row, and the mutation endpoints return the affected record, so
+// the response is patched in directly. The grid's per-person cell cache then rebuilds
+// exactly one row instead of the whole grid.
 function resetAbsenceModal() {
   showAbsenceModal.value = false;
   dayAbsences.value = [];
   prefillDate.value = null;
 }
 
+// Each quarter of the period that is known, patched by `update`, then the merged lists and
+// the cache. A record dated outside every quarter has no cell to paint here, and the period
+// that holds it reads it on entry anyway; one in a quarter but outside the period is kept,
+// out of sight, so the quarter stays whole for a period that moves onto it.
+function patchQuarters(update: (q: Quarter, data: QuarterData) => QuarterData) {
+  const quarters = quartersOf(period.value);
+  for (const q of quarters) {
+    const data = quarterData.get(q.key);
+    if (data) quarterData.set(q.key, update(q, data));
+  }
+  paint(quarters);
+  writePeriodCache();
+}
+
 function handleAbsenceSaved(saved: AbsenceDto) {
   resetAbsenceModal();
-  const { from, to } = yearRange.value;
-  const next = absences.value.filter((a) => a.id !== saved.id);
-  // A save dated entirely outside the viewed year has no cell to paint here, and the
-  // year that owns it refetches on entry anyway. Same overlap rule the API's date filter
-  // uses; plain string compares, both sides ISO dates.
-  if (saved.endDate >= from && saved.startDate <= to) next.push(saved);
-  absences.value = next;
-  writeYearCache();
+  patchQuarters((q, data) => {
+    const absences = data.absences.filter((a) => a.id !== saved.id);
+    if (overlaps(saved, q)) absences.push(saved);
+    return { ...data, absences };
+  });
 }
 
 function handleAbsenceDeleted(id: number) {
   resetAbsenceModal();
-  absences.value = absences.value.filter((a) => a.id !== id);
-  writeYearCache();
+  patchQuarters((_, data) => ({ ...data, absences: data.absences.filter((a) => a.id !== id) }));
 }
 
 function resetHolidayModal() {
@@ -684,27 +771,27 @@ function resetHolidayModal() {
 function handleHolidaySaved(saved: BankHolidayDto) {
   resetHolidayModal();
   // A recurring holiday can't be patched in from the response: the catalog projects its
-  // stored month/day onto the viewed year (see BankHolidayService), and replicating that
-  // projection here, leap days and all, isn't worth it for a rare admin action. The
-  // reload keeps the current data on screen (the cache hit skips the skeleton) and the
-  // refetch reconciles the projected entry in.
+  // stored month/day onto every year it is asked for (see BankHolidayService), and
+  // replicating that projection here, leap days and all, isn't worth it for a rare admin
+  // action. The reload keeps the current data on screen and the refetch reconciles the
+  // projected entries in.
   if (saved.isRecurringAnnually) {
-    loadYear();
+    confirmed.clear();
+    loadPeriod();
     return;
   }
-  const { from, to } = yearRange.value;
-  const next = holidays.value.filter((h) => h.id !== saved.id);
-  if (saved.date >= from && saved.date <= to) next.push(saved);
-  holidays.value = next;
-  writeYearCache();
+  patchQuarters((q, data) => {
+    const holidays = data.holidays.filter((h) => h.id !== saved.id);
+    if (within(saved, q)) holidays.push(saved);
+    return { ...data, holidays };
+  });
 }
 
 function handleHolidayDeleted(id: number) {
   resetHolidayModal();
-  // Works for recurring holidays too: the viewed year holds at most one projected entry,
-  // and it carries the stored record's id.
-  holidays.value = holidays.value.filter((h) => h.id !== id);
-  writeYearCache();
+  // Works for recurring holidays too: each of their occurrences carries the stored
+  // record's id.
+  patchQuarters((_, data) => ({ ...data, holidays: data.holidays.filter((h) => h.id !== id) }));
 }
 </script>
 

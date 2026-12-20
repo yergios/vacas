@@ -72,14 +72,32 @@ describe("segmentsForPerson", () => {
   it("[UI-2] merges a workweek of whole-day Vacation into one painted run, solid in its type", () => {
     const v = absence("2026-01-05", "2026-01-09");
     expect(segments(v)).toEqual([
-      { start: 4, end: 8, absences: [v], painted: true, type: "Vacation", partDay: false },
+      {
+        start: 4,
+        end: 8,
+        absences: [v],
+        painted: true,
+        type: "Vacation",
+        partDay: false,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
   });
 
   it("[UI-2] fills a whole-day Other as Other, solid", () => {
     const o = absence("2026-01-05", "2026-01-06", { type: "Other" });
     expect(segments(o)).toEqual([
-      { start: 4, end: 5, absences: [o], painted: true, type: "Other", partDay: false },
+      {
+        start: 4,
+        end: 5,
+        absences: [o],
+        painted: true,
+        type: "Other",
+        partDay: false,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
   });
 
@@ -90,7 +108,16 @@ describe("segmentsForPerson", () => {
       endTime: "10:00:00",
     });
     expect(segments(a)).toEqual([
-      { start: 4, end: 4, absences: [a], painted: true, type: "PartOfDay", partDay: true },
+      {
+        start: 4,
+        end: 4,
+        absences: [a],
+        painted: true,
+        type: "PartOfDay",
+        partDay: true,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
   });
 
@@ -109,7 +136,16 @@ describe("segmentsForPerson", () => {
     // January 3 and 4 are a Saturday and a Sunday, with nothing on either side.
     const o = absence("2026-01-03", "2026-01-04", { type: "Other" });
     expect(segments(o)).toEqual([
-      { start: 2, end: 3, absences: [o], painted: false, type: "Other", partDay: false },
+      {
+        start: 2,
+        end: 3,
+        absences: [o],
+        painted: false,
+        type: "Other",
+        partDay: false,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
   });
 
@@ -151,10 +187,28 @@ describe("segmentsForPerson", () => {
       endTime: "15:00:00",
     });
     expect(segments(a, b)).toEqual([
-      { start: 4, end: 4, absences: [a, b], painted: true, type: "PartOfDay", partDay: true },
+      {
+        start: 4,
+        end: 4,
+        absences: [a, b],
+        painted: true,
+        type: "PartOfDay",
+        partDay: true,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
     expect(segments(b, a)).toEqual([
-      { start: 4, end: 4, absences: [b, a], painted: true, type: "PartOfDay", partDay: true },
+      {
+        start: 4,
+        end: 4,
+        absences: [b, a],
+        painted: true,
+        type: "PartOfDay",
+        partDay: true,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
   });
 
@@ -167,6 +221,32 @@ describe("segmentsForPerson", () => {
       [29, 29, true],
       [30, 30, false],
     ]);
+  });
+
+  it("[UI-2] fades a run cut by the first or last day toward that edge only, past the weekend that ends the days", () => {
+    const before = absence("2025-12-29", "2026-01-02");
+    const after = absence("2026-01-30", "2026-02-03");
+    expect(segments(before, after).map((s) => [s.start, s.end, s.cutBefore, s.cutAfter])).toEqual([
+      [0, 1, true, false],
+      // Friday the 30th, the last day painted: Saturday the 31st paints nothing to fade.
+      [29, 29, false, true],
+      [30, 30, false, false],
+    ]);
+  });
+
+  it("[UI-2] fades a run cut at both edges at both ends, and one inside the days at neither", () => {
+    const whole = segments(absence("2025-12-01", "2026-03-02"));
+    const painted = whole.filter((s) => s.painted);
+    expect(painted.map((s) => [s.cutBefore, s.cutAfter])).toEqual([
+      [true, false],
+      [false, false],
+      [false, false],
+      [false, false],
+      [false, true],
+    ]);
+    expect(whole.filter((s) => !s.painted).every((s) => !s.cutBefore && !s.cutAfter)).toBe(true);
+    const inside = segments(absence("2026-01-05", "2026-01-09"));
+    expect(inside.map((s) => [s.cutBefore, s.cutAfter])).toEqual([[false, false]]);
   });
 
   it("[UI-2] ignores absences entirely outside the year", () => {
@@ -201,7 +281,16 @@ describe("segmentsForPerson", () => {
     const holidays = holidaysByIso(holiday("2026-01-06", "ES-MD"));
     const result = segmentsForPerson([v], days, dayIndex, "CH-ZH", holidays);
     expect(result).toEqual([
-      { start: 4, end: 8, absences: [v], painted: true, type: "Vacation", partDay: false },
+      {
+        start: 4,
+        end: 8,
+        absences: [v],
+        painted: true,
+        type: "Vacation",
+        partDay: false,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
   });
 
@@ -210,7 +299,16 @@ describe("segmentsForPerson", () => {
     const holidays = holidaysByIso(holiday("2026-01-06", "CH-BE"));
     const result = segmentsForPerson([v], days, dayIndex, "CH-ZH", holidays);
     expect(result).toEqual([
-      { start: 4, end: 8, absences: [v], painted: true, type: "Vacation", partDay: false },
+      {
+        start: 4,
+        end: 8,
+        absences: [v],
+        painted: true,
+        type: "Vacation",
+        partDay: false,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
   });
 
@@ -219,7 +317,16 @@ describe("segmentsForPerson", () => {
     const holidays = holidaysByIso(holiday("2026-01-06", "CH-ZH"));
     const result = segmentsForPerson([v], days, dayIndex, null, holidays);
     expect(result).toEqual([
-      { start: 4, end: 8, absences: [v], painted: true, type: "Vacation", partDay: false },
+      {
+        start: 4,
+        end: 8,
+        absences: [v],
+        painted: true,
+        type: "Vacation",
+        partDay: false,
+        cutBefore: false,
+        cutAfter: false,
+      },
     ]);
   });
 });

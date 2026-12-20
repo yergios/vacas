@@ -326,7 +326,7 @@ import {
   segmentAt,
   segmentsForPerson,
 } from "@/lib/absenceSegments";
-import { toIso, today } from "@/lib/dates";
+import { parse, toIso, today } from "@/lib/dates";
 import {
   COL_W,
   DAY_H,
@@ -340,6 +340,7 @@ import {
   dayX,
   rowY,
 } from "@/lib/gridGeometry";
+import type { Period } from "@/lib/period";
 import { sameList } from "@/lib/reconcile";
 import { hideTooltip, showTooltip } from "@/lib/tooltip";
 import { useConfigStore } from "@/stores/config";
@@ -359,7 +360,8 @@ const props = defineProps<{
   order: number[];
   absences: AbsenceDto[];
   holidays: BankHolidayDto[];
-  year: number;
+  /** The days the grid shows (lib/period.ts). */
+  period: Period;
   loading: boolean;
   /** Whether rows can be dragged into a new order. False while something other than the
    * sort mode decides the order - a live search ranks by match score, so a drop would
@@ -415,7 +417,7 @@ function handleDrop(targetPersonId: number) {
 // ---- Pointer geometry ------------------------------------------------------------------
 
 interface GridPoint {
-  /** Index into `days`, or -1 when the pointer is over the name column or past the year. */
+  /** Index into `days`, or -1 when the pointer is over the name column or past the period. */
   dayIdx: number;
   /** Index into `rows`, or -1 when the pointer is over the header or below the last row. */
   rowIdx: number;
@@ -683,7 +685,7 @@ onBeforeUnmount(() => {
   endPan();
 });
 
-/** Scrolls the grid so today's column is centered on screen. No-op if today isn't in the displayed year. */
+/** Scrolls the grid so today's column is centered on screen. No-op if today isn't in the displayed period. */
 async function scrollToToday() {
   await nextTick();
   const container = containerRef.value;
@@ -699,11 +701,11 @@ async function scrollToToday() {
   container.scrollLeft = Math.min(centered, dayX(todayIdx.value));
 }
 
-// A Find me pressed while a year loads, waiting for its rows (see scrollToMine).
+// A Find me pressed while a period loads, waiting for its rows (see scrollToMine).
 let mineScrollPending = false;
 // The key of Find me's pulse, raised by each press that scrolls, and 0 once the pulse has run:
 // the pulse lives inside the own row's overlay, which is built again whenever the row comes
-// back (a year loaded, a search cleared), and a key still raised then would pulse with no
+// back (a period loaded, a search cleared), and a key still raised then would pulse with no
 // press at all.
 const minePulse = ref(0);
 // Not asked of CSS alone: under reduced motion a pulse that never runs would never end, and
@@ -716,7 +718,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
  * (docs/decisions/0034). */
 async function scrollToMine(): Promise<boolean> {
   await nextTick();
-  // While a year loads the body is only the skeleton's rows tall, too short to scroll to a
+  // While a period loads the body is only the skeleton's rows tall, too short to scroll to a
   // row far down, so the scroll waits for the rows instead of being clamped near the top.
   if (props.loading) {
     mineScrollPending = true;
@@ -731,8 +733,8 @@ async function scrollToMine(): Promise<boolean> {
   return true;
 }
 
-// The vertical position from before a year's load. The skeleton is a screen of rows tall,
-// which clamps the scroll to the top, so without this "Go to today" from another year, or
+// The vertical position from before a period's load. The skeleton is a screen of rows tall,
+// which clamps the scroll to the top, so without this "Go to today" from another period, or
 // a year picked in the Filter panel, would show the top of the team rather than the rows
 // that were on screen (docs/decisions/0036).
 let topBeforeLoad: number | null = null;
@@ -768,7 +770,7 @@ watch(
 
 defineExpose({ scrollToToday, scrollToMine });
 
-// Lets the arrow buttons stand in for the horizontal scrollbar, which a year's worth of
+// Lets the arrow buttons stand in for the horizontal scrollbar, which a period's worth of
 // day columns pushes to the very bottom of the page - out of the way of the grid itself,
 // and easy to miss. Scrolls by nearly a full viewport width rather than a fixed number of
 // days, so a click always advances a useful amount regardless of window size; the 10%
@@ -861,15 +863,19 @@ const days = computed(() => {
   );
   // Midday, not midnight: where a DST jump lands on 00:00 (America/Santiago, Asia/Beirut)
   // that midnight doesn't exist, so `d` gets pushed to 01:00 and setDate keeps it there for
-  // the rest of the year. Against a midnight `end` that silently drops December 31.
-  const end = new Date(props.year, 11, 31, 12);
+  // the rest of the period. Against a midnight `end` that silently drops its last day.
+  const start = parse(props.period.from);
+  start.setHours(12);
+  const end = parse(props.period.to);
+  end.setHours(12);
   const todayIso = today();
 
   const result = [];
-  for (const d = new Date(props.year, 0, 1); d <= end; d.setDate(d.getDate() + 1)) {
+  for (const d = start; d <= end; d.setDate(d.getDate() + 1)) {
     const iso = toIso(d);
     result.push({
       iso,
+      year: d.getFullYear(),
       month: d.getMonth(),
       dayNum: d.getDate(),
       isWeekend: d.getDay() === 0 || d.getDay() === 6,
@@ -884,8 +890,15 @@ const dayIndex = computed(() => dayIndexOf(days.value));
 const todayIdx = computed(() => days.value.findIndex((day) => day.isToday));
 const contentWidth = computed(() => dayAreaCss(days.value.length * COL_W));
 
+// A month names its year on each January and on the period's first month, which is where
+// the year changes or is not yet said (docs/decisions/0039): a third header row for years
+// would change the geometry everywhere.
 const monthGroups = computed(() => {
   const fmt = new Intl.DateTimeFormat(navigator.language, { month: "long" });
+  const fmtWithYear = new Intl.DateTimeFormat(navigator.language, {
+    month: "long",
+    year: "numeric",
+  });
   const groups: { month: number; iso: string; label: string; start: number; span: number }[] = [];
 
   days.value.forEach((day, index) => {
@@ -896,7 +909,9 @@ const monthGroups = computed(() => {
       groups.push({
         month: day.month,
         iso: day.iso,
-        label: fmt.format(new Date(props.year, day.month, 1)),
+        label: (index === 0 || day.month === 0 ? fmtWithYear : fmt).format(
+          new Date(day.year, day.month, 1),
+        ),
         start: index,
         span: 1,
       });
@@ -961,7 +976,7 @@ const holidayMap = computed(() => {
 
 // Everything a day contributes to the rendering - the weekend/holiday background, the
 // month-boundary side border, the header's tooltip and click affordance - resolved once
-// per day here rather than per row or per render. Recomputed only when the year, the
+// per day here rather than per row or per render. Recomputed only when the period, the
 // holidays or the region labels change; the header cells and body columns memo on each
 // day's object, so a render of the grid for any other reason never revisits the 365 days.
 const dayRenderInfo = computed(() =>
@@ -1020,9 +1035,9 @@ const NO_SEGMENTS: AbsenceSegment[] = [];
 // entry, but a changed region can: it decides which bank holidays paint as the person's
 // own (see absenceSegments.ts's `painted`), so it's part of what makes an entry valid.
 // Entries for people currently filtered out or scrolled away are kept; the ceiling is the
-// whole roster, which is what's in memory anyway. A year change swaps the days every entry
-// was built against, so it drops the whole cache - which also stops it pinning the
-// previous year's absences. Holidays loading or changing does the same: which days count
+// whole roster, which is what's in memory anyway. A period change swaps the days every
+// entry was built against, so it drops the whole cache - which also stops it pinning the
+// previous period's absences. Holidays loading or changing does the same: which days count
 // as someone's own holiday is baked into every cached entry, and there are few enough
 // people that clearing everyone's beats tracking per-entry whether their own region was
 // touched.
@@ -1153,13 +1168,13 @@ function scheduleRowCapacityUpdate() {
     updateRowCapacity();
     updateWindow();
     updateDayWindow();
-    // Piggybacks on the same pass: a year change resizes the content (and so scrollWidth)
+    // Piggybacks on the same pass: a period change resizes the content (and so scrollWidth)
     // without necessarily moving scrollLeft, which the scroll listener alone wouldn't catch.
     updateScrollButtons();
   });
 }
 
-watch(() => props.year, scheduleRowCapacityUpdate);
+watch(() => props.period, scheduleRowCapacityUpdate);
 
 // At least one row even before the first measurement lands, so the skeleton never
 // flashes empty.

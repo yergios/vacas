@@ -105,9 +105,10 @@ const REGIONS = [
 // tools/Seed/Program.cs, which is the source of truth; keep the plan below in step with
 // its AbsencePlan.
 //
-// Absences are generated for whichever year a request asks for, so the calendar always has
-// segments to draw: the year it opens on is the current one, and the year switch moves to
-// the one before. The same people and the same plan each year, from a seed per year.
+// Absences are generated for whichever range a request asks for, so the calendar always has
+// segments to draw: the period it opens on is around today, and the year switch moves it to
+// the year before. The same people and the same plan each year, from a seed per year, and a
+// range answers every year's absences that overlap it.
 function synthetic(n) {
   const people = Array.from({ length: n }, (_, i) => ({
     id: i + 1,
@@ -123,11 +124,20 @@ function synthetic(n) {
     ]),
   );
   const byYear = new Map();
+  const ofYear = (year) => byYear.get(year) ?? byYear.set(year, absencesFor(people, year)).get(year);
+  const byRange = new Map();
   return {
     people: JSON.stringify({ people, regionLabels }),
-    absences: (year) => {
-      if (!byYear.has(year)) byYear.set(year, JSON.stringify({ absences: absencesFor(people, year) }));
-      return byYear.get(year);
+    absences: (from, to) => {
+      const key = `${from}..${to}`;
+      if (!byRange.has(key)) {
+        const overlapping = [];
+        // From the year before: an absence starting late in December runs into January.
+        for (let year = Number(from.slice(0, 4)) - 1; year <= Number(to.slice(0, 4)); year++)
+          overlapping.push(...ofYear(year).filter((a) => a.endDate >= from && a.startDate <= to));
+        byRange.set(key, JSON.stringify({ absences: overlapping }));
+      }
+      return byRange.get(key);
     },
   };
 }
@@ -203,7 +213,7 @@ async function measureOnce(traceFile) {
       const url = new URL(p.request.url);
       const body = url.pathname.endsWith("/api/people")
         ? bodies.people
-        : bodies.absences(Number(url.searchParams.get("from")?.slice(0, 4)));
+        : bodies.absences(url.searchParams.get("from"), url.searchParams.get("to"));
       send("Fetch.fulfillRequest", {
         requestId: p.requestId,
         responseCode: 200,

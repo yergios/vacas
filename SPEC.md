@@ -315,8 +315,8 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 
 ## UI: Calendar and browser
 
-- **UI-1** The calendar must show one row per person and one column per day of the selected
-  year, render only the rows in view and the day headers and columns of the months in view
+- **UI-1** The calendar must show one row per person and one column per day of the displayed
+  period (UI-22), render only the rows in view and the day headers and columns of the months in view
   and one either side, and keep the DOM size independent of team size and of the number of
   days shown ([0010](docs/decisions/0010-windowed-calendar-grid.md),
   [0039](docs/decisions/0039-a-period-around-today.md)). `[review]`
@@ -325,8 +325,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   with its type's color: solid when a whole-day absence covers it, hatched when it holds
   only time-based ones, the first of which decides the type. The type is not written in the
   cell; it is in the cell's accessible name and its tooltip (UI-3). Absences are clamped to
-  the displayed year ([0023](docs/decisions/0023-absence-types-by-color-part-days-by-pattern.md)).
-  `[test]`
+  the displayed period, not to a year, and the run nearest an edge of the period that cuts an
+  absence fades toward that edge
+  ([0023](docs/decisions/0023-absence-types-by-color-part-days-by-pattern.md),
+  [0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
 - **UI-3** Hovering a cell must list every absence on it, its own or not, with time ranges
   for time-based ones labelled with `Team:HomeTimeZone`. `[test]`
 - **UI-4** A member must be able to add an absence from any empty weekday in their own row,
@@ -415,6 +417,9 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **UI-23** Scrolled to either end of the period, a button at that end must move the period a
   quarter that way, keeping its length, with the days in view at the same place on screen
   and the grid's vertical position kept
+  ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+- **UI-24** A month's label in the grid's header must name its year on each January and on
+  the period's first month, and on no other
   ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
 - **UI-25** The year control, beside "Go to today", must show the year of the day at the
   center of the grid's day area in view, following the scroll. Its previous and next must

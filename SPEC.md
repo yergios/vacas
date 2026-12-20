@@ -405,6 +405,20 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   of year, by it or by the Filter panel, must leave the grid's vertical position where it
   was once the year has loaded
   ([0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md)). `[test]`
+- **UI-22** The calendar must open, on every visit, on the period around today: from the 1st
+  of the month three months before today's month to the last day of the twelfth month after
+  it. Its absences and holidays are cached per calendar quarter, and the quarters missing
+  are read in the fewest ranges of at most `ReadRange.MaxDays` days
+  ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+- **UI-23** Scrolled to either end of the period, a button at that end must move the period a
+  quarter that way, keeping its length, with the days in view at the same place on screen
+  and the grid's vertical position kept
+  ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+- **UI-25** The year control, beside "Go to today", must show the year of the day at the
+  center of the grid's day area in view, following the scroll. Its previous and next must
+  move the period to one as long that starts on 1 January of the year before or after the
+  one shown, with that day at the left edge of the day area
+  ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
 
 ## OBS: Telemetry
 

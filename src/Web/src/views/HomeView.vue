@@ -97,13 +97,6 @@
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
               </svg>
             </template>
-            <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border">
-              <span class="text-xs font-semibold text-secondary">Year</span>
-              <YearPicker v-model="shownYear">
-                <span class="text-sm font-semibold px-1 tabular-nums">{{ shownYear }}</span>
-              </YearPicker>
-            </div>
-
             <p class="px-3 pt-2 pb-1 text-xs font-semibold text-secondary">Region</p>
             <!-- The list itself, not RegionFilterSelect: its own dropdown inside this panel
                  would be a floating panel opening out of a floating panel. -->
@@ -170,6 +163,7 @@
       @add-holiday="openAddBankHoliday"
       @reorder="handleReorder"
       @move-period="(quarters) => setPeriod(shiftPeriod(period, quarters))"
+      @view-year="(year) => (viewYear = year)"
     />
 
     <div class="flex items-center justify-between flex-wrap gap-3">
@@ -198,8 +192,13 @@
       </div>
 
       <!-- One fixed width for the pair, as wide as "Go to today" needs, so neither moves the
-           other when the web font arrives (docs/decisions/0035). -->
+           other when the web font arrives (docs/decisions/0035). The year control before them,
+           where to go rather than what to filter (docs/decisions/0039): its year is a fixed
+           width of tabular digits, so it moves nothing either. -->
       <div class="flex items-center gap-2">
+        <YearPicker :model-value="viewYear" @update:model-value="goToYear">
+          <span class="w-12 text-center text-sm font-semibold tabular-nums">{{ viewYear }}</span>
+        </YearPicker>
         <!-- Wrapper carries the tooltip, as the Add buttons' do: a disabled button fires no
              pointer events. -->
         <span
@@ -302,12 +301,9 @@ const period = ref<Period>(periodAround(today()));
 function setPeriod(next: Period) {
   if (next.from !== period.value.from || next.to !== period.value.to) period.value = next;
 }
-// The year the Filter panel's picker shows and moves from: the period's first year. Moving
-// it starts the period on 1 January of the year picked.
-const shownYear = computed({
-  get: () => Number(period.value.from.slice(0, 4)),
-  set: (y: number) => setPeriod(periodFromYear(y)),
-});
+// The year of the day at the center of the grid's view, which the grid reports as it
+// scrolls: what the year control shows and moves from (UI-25).
+const viewYear = ref(Number(today().slice(0, 4)));
 // shallowRef: both are only ever replaced wholesale, never mutated in place, and a deep ref
 // would wrap a period of absence objects in reactive proxies - memory spent on tracking
 // nothing, plus proxy overhead in every computed that iterates them.
@@ -537,18 +533,16 @@ function selectSort(mode: SortMode) {
 }
 
 // What the two toolbar buttons say. Their controls are out of sight while the panels are
-// closed, so the button itself names the sort in force, and whatever the filter holds
-// that is away from its default: a year picked, then how many regions.
+// closed, so the button itself names the sort in force, and how many regions the filter
+// holds. The year is no filter, and not named here (docs/decisions/0039).
 const sortLabel = computed(
   () => SORT_OPTIONS.find((option) => option.value === sortMode.value)?.label ?? "",
 );
 
 const filterLabel = computed(() => {
-  const narrowed: string[] = [];
-  if (period.value.from !== periodAround(today()).from) narrowed.push(String(shownYear.value));
   const regions = regionFilter.value.length;
-  if (regions > 0) narrowed.push(regions === 1 ? "1 region" : `${regions} regions`);
-  return narrowed.length === 0 ? "Filter" : `Filter: ${narrowed.join(", ")}`;
+  if (regions === 0) return "Filter";
+  return `Filter: ${regions === 1 ? "1 region" : `${regions} regions`}`;
 });
 
 // The toolbar's own width query, the same as its style block's below: there search, Sort and
@@ -565,6 +559,13 @@ onUnmounted(() => narrowToolbar.removeEventListener("change", onToolbarWidth));
 function goToToday() {
   setPeriod(periodAround(today()));
   nextTick(() => calendarGridRef.value?.scrollToToday());
+}
+
+// A period as long as today's from 1 January of the year, that day at the left edge: the
+// year control's previous and next, from the year it shows (UI-25).
+function goToYear(year: number) {
+  setPeriod(periodFromYear(year));
+  nextTick(() => calendarGridRef.value?.scrollToStart());
 }
 
 // Whatever hides your row is undone first, the search and the region filter, since a

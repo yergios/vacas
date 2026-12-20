@@ -422,6 +422,8 @@ const emit = defineEmits<{
   reorder: [personId: number, targetPersonId: number];
   /** Move the period by this many quarters, later when positive (lib/period.ts). */
   "move-period": [quarters: 1 | -1];
+  /** The year of the day at the center of the day area in view, when it changes. */
+  "view-year": [year: number];
 }>();
 
 // The scroll arrows and the edge buttons that take their place at the period's ends, one
@@ -558,6 +560,7 @@ function endResize() {
   // whether the arrow buttons are live - changed with it, and so did which days are in view.
   updateScrollButtons();
   updateDayWindow();
+  updateViewYear();
 }
 
 // Holding the middle button drags the grid around, both ways at once. Mouse events rather
@@ -711,6 +714,7 @@ function handleScroll() {
   updateScrollButtons();
   updateWindow();
   updateDayWindow();
+  updateViewYear();
   if (!Number.isNaN(lastClientX)) setHover(locate(lastClientX, lastClientY));
 }
 
@@ -723,6 +727,7 @@ onMounted(() => {
   updateRowCapacity();
   updateWindow();
   updateDayWindow();
+  updateViewYear();
   updateScrollButtons();
   if (containerRef.value) {
     resizeObserver = new ResizeObserver(scheduleRowCapacityUpdate);
@@ -820,7 +825,13 @@ watch(
   },
 );
 
-defineExpose({ scrollToToday, scrollToMine });
+/** Scrolls the grid to the period's first day, at the left edge of the day area. */
+async function scrollToStart() {
+  await nextTick();
+  if (containerRef.value) containerRef.value.scrollLeft = 0;
+}
+
+defineExpose({ scrollToToday, scrollToMine, scrollToStart });
 
 // Lets the arrow buttons stand in for the horizontal scrollbar, which a period's worth of
 // day columns pushes to the very bottom of the page - out of the way of the grid itself,
@@ -1041,9 +1052,30 @@ const renderedDays = computed(() => {
   return result;
 });
 
-// New days, a new month window: the scroll position may not move, so no scroll event
-// would ask for it.
-watch(days, () => nextTick(updateDayWindow));
+// New days, a new month window and maybe another year in view: the scroll position may not
+// move, so no scroll event would ask for them.
+watch(days, () =>
+  nextTick(() => {
+    updateDayWindow();
+    updateViewYear();
+  }),
+);
+
+// The year the year control shows: that of the day at the center of the day area in view
+// (UI-25). Emitted only when it changes, which a scroll seldom does. Not the year last
+// picked: a period spans two years, and after Go to today or an edge step the pick no
+// longer describes the view (docs/decisions/0039).
+let viewYear = Number.NaN;
+
+function updateViewYear() {
+  const container = containerRef.value;
+  if (!container || days.value.length === 0) return;
+  const center = Math.floor((container.scrollLeft + (container.clientWidth - nameW) / 2) / COL_W);
+  const year = days.value[Math.min(days.value.length - 1, Math.max(0, center))]!.year;
+  if (year === viewYear) return;
+  viewYear = year;
+  emit("view-year", year);
+}
 
 const holidayMap = computed(() => {
   const map = new Map<string, BankHolidayDto[]>();
@@ -1249,6 +1281,7 @@ function scheduleRowCapacityUpdate() {
     updateRowCapacity();
     updateWindow();
     updateDayWindow();
+    updateViewYear();
     // Piggybacks on the same pass: a period change resizes the content (and so scrollWidth)
     // without necessarily moving scrollLeft, which the scroll listener alone wouldn't catch.
     updateScrollButtons();

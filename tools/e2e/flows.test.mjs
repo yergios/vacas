@@ -1722,7 +1722,7 @@ test(
 );
 
 test(
-  "[UI-17] Find me is as wide as Go to today, clears the search and the region filter, keeps the sort, brings your own row into view and pulses it twice, also when pressed while the period loads",
+  "[UI-17] Find me is as wide as Go to today, clears the search and the region filter, keeps the sort and the period, brings your own row into view and pulses it twice, also when pressed while the period loads",
   flow(async () => {
     // Enough people before "E2E Member" by name to put that row well below the grid's
     // first screen, sorted by name and filtered to a region nobody is in, both kept by the
@@ -1751,6 +1751,16 @@ test(
         [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === name)
           .getBoundingClientRect().width)`);
       assert.equal(widths[0], widths[1], `Find me ${widths[0]} px wide, Go to today ${widths[1]} px`);
+      // Another period than today's, which Find me is to keep.
+      await page.click('[data-perf="year-next"]');
+      await page.waitFor(`document.querySelector("[role=grid]").scrollLeft === 0`, { what: "the next year" });
+      const periodShown = `(() => {
+        const g = document.querySelector("[role=grid]");
+        return { colCount: g.getAttribute("aria-colcount"), scrollLeft: g.scrollLeft,
+          first: document.querySelector('[role=columnheader][aria-colindex="2"]')?.parentElement
+            .querySelector("div:not([role]):not(.border-today)")?.textContent.trim() };
+      })()`;
+      const nextYear = await page.evaluate(periodShown);
       await focusOn("#personSearch");
       await page.send("Input.insertText", { text: "Filler" });
       await page.waitFor(`!document.querySelector(".calendar-mine")`, { what: "your row hidden" });
@@ -1764,6 +1774,7 @@ test(
         "Sort: Name",
         "the sort",
       );
+      assert.deepEqual(await page.evaluate(periodShown), nextYear, "the period");
       // Inside the grid's scroller, below its sticky day header.
       const rowInView = `(() => {
         const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
@@ -1853,43 +1864,97 @@ test(
   }),
 );
 
-// From another year, "Go to today" changes the year, and the year's skeleton, a screen of
-// rows tall, clamped the scroll to the top. The grid keeps its place across the load
-// (docs/decisions/0036).
+/** The year control's year, and the year of the day at the center of the grid's day area,
+ * read from that day's header. */
+const yearsShown = `(() => {
+  const g = document.querySelector("[role=grid]");
+  const [corner, ...headers] = g.querySelectorAll("[role=columnheader]");
+  const left = corner.getBoundingClientRect().right;
+  const right = g.getBoundingClientRect().left + g.clientLeft + g.clientWidth;
+  const center = (left + right) / 2;
+  const header = headers.find((h) => {
+    const r = h.getBoundingClientRect();
+    return r.left <= center && center < r.right;
+  });
+  const control = document.querySelector('[data-perf="year-next"]').parentElement;
+  return {
+    control: control.textContent.replace(/[^0-9]/g, ""),
+    col: Number(header.getAttribute("aria-colindex")),
+    top: g.scrollTop,
+    left: g.scrollLeft,
+    colCount: Number(g.getAttribute("aria-colcount")),
+    firstDayLeft: document.querySelector('[role=columnheader][aria-colindex="2"]')?.getBoundingClientRect().left ?? null,
+    cornerRight: left,
+  };
+})()`;
+
+/** The days of a period as long as the one around today, from 1 January of `year`. */
+function yearPeriodDays(year) {
+  return Math.round((new Date(year, 16, 1, 12) - new Date(year, 0, 1, 12)) / 86_400_000);
+}
+
+// The year is a place to go, beside "Go to today", not a filter: it shows the year at the
+// center of the view, and moves the period to 1 January of the year before or after. A change
+// of period, by it, by "Go to today" or by an edge button (UI-23), keeps the grid's vertical
+// position, across the skeleton a period with nothing cached shows (docs/decisions/0036,
+// docs/decisions/0039).
 test(
-  "[UI-21] Go to today from another year leaves the grid scrolled where it was, with today's column in view",
+  "[UI-25] [UI-21] the year control shows the year at the center of the view and moves the period to 1 January of the year before or after, and Go to today brings back today's period with today in view, the grid's vertical position kept",
   flow(async () => {
-    const created = [];
-    for (let i = 0; i < 60; i++) {
-      const { status, body } = await api(APP_URL, "api/admin/people", {
-        method: "POST",
-        body: JSON.stringify({ username: `place${i}`, displayName: `Aaa Place ${String(i).padStart(2, "0")}` }),
-      });
-      assert.equal(status, 201, `creating person ${i}`);
-      created.push(body.id);
-    }
+    const created = await addFillers(60, "place");
     try {
       await openCalendar();
-      const filterLabel = `document.querySelector('[data-perf="filter"] > button')?.textContent.trim()`;
-      const next = new Date().getFullYear() + 1;
-      await page.click('[data-perf="filter"] > button');
-      await page.click(`button[aria-label="Next year"]`);
-      await press("Escape");
-      await page.waitFor(`${filterLabel} === "Filter: ${next}" && document.querySelector(".calendar-mine")`, {
-        what: "the next year loaded",
-      });
       const grid = `document.querySelector("[role=grid]")`;
+      const start = periodStart();
+      const yearOfCol = (col) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + col - 2, 12).getFullYear();
       await page.evaluate(`${grid}.scrollTop = 600`);
       await page.frames(2);
-      const before = await page.evaluate(`${grid}.scrollTop`);
-      assert.ok(before > 0, "the grid did not scroll down");
+      const top = await page.evaluate(`${grid}.scrollTop`);
+      assert.ok(top > 0, "the grid did not scroll down");
 
+      // Following the scroll, from the period's start to its end.
+      for (const at of [0, 1e7]) {
+        await scrollGridTo(at);
+        const shown = await page.evaluate(yearsShown);
+        assert.equal(shown.control, String(yearOfCol(shown.col)), `the year shown scrolled to ${shown.left}`);
+      }
+      const atEnd = Number((await page.evaluate(yearsShown)).control);
+
+      // Next and previous, from the year shown: 1 January at the left edge of the day area.
+      // The last two years on are past today's period, so nothing of it stays known.
+      for (const [hook, year] of [
+        ["year-next", atEnd + 1],
+        ["year-previous", atEnd],
+        ["year-next", atEnd + 1],
+        ["year-next", atEnd + 2],
+      ]) {
+        await page.click(`[data-perf="${hook}"]`);
+        await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${yearPeriodDays(year) + 1}" && document.querySelector(".calendar-mine")`, {
+          what: `the period from 1 January ${year}`,
+        });
+        await page.waitFor(`${grid}.scrollLeft === 0`, { what: "1 January at the left edge" });
+        await page.frames(2);
+        const shown = await page.evaluate(yearsShown);
+        assert.equal(shown.control, String(year), `the year shown after ${hook}`);
+        assert.equal(
+          await page.evaluate(`document.querySelector('[role=columnheader][aria-colindex="2"]').firstElementChild.textContent.trim()`),
+          "1",
+          `the first day after ${hook}`,
+        );
+        assert.ok(Math.abs(shown.firstDayLeft - shown.cornerRight) < 1, `1 January ${year} is not at the left edge of the day area`);
+        assert.equal(shown.top, top, `the grid's vertical position after ${hook}`);
+      }
+
+      // Go to today, with nothing of today's period cached, so it loads behind a skeleton.
+      await page.evaluate(`Object.keys(localStorage)
+        .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)}))
+        .forEach((k) => localStorage.removeItem(k))`);
       await page.click("main button", { text: "Go to today" });
-      await page.waitFor(`${filterLabel} === "Filter" && document.querySelector(".calendar-mine")`, {
-        what: "this year loaded",
+      await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && document.querySelector(".calendar-mine")`, {
+        what: "today's period loaded",
       });
       await page.frames(2);
-      assert.equal(await page.evaluate(`${grid}.scrollTop`), before, "the grid's vertical position");
+      assert.equal(await page.evaluate(`${grid}.scrollTop`), top, "the grid's vertical position after Go to today");
       assert.ok(
         await page.evaluate(`(() => {
           const g = ${grid}.getBoundingClientRect();
@@ -2349,7 +2414,7 @@ test(
 const SORT_CUT_IN_WEB_FONT = "Off today first, then name";
 
 test(
-  "[UI-13] the Sort and Filter buttons say what they are set to; every label but Sort's longest fits in the web font, and Sort's is in its tooltip",
+  "[UI-13] [UI-25] the Sort and Filter buttons say what they are set to, Filter its regions alone; every label but Sort's longest fits in the web font, and Sort's is in its tooltip",
   flow(async () => {
     await openCalendar();
     const sortButton = `[data-perf="sort"] > button`;
@@ -2393,7 +2458,9 @@ test(
     await page.click(`[data-perf="${options.find((o) => initial === `Sort: ${o.label}`).hook}"]`);
     await page.waitFor(`${sortLabel} === ${JSON.stringify(initial)}`, { what: "the sort put back" });
 
-    // Twelve regions, kept by the browser as a choice in the panel is, and the next year.
+    // Twelve regions, kept by the browser as a choice in the panel is. The panel holds the
+    // regions alone, and another year moves the period without naming itself on Filter: the
+    // year is a place to go beside "Go to today", not a filter (docs/decisions/0039).
     const filterKey = `${STORAGE_PREFIX}teamRegionFilter`;
     const regions = Array.from({ length: 12 }, (_, i) => `R${i}`);
     await page.evaluate(`localStorage.setItem(${JSON.stringify(filterKey)}, ${JSON.stringify(JSON.stringify(regions))})`);
@@ -2403,13 +2470,23 @@ test(
       const filterLabel = `document.querySelector(${JSON.stringify(filterButton)})?.textContent.trim()`;
       await page.waitFor(`${filterLabel} === "Filter: 12 regions"`, { what: "the region count on Filter" });
       await page.click(filterButton);
-      await page.click(`button[aria-label="Next year"]`);
-      const next = new Date().getFullYear() + 1;
-      await page.waitFor(`${filterLabel} === "Filter: ${next}, 12 regions"`, {
-        what: "the year and the region count on Filter",
-      });
+      await page.waitFor(`document.querySelector('[data-perf="region"]')`, { what: "the filter panel" });
+      assert.equal(
+        await page.evaluate(`document.querySelectorAll('[data-perf="year-next"], [data-perf="year-previous"]').length`),
+        2,
+        "the year control, outside the panel, and no other",
+      );
+      assert.equal(
+        await page.evaluate(`!!document.querySelector('[data-perf="region"]').closest("body > div")?.querySelector('[data-perf^="year-"]')`),
+        false,
+        "a year control in the filter panel",
+      );
+      await press("Escape");
+      await page.click('[data-perf="year-next"]');
+      await page.waitFor(`document.querySelector("[role=grid]").scrollLeft === 0`, { what: "the next year" });
+      assert.equal(await page.evaluate(filterLabel), "Filter: 12 regions", "Filter in another year");
       const { webFont } = await inBothFaces(() => page.evaluate(headerControls));
-      assert.deepEqual(overflowing(webFont), [], `with "Filter: ${next}, 12 regions"`);
+      assert.deepEqual(overflowing(webFont), [], `with "Filter: 12 regions"`);
     } finally {
       await page.evaluate(`localStorage.removeItem(${JSON.stringify(filterKey)})`);
     }

@@ -505,19 +505,13 @@ async function measureOnce(traceFile) {
     await measure("region-filter-off", async () => (filtered = await toggleFirstRegion()), 10);
     if (filtered !== false) problems.push("the region filter did not turn off");
 
-    // Full grid rebuild: previous year (every row's cells rebuild, cache miss), then back.
+    // Full grid rebuild: the year control moves the period to 1 January of the year before
+    // the one in view (every row's cells rebuild, cache miss), then of the year after it.
     // Not optional: a control that cannot be found fails the run like any other.
-    async function setYear(hook) {
-      await togglePopover("filter");
-      await frames(2);
-      await clickHook(hook);
-      await frames(2);
-      await togglePopover("filter");
-    }
-    await measure("year-switch-prev", () => setYear("year-previous"), 30);
+    await measure("year-switch-prev", () => clickHook("year-previous"), 30);
     if ((await segmentCount()) === 0)
       problems.push("no absence segment is drawn in the previous year, so its switch measured an empty grid");
-    await measure("year-switch-next", () => setYear("year-next"), 30);
+    await measure("year-switch-next", () => clickHook("year-next"), 30);
   }
 
   await settle(200);

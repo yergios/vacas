@@ -36,6 +36,7 @@
       role="grid"
       :aria-rowcount="rows.length"
       :aria-colcount="days.length + 1"
+      @mousedown="startPan"
       @mousemove="handleMouseMove"
       @mouseleave="handleMouseLeave"
       @scroll="handleScroll"
@@ -501,6 +502,46 @@ function endResize() {
   updateScrollButtons();
 }
 
+// Holding the middle button drags the grid around, both ways at once. Mouse events rather
+// than pointer events like the resize above: the gesture is mouse-only by nature, and
+// cancelling the mousedown is what reliably keeps the browser from starting its own
+// middle-click autoscroll in its place. The release fires auxclick, not click, so it never
+// reaches handleClick as a click on a cell.
+let panStartX = 0;
+let panStartY = 0;
+let panStartLeft = 0;
+let panStartTop = 0;
+
+function startPan(event: MouseEvent) {
+  if (event.button !== 1) return;
+  const container = containerRef.value;
+  if (!container) return;
+  event.preventDefault();
+  panStartX = event.clientX;
+  panStartY = event.clientY;
+  panStartLeft = container.scrollLeft;
+  panStartTop = container.scrollTop;
+  container.classList.add("calendar-panning");
+  // On window, so the drag keeps following a cursor that leaves the grid while held.
+  window.addEventListener("mousemove", handlePanMove);
+  window.addEventListener("mouseup", endPan);
+}
+
+function handlePanMove(event: MouseEvent) {
+  const container = containerRef.value;
+  if (!container) return;
+  // Writing the scroll position fires the grid's own scroll event, which updates the
+  // arrow buttons, the rendered row window and the hover exactly as a wheel scroll does.
+  container.scrollLeft = panStartLeft - (event.clientX - panStartX);
+  container.scrollTop = panStartTop - (event.clientY - panStartY);
+}
+
+function endPan() {
+  window.removeEventListener("mousemove", handlePanMove);
+  window.removeEventListener("mouseup", endPan);
+  containerRef.value?.classList.remove("calendar-panning");
+}
+
 // The hover highlight is applied by moving three overlay elements, not by touching any
 // cell: nothing under them is re-rendered, re-styled or repainted. State lives in plain
 // variables rather than refs for the same reason - routing it through Vue would schedule
@@ -633,6 +674,7 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   stopHold();
   endResize();
+  endPan();
 });
 
 /** Scrolls the grid so today's column is centered on screen. No-op if today isn't in the displayed year. */
@@ -1268,6 +1310,13 @@ function emptyCellTitle(canAdd: boolean, holidayTitle: string): string {
    "Drag to reorder" tooltip goes quiet with it. */
 .reorder-off .calendar-name {
   cursor: default;
+}
+
+/* Set by startPan for the length of a middle-button drag. On every descendant too, or the
+   cell under the cursor would show its own pointer or grab cursor instead. */
+.calendar-panning,
+.calendar-panning :deep(*) {
+  cursor: grabbing;
 }
 
 .reorder-off .drag-grip {

@@ -2,8 +2,8 @@
 
 `harness.mjs` drives a headless Chromium against the running app over the DevTools
 protocol, performs the calendar's interactions (typing a search, clearing it, each sort
-mode, hovering across columns and rows, wheel scrolling, toggling a region filter,
-switching year) and reports what the renderer's main thread did for each one. No
+mode, hovering across columns and rows, wheel scrolling, sweeping across the months,
+stepping the period at either end, toggling a region filter, switching year) and reports what the renderer's main thread did for each one. No
 dependencies beyond Node 22+: it runs on the DevTools driver in `tools/browser`, which the
 [end-to-end tests](../e2e/README.md) share.
 
@@ -27,11 +27,12 @@ node tools/perf/harness.mjs 500      # 500 people: /api/people and /api/absences
 node tools/perf/harness.mjs 1000     # with synthetic payloads of the seed's shape
 ```
 
-The synthetic absences are generated for whichever year the page asks for, so the
-calendar has something to draw whatever the date: the year it opens on, and the one the
-year switch moves to. The harness finds the controls it drives by their `data-perf`
-attributes (`sort`, `sort-<mode>`, `filter`, `region`, `year-previous`, `year-next`), not
-by their tooltips or labels; keep those attributes when reworking the header.
+The synthetic absences are generated for whichever range the page asks for, every year's
+that overlap it, so the calendar has something to draw whatever the date: the period it
+opens on, the quarter an edge step adds, and the year the year switch moves to. The harness
+finds the controls it drives by their `data-perf` attributes (`sort`, `sort-<mode>`,
+`filter`, `region`, `period-earlier`, `period-later`, `year-previous`, `year-next`), not by
+their tooltips or labels; keep those attributes when reworking the header or the grid.
 
 Each run prints one line per interaction:
 
@@ -66,9 +67,10 @@ fails, after printing the usual report, when at 1000 people
   [0017](../../docs/decisions/0017-csp-and-budget-adjustments.md)).
 
 It also fails when the run did not measure what it claims to: an expected interaction
-missing from the trace, no absence segment drawn after the cold load or after switching
-to the previous year, the hover overlays not shown after the hover sweep, or the region
-filter not turning on and off. A control the harness cannot find stops the run with an
+missing from the trace, no absence segment drawn after the cold load, after an edge step or
+after switching to the previous year, the hover overlays not shown after the hover sweep,
+the sweep across the months moving less than about four months, or the region filter not
+turning on and off. A control the harness cannot find stops the run with an
 error naming its `data-perf` hook. Without `--budget`, these are printed as warnings.
 
 A run whose only failures are timing breaches is measured once more, in a fresh browser,
@@ -85,7 +87,8 @@ so the spread of CI timings can be read without downloading anything.
 The baselines it reads are in [`baseline.json`](baseline.json): the "after, 1000 people"
 column of the table below. Each interaction is held to the baseline whose key its name
 starts with (every keystroke to `search-type`, every sort mode to `sort`, every hover sweep
-to `hover`); the year switch has no baseline yet and is held to the DOM budget only.
+to `hover`, both horizontal sweeps to `scroll`); the year switch and the edge steps have no
+baseline yet and are held to the DOM budget only.
 
 The DOM budget is deterministic. A timing failure can be CI noise, since CI machines are
 slower and busier than the one below; the second measurement tells noise from a regression,

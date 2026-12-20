@@ -1,6 +1,6 @@
 # 0017. The calendar shows a period around today, not a calendar year
 
-- Status: Pending
+- Status: Done
 - Date: 2026-12-20
 - Requirements added or changed: UI-1 (columns rendered only in view), UI-2 (clamped to the
   period, faded where cut), UI-17 (keeps the period), UI-21 (today's period, the position

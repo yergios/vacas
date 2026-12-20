@@ -11,22 +11,24 @@ The first time you sign in, click **Set up profile** in the header (or the butto
 
 ## The calendar
 
-Each row is a person, each column a day. Color and pattern tell you what's going on that day:
+Each row is a person, each column a day. The calendar opens on a period around today: from the start of the month three months back to the end of the twelfth month ahead, so an absence that runs into the next month or the new year is drawn whole. Each January's label, and the first month's, says its year. Color and pattern tell you what's going on that day:
 
 - A **red outline** around a column marks today.
 - An **amber** column marks a public holiday for one of the regions the team is in. Hover a day to see which holiday(s) apply.
 - A colored block in someone's row is an absence, and its color is its type: **blue** for Vacation, **green** for Part of the day, **gray** for Other.
 - A **solid** block is an absence for whole days: Vacation or Other. A **hatched** block is a Part of the day, with a start and end time.
 
+An absence that runs on past either end of the period fades toward that end. Scroll to an end and the arrow beside it becomes a button that moves the period three months that way: the days you were looking at stay where they are, and you can scroll on.
+
 There are no letters in the blocks. The legend under the calendar shows each color and the hatching, and hovering a block says the type in words, with the times of anything that takes part of the day. When several parts of a day share a day, hovering lists them all.
 
-Type in the search box above the grid to find someone by name; **Ctrl K** (**⌘K** on a Mac) jumps to it from anywhere on the page, and Escape clears it. Use the **Sort** and **Filter** buttons beside it to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2027, 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
+Type in the search box above the grid to find someone by name; **Ctrl K** (**⌘K** on a Mac) jumps to it from anywhere on the page, and Escape clears it. Use the **Sort** and **Filter** buttons beside it to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
 
 On a window narrower than 1366 px the search box, **Sort** and **Filter** shrink to their icons so the toolbar stays on one row. Each grows back while you use it, and the search box stays open while it holds a name. Hover an icon to read what it is set to; a dot on **Sort** or **Filter** means it is set away from its default.
 
 Your own row is marked by a bar down the left of your name and a red **You** tag after it.
 
-Under the grid, **Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and year, scrolls to you, and pulses your row twice, unless your system asks for reduced motion. **Go to today** brings today's column into view, back in the current year if you were looking at another, and leaves the rows where they were.
+Under the grid, the year shows which year the middle of what you see is in, and changes as you scroll; its arrows move the calendar to start on 1 January of the year before or after. **Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and the period you are looking at, scrolls to you, and pulses your row twice, unless your system asks for reduced motion. **Go to today** brings back the period around today with today's column in view, and leaves the rows where they were.
 
 **Off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.
 

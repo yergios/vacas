@@ -178,8 +178,8 @@ src/Web/src/
 ├── styles/         theme.css, the fixed palette, typeface and radii, with its contrast
 │                   test; index.css, the base rules, the shared controls and the absence
 │                   fills
-├── lib/            framework-free logic, unit tested: segments, geometry, caching, dates,
-│                   and theme.ts, the member's choice of light or dark
+├── lib/            framework-free logic, unit tested: the period, segments, geometry,
+│                   caching, dates, and theme.ts, the member's choice of light or dark
 ├── components/     CalendarGrid is the windowed grid; the rest are views' building blocks
 ├── views/          pages, with admin sections behind their own permissions
 └── legal/          the privacy notice and terms, filled in per deployment and served at
@@ -189,13 +189,23 @@ src/Web/src/
 
 Two designs carry most of the frontend's performance:
 
-- **The calendar is a windowed grid.** Only rows in view are rendered, one element per
-  absence segment, and pointer events resolve by arithmetic over fixed geometry, so the DOM
-  stays around 3,300 nodes whatever the team size
-  ([0010](decisions/0010-windowed-calendar-grid.md)).
-- **Data paints from cache, then revalidates.** Year-scoped `localStorage` entries render
-  immediately; a background refetch is reconciled into the existing objects, so an
+- **The calendar is a windowed grid.** Only the rows in view are rendered, and only the day
+  headers, month labels and day columns of the months in view and one either side, with one
+  element per absence segment over the whole period. Pointer events resolve by arithmetic
+  over fixed geometry, so the DOM stays around 3,000 nodes whatever the team size or the
+  number of days shown ([0010](decisions/0010-windowed-calendar-grid.md),
+  [0039](decisions/0039-a-period-around-today.md)).
+- **Data paints from cache, then revalidates.** `localStorage` entries per calendar quarter
+  render immediately; a background refetch is reconciled into the existing objects, so an
   unchanged response re-renders nothing ([0011](decisions/0011-client-side-stale-while-revalidate.md)).
+
+The grid shows a period rather than a calendar year: from three months before today's month
+to the end of the twelfth after it, opened on every visit, moved a quarter by the buttons at
+its ends and to 1 January of a year by the year control (`lib/period.ts`,
+[0039](decisions/0039-a-period-around-today.md)). `HomeView` keeps what it knows per quarter,
+paints the quarters it has, and reads the ones the network has not confirmed since the page
+loaded in the fewest ranges of at most `ReadRange.MaxDays` days, so a quarter's step reads
+one quarter. The API is unchanged.
 
 `tools/perf/harness.mjs` measures both against a running build; its README holds the
 baseline, and CI holds every build to it (see [Checks](#checks)).

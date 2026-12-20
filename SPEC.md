@@ -536,5 +536,4 @@ fails when a listed requirement gains a reference, so that list only shrinks.
    what `master` does once pending change specs are done.
 3. A decision with alternatives worth remembering also gets a decision record.
 
-Pending change specs, to be built in this order:
-[0017](docs/specs/0017-a-period-around-today.md).
+Pending change specs, to be built in this order: none.

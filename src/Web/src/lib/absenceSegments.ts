@@ -70,7 +70,7 @@ export interface AbsenceSegment {
   cutAfter: boolean;
 }
 
-/** Maps each day's ISO date to its index in the array, built once per year. */
+/** Maps each day's ISO date to its index in the array, built once per period. */
 export function dayIndexOf(days: readonly SegmentDay[]): Map<string, number> {
   return new Map(days.map((day, index) => [day.iso, index]));
 }
@@ -84,7 +84,7 @@ function ownerOf(dayAbsences: AbsenceDto[]): AbsenceDto {
 }
 
 /**
- * One person's absences, expanded onto the year's days and merged into runs. Two adjacent
+ * One person's absences, expanded onto the period's days and merged into runs. Two adjacent
  * days join a run when they hold exactly the same absences and paint the same way, so a
  * five-day vacation is one painted run, the weekend inside a longer one is its own
  * unpainted run (still carrying the absence for its tooltip), and a time-based absence,

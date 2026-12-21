@@ -761,9 +761,9 @@ async function scrollToMine(): Promise<boolean> {
 }
 
 // The vertical position from before a period's load. The skeleton is a screen of rows tall,
-// which clamps the scroll to the top, so without this "Go to today" from another period, or
-// a year picked in the Filter panel, would show the top of the team rather than the rows
-// that were on screen (docs/decisions/0036).
+// which clamps the scroll to the top, so without this "Go to today" from another period, a
+// year picked in the year control or an edge step would show the top of the team rather
+// than the rows that were on screen (docs/decisions/0036, docs/decisions/0039).
 let topBeforeLoad: number | null = null;
 
 // Watched before the DOM updates, so the start of a load reads the position the rows had,
@@ -1091,7 +1091,8 @@ const holidayMap = computed(() => {
 // month-boundary side border, the header's tooltip and click affordance - resolved once
 // per day here rather than per row or per render. Recomputed only when the period, the
 // holidays or the region labels change; the header cells and body columns memo on each
-// day's object, so a render of the grid for any other reason never revisits the 365 days.
+// day's object, so a render of the grid for any other reason never revisits the period's
+// days.
 const dayRenderInfo = computed(() =>
   days.value.map((day) => {
     const clickable = editableHoliday(day.iso) || canAddHoliday(day.iso);

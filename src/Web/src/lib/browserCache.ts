@@ -60,10 +60,11 @@ export function clearCache(key: string): void {
 
 /**
  * Removes every cached entry whose key starts with the given prefix. This is what makes
- * versioned and year-scoped keys safe to introduce: sweeping "absences:" before writing
- * "absences:2026.v1" evicts other years and any "absences:*.v0" a schema bump stranded,
- * so a stale copy can never outlive the code that knew its shape (the failure mode
- * described in stores/config.ts). Best effort, like everything else here.
+ * versioned and quarter-scoped keys safe to introduce: sweeping "absences:" but for the
+ * keys of the quarters shown, such as "absences:2026-Q4.v4", evicts other quarters and any
+ * "absences:*.v3" a schema bump stranded, so a stale copy can never outlive the code that
+ * knew its shape (the failure mode described in stores/config.ts). Best effort, like
+ * everything else here.
  *
  * `except` spares keys from the sweep, for callers that evict a group's stale versions
  * while keeping the current ones they're about to read.

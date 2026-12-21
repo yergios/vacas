@@ -212,7 +212,7 @@ describe("segmentsForPerson", () => {
     ]);
   });
 
-  it("[UI-2] clamps absences that overlap the edges of the year", () => {
+  it("[UI-2] clamps absences that overlap the edges of the period's days", () => {
     const before = absence("2025-12-29", "2026-01-02");
     const after = absence("2026-01-30", "2026-02-03");
     // January 30 is a Friday, so the 31st is its own unpainted run.
@@ -276,7 +276,7 @@ describe("segmentsForPerson", () => {
     ]);
   });
 
-  it("[UI-2] ignores absences entirely outside the year", () => {
+  it("[UI-2] ignores absences entirely outside the period's days", () => {
     expect(segments(absence("2025-12-01", "2025-12-05"))).toEqual([]);
   });
 

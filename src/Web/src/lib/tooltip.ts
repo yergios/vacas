@@ -2,9 +2,10 @@ import { reactive } from "vue";
 
 /**
  * The app's one tooltip. Every tooltip in the UI is this single element moved and refilled,
- * never a component per anchor: the calendar grid alone puts one on 365 memoized day headers
- * and on a hover overlay it re-points on every pointermove, and an instance each would undo
- * exactly the work those memos exist to do.
+ * never a component per anchor: the calendar grid alone puts one on each of the memoized day
+ * headers it renders, three months or more of them, and on a hover overlay it re-points on
+ * every pointermove, and an instance each would undo exactly the work those memos exist to
+ * do.
  *
  * Two ways to drive it. Almost every call site just puts `data-tooltip="..."` on an element
  * and AppTooltip's delegated listeners do the rest. CalendarGrid drives it through the

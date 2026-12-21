@@ -1,6 +1,18 @@
 # 0017. The calendar shows a period around today, not a calendar year
 
 - Status: Done
+- Amended after its review (2026-12-21): a run cut by the period's edge says in its
+  accessible name and tooltip that the absence continues before or after the period shown,
+  and does not fade under forced colors; UI-13's 3:1 exempts its faded end
+  ([0040](../decisions/0040-after-the-review-of-change-spec-0017.md)). Each end's arrow is one
+  button that changes what it does, so the focus stays on it as the end is reached and as
+  the period steps. A change of period renders once, its month window worked out for where
+  the view goes before the render, and stores only the quarters that changed. The cut flags
+  skip a weekend at the period's start and spare an absence starting on its first day. Tests
+  now hold what the review broke unnoticed: an absence held by two quarters drawn once, a
+  save or delete patching every quarter, a recurring holiday kept in both years, the
+  revalidation keeping identity (UI-7), the stale-load guard, an edge step reading only the
+  quarter it adds, the year control's center, and the month either side of the view.
 - Date: 2026-12-20
 - Requirements added or changed: UI-1 (columns rendered only in view), UI-2 (clamped to the
   period, faded where cut), UI-17 (keeps the period), UI-21 (today's period, the position

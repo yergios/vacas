@@ -1,6 +1,7 @@
 # 11. Cache in the client with stale-while-revalidate
 
-- Status: Accepted
+- Status: Accepted, amended by [0040](0040-after-the-review-of-change-spec-0017.md): the cache
+  holds quarters of the period (0039), and fills sooner
 - Date: 2026-09-02
 - Source: commit `d5426d9`, `src/Web/src/lib/` (`reconcile.ts`, `loadOnce.ts`, `browserCache.ts`);
   response compression from commit `70ad050` (2026-08-20)

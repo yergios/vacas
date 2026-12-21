@@ -15,7 +15,7 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [8](0008-in-app-notifications-only.md) | Notifications stay inside the app: no email, no webhooks | 2026-09-03 | Accepted, amended by 14 |
 | [9](0009-regions-follow-the-team.md) | Tracked regions follow where people are | 2026-08-13 | Accepted |
 | [10](0010-windowed-calendar-grid.md) | Render the calendar as a windowed grid of absence segments | 2026-09-02 | Accepted, extended by 39 |
-| [11](0011-client-side-stale-while-revalidate.md) | Cache in the client with stale-while-revalidate | 2026-09-02 | Accepted |
+| [11](0011-client-side-stale-while-revalidate.md) | Cache in the client with stale-while-revalidate | 2026-09-02 | Accepted, amended by 40 |
 | [12](0012-elastic-license-unmodified.md) | Elastic License 2.0, unmodified, with attribution carried by trademark | 2026-08-12 | Accepted, amended by 22 and 31 |
 | [13](0013-strict-static-analysis.md) | Every analyzer rule on, warnings fail the build | 2026-11-22 | Accepted |
 | [14](0014-remove-absence-approvals.md) | Remove absence approvals | 2026-11-22 | Accepted |
@@ -29,7 +29,7 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [22](0022-a-fixed-look.md) | A fixed look: one typeface, plain chrome, color kept for the calendar | 2026-12-08 | Accepted |
 | [23](0023-absence-types-by-color-part-days-by-pattern.md) | Absence types by color, part of a day by pattern | 2026-12-08 | Accepted, amended by 25, 33 and 38 |
 | [24](0024-light-and-dark-chosen-in-the-browser.md) | Light and dark follow the system, with a choice kept in the browser | 2026-12-08 | Accepted, amended by 29 |
-| [25](0025-look-adjustments-after-review.md) | Look adjustments after the review of change spec 0008 | 2026-12-09 | Accepted, amended by 26 and 29 |
+| [25](0025-look-adjustments-after-review.md) | Look adjustments after the review of change spec 0008 | 2026-12-09 | Accepted, amended by 26, 29 and 40 |
 | [26](0026-shared-controls-and-the-rest-of-the-look.md) | Shared controls, and the look carried to dialogs, forms, admin and the profile | 2026-12-09 | Accepted, amended by 28 |
 | [27](0027-designing-for-phones-later.md) | Designing for phones, later, and what is decided for it now | 2026-12-09 | Accepted, amended by 30 |
 | [28](0028-dialog-keys-and-checks-after-review.md) | Dialog keys, and the checks that hold them, after the review of change spec 0009 | 2026-12-09 | Accepted |
@@ -44,5 +44,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [37](0037-no-absence-starts-or-ends-on-a-weekend.md) | No absence starts or ends on a weekend | 2026-12-17 | Accepted |
 | [38](0038-indigo-and-teal-calendar-palette.md) | Indigo and teal for the calendar's colors | 2026-12-19 | Accepted |
 | [39](0039-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | 2026-12-20 | Accepted |
+| [40](0040-after-the-review-of-change-spec-0017.md) | The fade, the cache's ceiling and the tests, after the review of change spec 0017 | 2026-12-21 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

@@ -81,7 +81,7 @@ describe("mergeQuarters", () => {
     });
     const repainted = mergeQuarters(quarters, known, painted);
 
-    expect(changed).toBe(false);
+    expect(changed).toEqual([]);
     expect(repainted.absences).toBe(painted.absences);
     expect(repainted.holidays).toBe(painted.holidays);
   });
@@ -113,6 +113,26 @@ describe("putAbsence and dropAbsence", () => {
     expect(mergeQuarters(quarters, known, NOTHING).absences).toEqual([january]);
     expect(mergeQuarters(quarters, known, NOTHING).absences[0]).toBe(january);
     expect(holding(known, 1)).toEqual(["2027-Q1"]);
+  });
+
+  it("[UI-22] say which quarters they changed, the ones the cache stores again", () => {
+    const known = cached([acrossTheYear, absence(2, "2027-03-01", "2027-03-05")]);
+    const keys = (changed: { key: string }[]) => changed.map((q) => q.key);
+    expect(keys(putAbsence(known, quarters, absence(1, "2026-12-28", "2027-01-08")))).toEqual([
+      "2026-Q4",
+      "2027-Q1",
+    ]);
+    expect(keys(dropAbsence(known, quarters, 2))).toEqual(["2027-Q1"]);
+    expect(keys(dropAbsence(known, quarters, 2))).toEqual([]);
+    // From the network: the quarters whose lists differ, and one not known before.
+    const fresh = cached([acrossTheYear]);
+    fresh.delete("2027-Q4");
+    const december = absence(1, "2026-12-28", "2026-12-31");
+    expect(keys(confirmQuarters(fresh, quarters, { absences: [december], holidays: [] }))).toEqual([
+      "2026-Q4",
+      "2027-Q1",
+      "2027-Q4",
+    ]);
   });
 
   it("[UI-4] [UI-22] a deleted absence leaves every quarter it was in, not only the one it starts in", () => {

@@ -57,19 +57,20 @@ export function mergeQuarters(
 }
 
 /**
- * Takes what the network answered for `quarters` into `known`, and says whether any of them
- * changed. Each quarter keeps its previous objects, and its previous arrays when nothing
- * changed at all, wherever the fresh copies are field-for-field equal (lib/reconcile.ts).
- * Reconciled per quarter, where an id is unique: a recurring holiday occurs once a year.
+ * Takes what the network answered for `quarters` into `known`, and returns those of them
+ * that changed: what the cache must store again. Each quarter keeps its previous objects, and
+ * its previous arrays when nothing changed at all, wherever the fresh copies are
+ * field-for-field equal (lib/reconcile.ts). Reconciled per quarter, where an id is unique: a
+ * recurring holiday occurs once a year.
  */
 export function confirmQuarters(
   known: KnownQuarters,
   quarters: readonly Quarter[],
   fetched: QuarterData,
-): boolean {
+): Quarter[] {
   // An absence crossing from one read range into the next comes in both: once is enough.
   const absences = [...new Map(fetched.absences.map((a) => [a.id, a])).values()];
-  let changed = false;
+  const changed: Quarter[] = [];
   for (const q of quarters) {
     const previous = known.get(q.key);
     const next = {
@@ -84,34 +85,42 @@ export function confirmQuarters(
     };
     if (next.absences !== previous?.absences || next.holidays !== previous?.holidays) {
       known.set(q.key, next);
-      changed = true;
+      changed.push(q);
     }
   }
   return changed;
 }
 
 /**
- * Each known quarter of `quarters` patched by `update`. Every one, not only the one a
- * record starts in: an absence spanning quarters is in each, and a copy left in one would
- * still be drawn. A record dated outside every quarter has no cell to paint here, and the
- * period that holds it reads it on entry anyway; one in a quarter but outside the period is
- * kept, out of sight, so the quarter stays whole for a period that moves onto it.
+ * Each known quarter of `quarters` patched by `update`, and those it changed returned. Every
+ * one, not only the one a record starts in: an absence spanning quarters is in each, and a
+ * copy left in one would still be drawn. A record dated outside every quarter has no cell to
+ * paint here, and the period that holds it reads it on entry anyway; one in a quarter but
+ * outside the period is kept, out of sight, so the quarter stays whole for a period that
+ * moves onto it.
  */
 function patchQuarters(
   known: KnownQuarters,
   quarters: readonly Quarter[],
   update: (q: Quarter, data: QuarterData) => QuarterData,
-): void {
+): Quarter[] {
+  const changed: Quarter[] = [];
   for (const q of quarters) {
     const data = known.get(q.key);
-    if (data) known.set(q.key, update(q, data));
+    if (!data) continue;
+    const next = update(q, data);
+    if (sameList(next.absences, data.absences) && sameList(next.holidays, data.holidays)) continue;
+    known.set(q.key, next);
+    changed.push(q);
   }
+  return changed;
 }
 
 /** A saved absence in each quarter it overlaps, in place of the copy it replaces, which
- * leaves every quarter, those the new dates still overlap included. */
+ * leaves every quarter, those the new dates still overlap included. This and the three
+ * below return the quarters they changed. */
 export function putAbsence(known: KnownQuarters, quarters: readonly Quarter[], saved: AbsenceDto) {
-  patchQuarters(known, quarters, (q, data) => {
+  return patchQuarters(known, quarters, (q, data) => {
     const absences = data.absences.filter((a) => a.id !== saved.id);
     if (overlaps(saved, q)) absences.push(saved);
     return { ...data, absences };
@@ -120,7 +129,7 @@ export function putAbsence(known: KnownQuarters, quarters: readonly Quarter[], s
 
 /** A deleted absence out of every quarter. */
 export function dropAbsence(known: KnownQuarters, quarters: readonly Quarter[], id: number) {
-  patchQuarters(known, quarters, (_, data) => ({
+  return patchQuarters(known, quarters, (_, data) => ({
     ...data,
     absences: data.absences.filter((a) => a.id !== id),
   }));
@@ -133,7 +142,7 @@ export function putHoliday(
   quarters: readonly Quarter[],
   saved: BankHolidayDto,
 ) {
-  patchQuarters(known, quarters, (q, data) => {
+  return patchQuarters(known, quarters, (q, data) => {
     const holidays = data.holidays.filter((h) => h.id !== saved.id);
     if (within(saved, q)) holidays.push(saved);
     return { ...data, holidays };
@@ -143,7 +152,7 @@ export function putHoliday(
 /** A deleted holiday out of every quarter: each occurrence of a recurring one carries the
  * stored record's id. */
 export function dropHoliday(known: KnownQuarters, quarters: readonly Quarter[], id: number) {
-  patchQuarters(known, quarters, (_, data) => ({
+  return patchQuarters(known, quarters, (_, data) => ({
     ...data,
     holidays: data.holidays.filter((h) => h.id !== id),
   }));

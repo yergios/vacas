@@ -2044,7 +2044,7 @@ function quarterRead(months) {
 // At either end of the period a button moves it a quarter that way, keeping its length, with
 // the view where it was (docs/decisions/0039).
 test(
-  "[UI-23] [UI-21] at either end of the period its button moves it three months that way, keeping its length, the days in view where they were and the grid's vertical position",
+  "[UI-23] [UI-21] [UI-1] [UI-22] at either end of the period its button moves it three months that way, keeping its length, the days in view where they were and the grid's vertical position, rendered once and reading only the quarter it adds",
   flow(async () => {
     const created = await addFillers(60, "edge");
     try {
@@ -2086,6 +2086,12 @@ test(
       // Every quarter of the period confirmed by the network once the page has read it, a step
       // reads only the quarter it adds (UI-22).
       await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
+      // Rendered once, for where the view goes: no day header the step adds is taken away again.
+      await page.evaluate(`window.e2eHeadersAdded = [];
+        window.e2eHeaders = new MutationObserver((records) => {
+          for (const r of records) window.e2eHeadersAdded.push(...[...r.addedNodes].filter((n) => n.nodeType === 1 && n.getAttribute("role") === "columnheader"));
+        });
+        window.e2eHeaders.observe(${grid}.querySelector("[role=row]"), { childList: true })`);
       const laterReads = await periodReadsDuring(async () => {
         await page.click(later);
         await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${daysMoved(3) + 1}"`, {
@@ -2095,6 +2101,13 @@ test(
       });
       assert.deepEqual(laterReads, quarterRead(16 + 2), "what the step later read");
       await page.frames(3);
+      const headersAdded = await page.evaluate(`(() => {
+        window.e2eHeaders.disconnect();
+        const added = window.e2eHeadersAdded;
+        return { added: added.length, removed: added.filter((n) => !n.isConnected).length };
+      })()`);
+      assert.ok(headersAdded.added > 0, "the step added no day header");
+      assert.equal(headersAdded.removed, 0, `day headers the step rendered and took away again, of ${headersAdded.added}`);
       // The same day, now three months nearer the period's start.
       const laterStart = new Date(start.getFullYear(), start.getMonth() + 3, 1, 12);
       const [y, m, d] = before.iso.split("-").map(Number);

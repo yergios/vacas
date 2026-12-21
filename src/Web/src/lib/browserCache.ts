@@ -65,14 +65,14 @@ export function clearCache(key: string): void {
  * so a stale copy can never outlive the code that knew its shape (the failure mode
  * described in stores/config.ts). Best effort, like everything else here.
  *
- * `except` spares one key from the sweep, for callers that evict a group's stale
- * versions while keeping the current one they're about to read.
+ * `except` spares keys from the sweep, for callers that evict a group's stale versions
+ * while keeping the current ones they're about to read.
  */
-export function clearCacheGroup(prefix: string, except?: string): void {
+export function clearCacheGroup(prefix: string, ...except: string[]): void {
   try {
     const full = STORAGE_PREFIX + prefix;
-    const kept = except ? STORAGE_PREFIX + except : null;
-    removeKeys(localStorage, (key) => key.startsWith(full) && key !== kept);
+    const kept = new Set(except.map((key) => STORAGE_PREFIX + key));
+    removeKeys(localStorage, (key) => key.startsWith(full) && !kept.has(key));
   } catch {
     // Best effort only.
   }

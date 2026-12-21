@@ -349,7 +349,7 @@ import {
   dayX,
   rowY,
 } from "@/lib/gridGeometry";
-import type { Period } from "@/lib/period";
+import type { Period, PeriodPlace } from "@/lib/period";
 import { sameList } from "@/lib/reconcile";
 import { hideTooltip, showTooltip } from "@/lib/tooltip";
 import { useConfigStore } from "@/stores/config";
@@ -686,12 +686,11 @@ onMounted(() => {
   configStore.loadOnce().catch((error: unknown) => {
     console.error("ERROR => Failed to load region catalog:", error);
   });
-  scrollToToday();
+  const container = containerRef.value;
+  if (container) placeView(todayLeft(container.clientWidth), container.clientWidth);
 
   updateRowCapacity();
   updateWindow();
-  updateDayWindow();
-  updateViewYear();
   updateScrollButtons();
   if (containerRef.value) {
     resizeObserver = new ResizeObserver(scheduleRowCapacityUpdate);
@@ -711,15 +710,22 @@ async function scrollToToday() {
   await nextTick();
   const container = containerRef.value;
   if (!container || todayIdx.value < 0) return;
+  container.scrollLeft = todayLeft(container.clientWidth);
+}
+
+// The scroll position that centers today's column in a scroller `width` wide, or the one it
+// has now when today is not in the period.
+function todayLeft(width: number): number {
+  const container = containerRef.value;
+  if (todayIdx.value < 0) return container?.scrollLeft ?? 0;
   // Centered on the middle of the scroller, not the middle of the day area: the name
   // column sits over the left of the scroller rather than beside it, so centering today
   // in the space left over parks it half a name column right of where the eye expects.
-  const centered = nameW + dayX(todayIdx.value) + COL_W / 2 - container.clientWidth / 2;
+  const centered = nameW + dayX(todayIdx.value) + COL_W / 2 - width / 2;
   // ...except that a name column wider than half the scroller would put the middle of the
   // screen underneath it. dayX() is the scroll position that leaves today flush against
   // the column's right edge, which is as far as centering can go before it hides today.
-  // (The browser clamps the other end: in early January this goes negative and means 0.)
-  container.scrollLeft = Math.min(centered, dayX(todayIdx.value));
+  return Math.min(centered, dayX(todayIdx.value));
 }
 
 // A Find me pressed while a period loads, waiting for its rows (see scrollToMine).
@@ -795,7 +801,7 @@ async function scrollToStart() {
   if (containerRef.value) containerRef.value.scrollLeft = 0;
 }
 
-defineExpose({ scrollToToday, scrollToMine, scrollToStart });
+defineExpose({ scrollToToday, scrollToMine, scrollToStart, placeNextPeriod });
 
 // Lets the arrow buttons stand in for the horizontal scrollbar, which a period's worth of
 // day columns pushes to the very bottom of the page - out of the way of the grid itself,
@@ -878,26 +884,60 @@ function sideClick(direction: 1 | -1) {
   else emit("move-period", direction);
 }
 
-// A new period keeps the days in view where they were on screen: the scroll moves by the
-// days the period's start moved (UI-23). Read before the DOM changes, since a shorter
-// content box clamps the scroll, and written after, before anything awaiting the next tick
-// (Go to today, a year picked) puts the view where it wants it instead.
-let leftBeforePeriod = 0;
-watch(
-  () => props.period,
-  () => {
-    leftBeforePeriod = containerRef.value?.scrollLeft ?? 0;
-  },
-);
+// Where the view goes when the period changes, said by HomeView just before it changes it:
+// "keep" the days in view where they were on screen, the scroll moving by the days the
+// period's start moved (an edge step, UI-23); "start", its first day at the left edge of the
+// day area (a year picked, UI-25); "today", today's column in the middle (Go to today, UI-21).
+let nextPlace: PeriodPlace = "keep";
+// The scroll position the new period is rendered for, between the two watchers below.
+let periodLeft: number | null = null;
+
+/** Where the view goes for the next change of period (see nextPlace). */
+function placeNextPeriod(place: PeriodPlace) {
+  nextPlace = place;
+}
+
+// A change of period renders once (docs/decisions/0040): the scroll position it goes to is
+// worked out before the render, from the scroll and width read while the layout is still
+// clean, and the month window set for it, so the render draws the months that will be in
+// view. Written after, once the content box has its new width to scroll in.
 watch(
   () => props.period,
   (next, prev) => {
+    const place = nextPlace;
+    nextPlace = "keep";
     const container = containerRef.value;
     if (!container) return;
-    container.scrollLeft = leftBeforePeriod - daysBetween(prev.from, next.from) * COL_W;
+    const width = container.clientWidth;
+    let left = container.scrollLeft - daysBetween(prev.from, next.from) * COL_W;
+    if (place === "start") left = 0;
+    else if (place === "today") left = todayLeft(width);
+    periodLeft = Math.max(0, Math.min(left, nameW + days.value.length * COL_W - width));
+    updateDayWindow(periodLeft, width);
+  },
+);
+watch(
+  () => props.period,
+  () => {
+    const container = containerRef.value;
+    if (!container || periodLeft === null) return;
+    container.scrollLeft = periodLeft;
+    updateViewYear(periodLeft, container.clientWidth);
+    periodLeft = null;
+    // The content box changed width with the period, whether or not the scroll moved, and a
+    // scroll that did not move fires no event to say so.
+    updateScrollButtons();
   },
   { flush: "post" },
 );
+
+// Puts the view at `left` in a scroller `width` wide: the month window first, then the scroll.
+function placeView(left: number, width: number) {
+  updateDayWindow(left, width);
+  updateViewYear(left, width);
+  const container = containerRef.value;
+  if (container) container.scrollLeft = left;
+}
 
 // ---- Days and columns ------------------------------------------------------------------
 
@@ -990,13 +1030,16 @@ const monthOfDay = computed(() =>
 const firstMonth = ref(0);
 const lastMonth = ref(0);
 
-function updateDayWindow() {
+// For the view at `left` in a scroller `width` wide, the grid's own by default.
+function updateDayWindow(left?: number, width?: number) {
   const container = containerRef.value;
   const months = monthOfDay.value;
   if (!container || months.length === 0) return;
+  left ??= container.scrollLeft;
+  width ??= container.clientWidth;
   const clamp = (dayIdx: number) => Math.min(months.length - 1, Math.max(0, dayIdx));
-  const first = clamp(Math.floor(container.scrollLeft / COL_W));
-  const last = clamp(Math.floor((container.scrollLeft + container.clientWidth - nameW) / COL_W));
+  const first = clamp(Math.floor(left / COL_W));
+  const last = clamp(Math.floor((left + width - nameW) / COL_W));
   // A ref set to the value it holds triggers nothing, so most scroll events end here.
   firstMonth.value = Math.max(0, months[first]! - 1);
   lastMonth.value = Math.min(monthGroups.value.length - 1, months[last]! + 1);
@@ -1015,25 +1058,19 @@ const renderedDays = computed(() => {
   return result;
 });
 
-// New days, a new month window and maybe another year in view: the scroll position may not
-// move, so no scroll event would ask for them.
-watch(days, () =>
-  nextTick(() => {
-    updateDayWindow();
-    updateViewYear();
-  }),
-);
-
 // The year the year control shows: that of the day at the center of the day area in view
 // (UI-25). Emitted only when it changes, which a scroll seldom does. Not the year last
 // picked: a period spans two years, and after Go to today or an edge step the pick no
 // longer describes the view (docs/decisions/0039).
 let viewYear = Number.NaN;
 
-function updateViewYear() {
+// For the view at `left` in a scroller `width` wide, the grid's own by default.
+function updateViewYear(left?: number, width?: number) {
   const container = containerRef.value;
   if (!container || days.value.length === 0) return;
-  const center = Math.floor((container.scrollLeft + (container.clientWidth - nameW) / 2) / COL_W);
+  left ??= container.scrollLeft;
+  width ??= container.clientWidth;
+  const center = Math.floor((left + (width - nameW) / 2) / COL_W);
   const year = days.value[Math.min(days.value.length - 1, Math.max(0, center))]!.year;
   if (year === viewYear) return;
   viewYear = year;
@@ -1245,13 +1282,11 @@ function scheduleRowCapacityUpdate() {
     updateWindow();
     updateDayWindow();
     updateViewYear();
-    // Piggybacks on the same pass: a period change resizes the content (and so scrollWidth)
-    // without necessarily moving scrollLeft, which the scroll listener alone wouldn't catch.
+    // Piggybacks on the same pass: a resize changes how far the grid can scroll without
+    // necessarily moving scrollLeft, which the scroll listener alone wouldn't catch.
     updateScrollButtons();
   });
 }
-
-watch(() => props.period, scheduleRowCapacityUpdate);
 
 // At least one row even before the first measurement lands, so the skeleton never
 // flashes empty.

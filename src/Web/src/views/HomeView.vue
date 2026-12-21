@@ -253,6 +253,7 @@ import { today } from "@/lib/dates";
 import { fuzzyScore, normalizeForSearch } from "@/lib/fuzzy";
 import {
   type Period,
+  type PeriodPlace,
   type Quarter,
   periodAround,
   periodFromYear,
@@ -306,8 +307,17 @@ const regionGroups = computed(() => groupRegions(regionLabels.value));
 // The period around today on every visit, whatever was shown last (docs/decisions/0039).
 const period = ref<Period>(periodAround(today()));
 // Only when it is another: a new object for the same days would reload them for nothing.
-function setPeriod(next: Period) {
-  if (next.from !== period.value.from || next.to !== period.value.to) period.value = next;
+// The grid is told first where its view goes, so it renders the new period once, already
+// there (docs/decisions/0040); for the same period only the view moves.
+function setPeriod(next: Period, place: PeriodPlace = "keep") {
+  const grid = calendarGridRef.value;
+  if (next.from === period.value.from && next.to === period.value.to) {
+    if (place === "today") grid?.scrollToToday();
+    else if (place === "start") grid?.scrollToStart();
+    return;
+  }
+  grid?.placeNextPeriod(place);
+  period.value = next;
 }
 // The year of the day at the center of the grid's view, which the grid reports as it
 // scrolls: what the year control shows and moves from (UI-25).
@@ -565,15 +575,13 @@ narrowToolbar.addEventListener("change", onToolbarWidth);
 onUnmounted(() => narrowToolbar.removeEventListener("change", onToolbarWidth));
 
 function goToToday() {
-  setPeriod(periodAround(today()));
-  nextTick(() => calendarGridRef.value?.scrollToToday());
+  setPeriod(periodAround(today()), "today");
 }
 
 // A period as long as today's from 1 January of the year, that day at the left edge: the
 // year control's previous and next, from the year it shows (UI-25).
 function goToYear(year: number) {
-  setPeriod(periodFromYear(year));
-  nextTick(() => calendarGridRef.value?.scrollToStart());
+  setPeriod(periodFromYear(year), "start");
 }
 
 // Whatever hides your row is undone first, the search and the region filter, since a
@@ -615,13 +623,16 @@ function paint(quarters: readonly Quarter[]) {
   holidays.value = merged.holidays;
 }
 
-// The period's quarters alone stay cached: the sweep before the write is also what evicts
-// quarters the period has left and any stale schema version, since every key shares its
-// group's prefix.
-function writePeriodCache() {
-  clearCacheGroup(ABSENCES_CACHE_GROUP);
-  clearCacheGroup(HOLIDAYS_CACHE_GROUP);
-  for (const q of quartersOf(period.value)) {
+// The period's quarters alone stay cached: the sweep of every other key of the two groups is
+// what evicts quarters the period has left and any stale schema version, since every key
+// shares its group's prefix. Only the quarters that changed are written: the others hold what
+// they would be written with, and a quarter of a large team takes milliseconds to stringify
+// and store, on the same task as the render.
+function writePeriodCache(changed: readonly Quarter[]) {
+  const quarters = quartersOf(period.value);
+  clearCacheGroup(ABSENCES_CACHE_GROUP, ...quarters.map(absencesCacheKey));
+  clearCacheGroup(HOLIDAYS_CACHE_GROUP, ...quarters.map(holidaysCacheKey));
+  for (const q of changed) {
     const data = quarterData.get(q.key);
     if (!data) continue;
     writeCache(absencesCacheKey(q), data.absences);
@@ -672,7 +683,7 @@ async function loadPeriod() {
     // The expected steady state is a revalidate that confirms the cache; skipping the
     // rewrite then saves the localStorage sweeps and the JSON.stringify calls that would
     // store bytes identical to what readCache just parsed.
-    if (changed) writePeriodCache();
+    if (changed.length > 0) writePeriodCache(changed);
   } catch (error: unknown) {
     console.error("ERROR => Failed to load absences/holidays for the period:", error);
   } finally {
@@ -704,22 +715,20 @@ function resetAbsenceModal() {
 }
 
 // The merged lists and the cache, after a save or delete patched the known quarters of the
-// period (lib/quarterData.ts).
-function repaint() {
+// period (lib/quarterData.ts): `changed`, the quarters it changed.
+function repaint(changed: readonly Quarter[]) {
   paint(quartersOf(period.value));
-  writePeriodCache();
+  writePeriodCache(changed);
 }
 
 function handleAbsenceSaved(saved: AbsenceDto) {
   resetAbsenceModal();
-  putAbsence(quarterData, quartersOf(period.value), saved);
-  repaint();
+  repaint(putAbsence(quarterData, quartersOf(period.value), saved));
 }
 
 function handleAbsenceDeleted(id: number) {
   resetAbsenceModal();
-  dropAbsence(quarterData, quartersOf(period.value), id);
-  repaint();
+  repaint(dropAbsence(quarterData, quartersOf(period.value), id));
 }
 
 function resetHolidayModal() {
@@ -740,14 +749,12 @@ function handleHolidaySaved(saved: BankHolidayDto) {
     loadPeriod();
     return;
   }
-  putHoliday(quarterData, quartersOf(period.value), saved);
-  repaint();
+  repaint(putHoliday(quarterData, quartersOf(period.value), saved));
 }
 
 function handleHolidayDeleted(id: number) {
   resetHolidayModal();
-  dropHoliday(quarterData, quartersOf(period.value), id);
-  repaint();
+  repaint(dropHoliday(quarterData, quartersOf(period.value), id));
 }
 </script>
 

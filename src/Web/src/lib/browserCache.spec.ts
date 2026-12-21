@@ -36,6 +36,16 @@ describe("browserCache", () => {
     expect(readCache("people.v1")).toBe(2);
   });
 
+  it("[UI-8] clearCacheGroup spares every excepted key", () => {
+    writeCache("absences:2026-Q3.v4", 1);
+    writeCache("absences:2026-Q4.v4", 2);
+    writeCache("absences:2027-Q1.v4", 3);
+    clearCacheGroup("absences:", "absences:2026-Q4.v4", "absences:2027-Q1.v4");
+    expect(readCache("absences:2026-Q3.v4")).toBeNull();
+    expect(readCache("absences:2026-Q4.v4")).toBe(2);
+    expect(readCache("absences:2027-Q1.v4")).toBe(3);
+  });
+
   it("[UI-9] writes every key under the app's prefix", () => {
     writeCache("teamSortMode", "mine");
     expect(localStorage.key(0)).toBe(`${STORAGE_PREFIX}teamSortMode`);

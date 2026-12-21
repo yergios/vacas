@@ -249,6 +249,33 @@ describe("segmentsForPerson", () => {
     expect(inside.map((s) => [s.cutBefore, s.cutAfter])).toEqual([[false, false]]);
   });
 
+  it("[UI-2] fades the first run that paints when the days start on a weekend, not the weekend", () => {
+    // The period around a day in February 2027 starts on Sunday 1 November 2026.
+    const november = Array.from({ length: 30 }, (_, i) => {
+      const d = new Date(2026, 10, 1 + i);
+      return { iso: toIso(d), isWeekend: d.getDay() === 0 || d.getDay() === 6 };
+    });
+    const runs = segmentsForPerson(
+      [absence("2026-10-26", "2026-11-06")],
+      november,
+      dayIndexOf(november),
+    );
+    expect(runs.map((s) => [s.start, s.end, s.painted, s.cutBefore])).toEqual([
+      [0, 0, false, false],
+      [1, 5, true, true],
+    ]);
+  });
+
+  it("[UI-2] does not fade an absence that starts on the first day, beside one that is cut", () => {
+    const onFirst = absence("2026-01-01", "2026-01-02");
+    const cut = absence("2026-01-30", "2026-02-03");
+    expect(segments(onFirst, cut).map((s) => [s.start, s.end, s.cutBefore, s.cutAfter])).toEqual([
+      [0, 1, false, false],
+      [29, 29, false, true],
+      [30, 30, false, false],
+    ]);
+  });
+
   it("[UI-2] ignores absences entirely outside the year", () => {
     expect(segments(absence("2025-12-01", "2025-12-05"))).toEqual([]);
   });

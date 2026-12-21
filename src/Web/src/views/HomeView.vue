@@ -260,7 +260,15 @@ import {
   requestRanges,
   shiftPeriod,
 } from "@/lib/period";
-import { reconcileList, sameList } from "@/lib/reconcile";
+import {
+  type KnownQuarters,
+  confirmQuarters,
+  dropAbsence,
+  dropHoliday,
+  mergeQuarters,
+  putAbsence,
+  putHoliday,
+} from "@/lib/quarterData";
 import { groupRegions } from "@/lib/regionGroups";
 import { useConfigStore } from "@/stores/config";
 import { usePeopleStore } from "@/stores/people";
@@ -590,41 +598,21 @@ const HOLIDAYS_CACHE_GROUP = "holidays:";
 const absencesCacheKey = (q: Quarter) => `${ABSENCES_CACHE_GROUP}${q.key}.v4`;
 const holidaysCacheKey = (q: Quarter) => `${HOLIDAYS_CACHE_GROUP}${q.key}.v2`;
 
-// What is known of each quarter of the period, from the cache or the network, and which
-// quarters the network has confirmed since the page loaded. Kept per quarter, as the cache
-// is, so a period moved by a quarter paints the quarters it shares at once and reads only
-// the new one (docs/decisions/0039). Plain, not reactive: what the grid draws is the merged
-// lists below.
-interface QuarterData {
-  absences: AbsenceDto[];
-  holidays: BankHolidayDto[];
-}
-const quarterData = new Map<string, QuarterData>();
+// What is known of each quarter of the period (lib/quarterData.ts), and which quarters the
+// network has confirmed since the page loaded. Plain, not reactive: what the grid draws is
+// the merged lists below.
+const quarterData: KnownQuarters = new Map();
 const confirmed = new Set<string>();
 
-const overlaps = (a: AbsenceDto, q: Quarter) => a.endDate >= q.from && a.startDate <= q.to;
-const within = (h: BankHolidayDto, q: Quarter) => h.date >= q.from && h.date <= q.to;
-
-// The quarters' lists as one each, an absence held by several quarters once: the first
-// quarter's object, so the same quarters give the same objects. A holiday falls in one
-// quarter, a recurring one once in each year, so its occurrences are not merged.
+// The quarters' lists as one each. A shallowRef set to the array it holds triggers nothing,
+// and mergeQuarters hands back the arrays it was given when nothing changed.
 function paint(quarters: readonly Quarter[]) {
-  const seen = new Set<number>();
-  const nextAbsences: AbsenceDto[] = [];
-  const nextHolidays: BankHolidayDto[] = [];
-  for (const q of quarters) {
-    const data = quarterData.get(q.key);
-    if (!data) continue;
-    for (const a of data.absences) {
-      if (seen.has(a.id)) continue;
-      seen.add(a.id);
-      nextAbsences.push(a);
-    }
-    nextHolidays.push(...data.holidays);
-  }
-  // Unchanged lists keep their identity, which is what the grid's caches compare.
-  if (!sameList(absences.value, nextAbsences)) absences.value = nextAbsences;
-  if (!sameList(holidays.value, nextHolidays)) holidays.value = nextHolidays;
+  const merged = mergeQuarters(quarters, quarterData, {
+    absences: absences.value,
+    holidays: holidays.value,
+  });
+  absences.value = merged.absences;
+  holidays.value = merged.holidays;
 }
 
 // The period's quarters alone stay cached: the sweep before the write is also what evicts
@@ -673,35 +661,13 @@ async function loadPeriod() {
       ),
     );
     if (!isCurrent()) return;
-    // An absence crossing from one range into the next comes in both: once is enough.
-    const fetchedAbsences = [
-      ...new Map(responses.flatMap(([a]) => a.absences).map((a) => [a.id, a])).values(),
-    ];
-    const fetchedHolidays = responses.flatMap(([, h]) => h.holidays);
-    let changed = false;
-    for (const q of stale) {
-      // reconcileList hands back the previous objects (and, when nothing changed at all,
-      // the previous arrays) wherever the fresh copies are field-for-field equal, so a
-      // revalidate that confirms the cache re-renders nothing: the grid's segment cache and
-      // v-memo compare exactly these identities. See lib/reconcile.ts. Per quarter, where
-      // an id is unique: a recurring holiday occurs once a year.
-      const previous = quarterData.get(q.key);
-      const next = {
-        absences: reconcileList(
-          previous?.absences ?? [],
-          fetchedAbsences.filter((a) => overlaps(a, q)),
-        ),
-        holidays: reconcileList(
-          previous?.holidays ?? [],
-          fetchedHolidays.filter((h) => within(h, q)),
-        ),
-      };
-      if (next.absences !== previous?.absences || next.holidays !== previous?.holidays) {
-        quarterData.set(q.key, next);
-        changed = true;
-      }
-      confirmed.add(q.key);
-    }
+    // A revalidation that confirms the cache keeps every object and array as it was, so
+    // it re-renders nothing: the grid's segment cache and v-memo compare these identities.
+    const changed = confirmQuarters(quarterData, stale, {
+      absences: responses.flatMap(([a]) => a.absences),
+      holidays: responses.flatMap(([, h]) => h.holidays),
+    });
+    for (const q of stale) confirmed.add(q.key);
     paint(quarters);
     // The expected steady state is a revalidate that confirms the cache; skipping the
     // rewrite then saves the localStorage sweeps and the JSON.stringify calls that would
@@ -737,32 +703,23 @@ function resetAbsenceModal() {
   prefillDate.value = null;
 }
 
-// Each quarter of the period that is known, patched by `update`, then the merged lists and
-// the cache. A record dated outside every quarter has no cell to paint here, and the period
-// that holds it reads it on entry anyway; one in a quarter but outside the period is kept,
-// out of sight, so the quarter stays whole for a period that moves onto it.
-function patchQuarters(update: (q: Quarter, data: QuarterData) => QuarterData) {
-  const quarters = quartersOf(period.value);
-  for (const q of quarters) {
-    const data = quarterData.get(q.key);
-    if (data) quarterData.set(q.key, update(q, data));
-  }
-  paint(quarters);
+// The merged lists and the cache, after a save or delete patched the known quarters of the
+// period (lib/quarterData.ts).
+function repaint() {
+  paint(quartersOf(period.value));
   writePeriodCache();
 }
 
 function handleAbsenceSaved(saved: AbsenceDto) {
   resetAbsenceModal();
-  patchQuarters((q, data) => {
-    const absences = data.absences.filter((a) => a.id !== saved.id);
-    if (overlaps(saved, q)) absences.push(saved);
-    return { ...data, absences };
-  });
+  putAbsence(quarterData, quartersOf(period.value), saved);
+  repaint();
 }
 
 function handleAbsenceDeleted(id: number) {
   resetAbsenceModal();
-  patchQuarters((_, data) => ({ ...data, absences: data.absences.filter((a) => a.id !== id) }));
+  dropAbsence(quarterData, quartersOf(period.value), id);
+  repaint();
 }
 
 function resetHolidayModal() {
@@ -783,18 +740,14 @@ function handleHolidaySaved(saved: BankHolidayDto) {
     loadPeriod();
     return;
   }
-  patchQuarters((q, data) => {
-    const holidays = data.holidays.filter((h) => h.id !== saved.id);
-    if (within(saved, q)) holidays.push(saved);
-    return { ...data, holidays };
-  });
+  putHoliday(quarterData, quartersOf(period.value), saved);
+  repaint();
 }
 
 function handleHolidayDeleted(id: number) {
   resetHolidayModal();
-  // Works for recurring holidays too: each of their occurrences carries the stored
-  // record's id.
-  patchQuarters((_, data) => ({ ...data, holidays: data.holidays.filter((h) => h.id !== id) }));
+  dropHoliday(quarterData, quartersOf(period.value), id);
+  repaint();
 }
 </script>
 

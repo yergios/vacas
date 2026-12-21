@@ -1038,7 +1038,7 @@ test(
     // closed then, the page would never hear the save finish and never show the person.
     await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/admin/people" }] });
     try {
-      const paused = page.once("Fetch.requestPaused");
+      const paused = page.once("Fetch.requestPaused", { what: "the request adding the person to pause" });
       await press("Enter");
       const { requestId } = await paused;
       await press("Escape");
@@ -1841,7 +1841,7 @@ test(
       const firstRange = `${year}-${String((quarter - 1) * 3 + 1).padStart(2, "0")}-01`;
       await page.send("Fetch.enable", { patterns: [{ urlPattern: `*/api/absences?from=${firstRange}*` }] });
       try {
-        const paused = page.once("Fetch.requestPaused");
+        const paused = page.once("Fetch.requestPaused", { what: "the request for the period's first quarters to pause" });
         await page.navigate(APP_URL.href);
         const { requestId } = await paused;
         await page.waitFor(

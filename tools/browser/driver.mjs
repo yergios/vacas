@@ -3,8 +3,9 @@
 // browser, holds one websocket session to its first tab, and records what the page says:
 // console messages, uncaught exceptions and Content-Security-Policy violations.
 //
-// Every wait is bounded: a command with no reply and a navigation with no load event fail
-// after COMMAND_TIMEOUT_MS and NAVIGATION_TIMEOUT_MS, naming what they were waiting for.
+// Every wait is bounded: a command with no reply, an awaited event that does not come and a
+// navigation with no load event fail after COMMAND_TIMEOUT_MS and NAVIGATION_TIMEOUT_MS,
+// naming what they were waiting for.
 //
 // Node 22+ (global WebSocket and fetch). See docs/decisions/0016 for why this exists
 // rather than Playwright.
@@ -90,14 +91,27 @@ class Session {
     (this.listeners.get(method) ?? this.listeners.set(method, []).get(method)).push(fn);
   }
 
-  once(method) {
-    return new Promise((resolve) => {
-      const fn = (params) => {
-        const list = this.listeners.get(method);
-        list.splice(list.indexOf(fn), 1);
+  off(method, fn) {
+    const list = this.listeners.get(method);
+    const index = list?.indexOf(fn) ?? -1;
+    if (index >= 0) list.splice(index, 1);
+  }
+
+  /** Resolves to the next event's params, or fails after `timeout` ms without one, saying
+   * `what` it waited for, as a command does: an event that never comes would otherwise hold
+   * the run until the test runner's own timeout, with nothing to say where it stopped. */
+  once(method, { timeout = COMMAND_TIMEOUT_MS, what = `the DevTools event ${method}` } = {}) {
+    let fn;
+    const event = new Promise((resolve) => {
+      fn = (params) => {
+        this.off(method, fn);
         resolve(params);
       };
       this.on(method, fn);
+    });
+    return withTimeout(event, timeout, `waiting for ${what}`).catch((error) => {
+      this.off(method, fn);
+      throw error;
     });
   }
 }
@@ -173,8 +187,13 @@ class Page {
     this.session.on(method, fn);
   }
 
-  once(method) {
-    return this.session.once(method);
+  off(method, fn) {
+    this.session.off(method, fn);
+  }
+
+  /** The next event's params, failing after `timeout` ms without one (Session.once). */
+  once(method, options) {
+    return this.session.once(method, options);
   }
 
   /** The expression's value, awaited if it is a promise. Throws what the page threw. */
@@ -198,11 +217,13 @@ class Page {
 
   /** Navigates and waits for the load event, failing after `timeout` ms without one. */
   async navigate(url, { timeout = NAVIGATION_TIMEOUT_MS } = {}) {
-    const loaded = this.once("Page.loadEventFired");
+    const loaded = this.once("Page.loadEventFired", { timeout, what: `the load event navigating to ${url}` });
+    // Not awaited when the navigation fails first: its timeout is then nobody's failure.
+    loaded.catch(() => {});
     // Page.navigate itself answers only once the response starts, so it is bounded too.
     const r = await this.send("Page.navigate", { url }, timeout);
     if (r.errorText) throw new Error(`navigating to ${url}: ${r.errorText}`);
-    await withTimeout(loaded, timeout, `no load event navigating to ${url}`);
+    await loaded;
   }
 
   /** Polls the expression until it is truthy, and returns its value. A page that is

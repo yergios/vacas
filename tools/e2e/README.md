@@ -84,8 +84,10 @@ off, and tokens are validated as they are in production.
      vacas:local
    ```
 
-3. `node --test --test-timeout=120000 tools/e2e/flows.test.mjs`. The timeout is per flow,
-   as in CI, so a flow that hangs fails rather than holding the run.
+3. `node --test --test-timeout=120000 tools/e2e/flows.test.mjs`. As in CI, the timeout
+   bounds each flow and, on Node 22, the whole file too, so the suite must finish within it.
+   A flow that hangs fails rather than holding the run, and a wait on the browser, an event
+   included, fails sooner, after the driver's own timeout, naming what it waited for.
 
 `APP_URL`, `APP_URL_NO_PERMISSIONS`, `APP_URL_OIDC`, `APP_URL_OIDC_SPLIT` and
 `APP_URL_OIDC_SPLIT_EXTRA_ORIGIN` override `http://localhost:8080/` to

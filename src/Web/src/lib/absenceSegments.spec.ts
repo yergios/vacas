@@ -547,6 +547,23 @@ describe("absenceTooltip", () => {
     );
   });
 
+  it("[UI-2] [UI-3] says a run cut by the period's edge continues beyond it, on which side", () => {
+    const vacation = absence("2025-12-29", "2026-02-03");
+    const cut = (cutBefore: boolean, cutAfter: boolean) =>
+      absenceTooltip(person, [vacation], true, "Europe/Zurich", { cutBefore, cutAfter });
+
+    expect(cut(true, false)).toBe(
+      "Jane Doe — Vacation\n(continues before the period shown)\n(click to edit)",
+    );
+    expect(cut(false, true)).toBe(
+      "Jane Doe — Vacation\n(continues after the period shown)\n(click to edit)",
+    );
+    expect(cut(true, true)).toBe(
+      "Jane Doe — Vacation\n(continues before and after the period shown)\n(click to edit)",
+    );
+    expect(cut(false, false)).toBe("Jane Doe — Vacation\n(click to edit)");
+  });
+
   it("[UI-3] names no zone for whole-day absences and offers editing only on one's own", () => {
     const vacation = absence("2026-01-05", "2026-01-09");
 

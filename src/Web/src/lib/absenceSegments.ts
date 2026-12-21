@@ -192,17 +192,23 @@ export function segmentAt(segments: readonly AbsenceSegment[], dayIdx: number) {
   return undefined;
 }
 
+const NOT_CUT = { cutBefore: false, cutAfter: false };
+
 /**
  * The tooltip for a cell's absences: every absence on it, own or not - tooltips are
  * visible to everyone, only editing is restricted. One line per absence, so several
  * same-day time-based absences each get their own. Used both as the hovered cell's title
  * and as each segment's accessible label.
+ *
+ * `cut` is the run's: a run the period's edge cuts says in words what its fade shows, that
+ * the absence goes on beyond the period (docs/decisions/0040).
  */
 export function absenceTooltip(
   person: PersonDto,
   absences: readonly AbsenceDto[],
   isMine: boolean,
   homeTimeZone: string | undefined,
+  cut: Pick<AbsenceSegment, "cutBefore" | "cutAfter"> = NOT_CUT,
 ): string {
   const name = person.displayName ?? person.username;
   const lines = absences.map((a) => {
@@ -214,6 +220,8 @@ export function absenceTooltip(
   // Once at the end rather than repeated per line: every time here is in the same zone,
   // same as the add/edit form's own (Europe/Zurich) labels.
   if (homeTimeZone && absences.some((a) => a.startTime)) lines.push(`(times in ${homeTimeZone})`);
+  const beyond = [cut.cutBefore && "before", cut.cutAfter && "after"].filter(Boolean);
+  if (beyond.length > 0) lines.push(`(continues ${beyond.join(" and ")} the period shown)`);
   if (isMine) lines.push("(click to edit)");
   return lines.join("\n");
 }

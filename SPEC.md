@@ -326,9 +326,11 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   only time-based ones, the first of which decides the type. The type is not written in the
   cell; it is in the cell's accessible name and its tooltip (UI-3). Absences are clamped to
   the displayed period, not to a year, and the run nearest an edge of the period that cuts an
-  absence fades toward that edge
+  absence fades toward that edge, and its accessible name and tooltip say the absence
+  continues before or after the period shown
   ([0023](docs/decisions/0023-absence-types-by-color-part-days-by-pattern.md),
-  [0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+  [0039](docs/decisions/0039-a-period-around-today.md),
+  [0040](docs/decisions/0040-after-the-review-of-change-spec-0017.md)). `[test]`
 - **UI-3** Hovering a cell must list every absence on it, its own or not, with time ranges
   for time-based ones labelled with `Team:HomeTimeZone`. `[test]`
 - **UI-4** A member must be able to add an absence from any empty weekday in their own row,
@@ -368,10 +370,13 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **UI-13** The look is fixed: no setting changes a color, the typeface or the shape
   ([0022](docs/decisions/0022-a-fixed-look.md)). In both modes, text must have a contrast
   of at least 4.5:1 against every surface it is placed on, and every absence fill, input
-  outline and today's marker at least 3:1, bank holiday columns included. Under forced
-  colors, absence fills and their hatch, bank holiday columns and the viewer's own row must
-  stay visible. The header and the calendar's toolbar must not move when the web font
-  arrives ([0025](docs/decisions/0025-look-adjustments-after-review.md)). `[test]`
+  outline and today's marker at least 3:1, bank holiday columns included, but for the faded
+  end of a run cut by the period's edge (UI-2), whose full-strength part holds it. Under
+  forced colors, absence fills and their hatch, bank holiday columns and the viewer's own
+  row must stay visible, and a cut run must not fade. The header and the calendar's toolbar
+  must not move when the web font arrives
+  ([0025](docs/decisions/0025-look-adjustments-after-review.md),
+  [0040](docs/decisions/0040-after-the-review-of-change-spec-0017.md)). `[test]`
 - **UI-14** A dialog must close with Escape, its ×, its backdrop, and its Cancel where it has
   one, and must be named by its title. Return in one of its fields other than a textarea
   must press its default button when that is enabled. A confirmation must open with the

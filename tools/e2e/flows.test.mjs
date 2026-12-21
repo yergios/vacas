@@ -2213,6 +2213,11 @@ test(
       String(days + 1),
       "the grid's column count: the names, then every day",
     );
+    assert.equal(
+      await page.evaluate(`${grid}.querySelector("[role=columnheader]").getAttribute("aria-colindex")`),
+      "1",
+      "the names column's header index",
+    );
     const start = periodStart();
     const seen = `(() => {
       const g = ${grid};
@@ -2365,7 +2370,7 @@ function weekdayFrom(date, step) {
 // An absence is clamped to the period, not to a year: across 31 December it is one run, and
 // where the period's edge cuts it, it fades toward that edge (docs/decisions/0039).
 test(
-  "[UI-2] an absence across 31 December is one run, and one the period's edge cuts fades toward that edge only",
+  "[UI-2] [UI-3] [UI-13] an absence across 31 December is one run, and one the period's edge cuts fades toward that edge only, says so in its name and tooltip, and does not fade under forced colors",
   flow(async () => {
     const start = periodStart();
     const end = periodEnd();
@@ -2406,6 +2411,29 @@ test(
       // The run after the cut one, still the same absence, does not fade.
       const inside = (await drawnOn(isoOf(weekdayFrom(day(start, 10), 1)))).run;
       assert.equal(inside?.mask, "none", "a run of the cut absence away from the edge");
+
+      // What the fade says, said in words too: in a cut run's accessible name and tooltip.
+      const continues = (where) => `(continues ${where} the period shown)`;
+      const firstWeekday = isoOf(weekdayFrom(start, 1));
+      const lastWeekday = isoOf(weekdayFrom(day(end, -1), -1));
+      assert.ok(first.label.includes(continues("before")), `the cut run's accessible name: ${first.label}`);
+      assert.ok(!first.label.includes(continues("after")), `the cut run's accessible name: ${first.label}`);
+      assert.ok(last.label.includes(continues("after")), `the cut run's accessible name: ${last.label}`);
+      assert.ok(!inside.label.includes("continues"), `a run away from the edge: ${inside.label}`);
+      await showDay(firstWeekday);
+      const [read] = await accessibility(`[${runOn(firstWeekday)}]`);
+      assert.ok(read.name.includes(continues("before")), `the cut run as read: ${read.name}`);
+      for (const [iso, where] of [[firstWeekday, "before"], [lastWeekday, "after"]])
+        assert.ok((await tooltipOn(iso)).includes(continues(where)), `the tooltip on ${iso} does not say it continues ${where}`);
+
+      // Under forced colors no fade: the run is drawn whole in its system color.
+      await page.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+      try {
+        for (const iso of [firstWeekday, lastWeekday])
+          assert.equal((await drawnOn(iso)).run?.mask, "none", `the cut run on ${iso} under forced colors`);
+      } finally {
+        await page.send("Emulation.setEmulatedMedia", { features: [] });
+      }
 
       // Across 31 December, one run per stretch of weekdays or of weekend, as anywhere else,
       // none faded: the year's end cuts nothing.
@@ -2760,6 +2788,39 @@ async function drawnOn(iso) {
       mine: style(mine),
     };
   })()`);
+}
+
+/** An expression for the run drawn in your own row on the day `iso`, a day in view. */
+const runOn = (iso) => `(() => {
+  const header = ${dayHeader(iso)}.getBoundingClientRect();
+  const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
+  const x = header.left + header.width / 2;
+  const y = mine.top + mine.height / 2;
+  return [...document.querySelectorAll(".calendar-row [role=gridcell]")].find((e) => {
+    const r = e.getBoundingClientRect();
+    return r.left <= x && x <= r.right && r.top <= y && y <= r.bottom;
+  });
+})()`;
+
+/** The tooltip the pointer gets over your own row on the day `iso`, scrolled into view. */
+async function tooltipOn(iso) {
+  await showDay(iso);
+  const { x, y } = await page.evaluate(`(() => {
+    const header = ${dayHeader(iso)}.getBoundingClientRect();
+    const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
+    return { x: header.left + header.width / 2, y: mine.top + mine.height / 2 };
+  })()`);
+  try {
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    return await page.waitFor(
+      `(() => { const tip = document.querySelector("#app-tooltip"); return tip.dataset.shown === "true" && tip.textContent.trim(); })()`,
+      { what: `the tooltip on ${iso}` },
+    );
+  } finally {
+    // Hidden before anything else is hovered, so the next read cannot catch this text.
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+    await page.waitFor(`document.querySelector("#app-tooltip").dataset.shown !== "true"`, { what: "the tooltip hidden" });
+  }
 }
 
 test(

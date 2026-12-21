@@ -78,6 +78,7 @@
             class="sticky left-0 z-30 h-full bg-sidebar border-b border-border shadow-[2px_0_0_0_var(--color-border)] flex items-center justify-center text-xs font-semibold text-secondary"
             style="width: var(--name-w)"
             role="columnheader"
+            aria-colindex="1"
           >
             Team
             <!-- The grip for resizing the column. It lives in the corner cell because that
@@ -645,6 +646,7 @@ function setHover(point: GridPoint | null) {
             segment.absences,
             item.isMine,
             configStore.config?.homeTimeZone,
+            segment,
           )
         : emptyCellTitle(clickable, dayRenderInfo.value[dayIdx]!.holidayTitle);
       // Driven directly rather than through a data-tooltip attribute: this is one overlay

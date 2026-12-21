@@ -19,7 +19,7 @@
       height: `${ROW_H - DIVIDER_W}px`,
     }"
     role="gridcell"
-    :aria-label="absenceTooltip(person, segment.absences, isMine, homeTimeZone)"
+    :aria-label="absenceTooltip(person, segment.absences, isMine, homeTimeZone, segment)"
   />
 </template>
 
@@ -49,9 +49,11 @@ defineProps<{
 
 <style scoped>
 /* A run the period's edge cuts fades toward that edge, saying the absence goes on beyond it
-   (docs/decisions/0039). A mask rather than a gradient fill, so a hatch fades as a solid fill
-   does, and the row's stripe shows through the faded part as through a hatch's gaps. Over two
-   days, and never quite to nothing, so a one-day run still reads as an absence. */
+   (docs/decisions/0039); its accessible name and tooltip say so in words. A mask rather than
+   a gradient fill, so a hatch fades as a solid fill does, and the row's stripe shows through
+   the faded part as through a hatch's gaps. Over two days, and never quite to nothing, so a
+   one-day run still reads as an absence. Its faded end is the one fill UI-13 lets fall under
+   3:1 (docs/decisions/0040). */
 .cut-before {
   mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2), #000 56px);
 }
@@ -66,5 +68,13 @@ defineProps<{
     #000 calc(100% - 56px),
     rgb(0 0 0 / 0.2)
   );
+}
+/* Under forced colors a fill is drawn whole in its system color, as UI-13 asks of every one:
+   a fade there would take the run toward the background it must stand out from. */
+@media (forced-colors: active) {
+  .cut-before,
+  .cut-after {
+    mask-image: none;
+  }
 }
 </style>

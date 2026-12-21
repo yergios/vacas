@@ -1,35 +1,16 @@
 <template>
   <div class="flex gap-1.5 flex-1 min-h-0">
-    <!-- At the period's first day the arrow gives way to the button that moves the period a
-         quarter earlier (docs/decisions/0039): a button of its own, so the arrow's hold to
-         scroll never runs on into a move. -->
+    <!-- The arrow that scrolls the grid, which at the period's first day becomes the button
+         that moves the period a quarter earlier (docs/decisions/0039). One element for both,
+         so the focus stays on it as the grid reaches the end and as the period steps
+         (docs/decisions/0040); a hold to scroll never runs on into a move (sideClick). -->
     <button
-      v-if="!canScrollLeft"
       type="button"
       :class="EDGE_BUTTON_CLASS"
-      aria-label="Three months earlier"
-      data-tooltip="Three months earlier"
-      data-perf="period-earlier"
-      @click="movePeriod(-1)"
-    >
-      <svg
-        class="w-5 h-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
-      </svg>
-    </button>
-    <button
-      v-else
-      type="button"
-      :class="EDGE_BUTTON_CLASS"
-      aria-label="Scroll left"
-      @click="handlePageClick(-1)"
+      :aria-label="canScrollLeft ? 'Scroll left' : 'Three months earlier'"
+      :data-tooltip="canScrollLeft ? undefined : 'Three months earlier'"
+      :data-perf="canScrollLeft ? undefined : 'period-earlier'"
+      @click="sideClick(-1)"
       @mousedown="startHold(-1)"
       @mouseup="stopHold"
       @mouseleave="stopHold"
@@ -43,7 +24,7 @@
         stroke-linecap="round"
         stroke-linejoin="round"
       >
-        <path d="M15 18l-6-6 6-6" />
+        <path :d="canScrollLeft ? 'M15 18l-6-6 6-6' : 'M11 17l-5-5 5-5M18 17l-5-5 5-5'" />
       </svg>
     </button>
 
@@ -313,33 +294,15 @@
       </div>
     </div>
 
+    <!-- The same at the right: the arrow, and at the period's last day the button that moves
+         it a quarter later. -->
     <button
-      v-if="!canScrollRight"
       type="button"
       :class="EDGE_BUTTON_CLASS"
-      aria-label="Three months later"
-      data-tooltip="Three months later"
-      data-perf="period-later"
-      @click="movePeriod(1)"
-    >
-      <svg
-        class="w-5 h-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M13 17l5-5-5-5M6 17l5-5-5-5" />
-      </svg>
-    </button>
-    <button
-      v-else
-      type="button"
-      :class="EDGE_BUTTON_CLASS"
-      aria-label="Scroll right"
-      @click="handlePageClick(1)"
+      :aria-label="canScrollRight ? 'Scroll right' : 'Three months later'"
+      :data-tooltip="canScrollRight ? undefined : 'Three months later'"
+      :data-perf="canScrollRight ? undefined : 'period-later'"
+      @click="sideClick(1)"
       @mousedown="startHold(1)"
       @mouseup="stopHold"
       @mouseleave="stopHold"
@@ -353,7 +316,7 @@
         stroke-linecap="round"
         stroke-linejoin="round"
       >
-        <path d="M9 18l6-6-6-6" />
+        <path :d="canScrollRight ? 'M9 18l6-6-6-6' : 'M13 17l5-5-5-5M6 17l5-5-5-5'" />
       </svg>
     </button>
   </div>
@@ -427,8 +390,7 @@ const emit = defineEmits<{
   "view-year": [year: number];
 }>();
 
-// The scroll arrows and the edge buttons that take their place at the period's ends, one
-// look for the four.
+// The two buttons beside the grid, arrows that become the period's buttons at its ends.
 const EDGE_BUTTON_CLASS =
   "shrink-0 w-9 flex items-center justify-center rounded-control border border-border-strong bg-background text-ink hover:bg-surface transition-colors";
 
@@ -876,6 +838,8 @@ let holdEngaged = false;
 function startHold(direction: 1 | -1) {
   stopHold();
   holdEngaged = false;
+  // At the period's end the button moves the period, on its click alone.
+  if (direction === 1 ? !canScrollRight.value : !canScrollLeft.value) return;
   holdTimeout = setTimeout(() => {
     holdEngaged = true;
     const step = () => {
@@ -901,20 +865,17 @@ function stopHold() {
   }
 }
 
-function handlePageClick(direction: 1 | -1) {
+// A click on either side's button: a page that way while the grid can scroll there, and at
+// the period's end a move of the period a quarter that way. The click that ends a hold is
+// neither, though the hold may have scrolled to the end and the arrow become the period's
+// button under the pointer: releasing it moves nothing.
+function sideClick(direction: 1 | -1) {
   if (holdEngaged) {
     holdEngaged = false;
     return;
   }
-  scrollByPage(direction);
-}
-
-// A hold that scrolled to the end swapped its arrow for the edge button under the pointer,
-// so the arrow's mouseup never came: what the hold left set is cleared before the move.
-function movePeriod(quarters: 1 | -1) {
-  stopHold();
-  holdEngaged = false;
-  emit("move-period", quarters);
+  if (direction === 1 ? canScrollRight.value : canScrollLeft.value) scrollByPage(direction);
+  else emit("move-period", direction);
 }
 
 // A new period keeps the days in view where they were on screen: the scroll moves by the

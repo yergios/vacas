@@ -2144,6 +2144,65 @@ test(
   }),
 );
 
+// The arrow beside the grid becomes the period's button at an end, and the button the arrow
+// again after a step: the focus stays on that end's button throughout, so a keyboard can page
+// on to the end and step on past it (docs/decisions/0040).
+test(
+  "[UI-23] from the keyboard, the focus stays on the button at either end as the grid reaches it and as the period steps, and a hold that scrolls to the end moves nothing",
+  flow(async () => {
+    await openCalendar();
+    const grid = `document.querySelector("[role=grid]")`;
+    // The focused element, if it is a button beside the grid on that side.
+    const focusedAt = (side) => page.evaluate(`(() => {
+      const e = document.activeElement;
+      const g = ${grid}.getBoundingClientRect();
+      const r = e.getBoundingClientRect();
+      const beside = ${side === "right" ? "r.left >= g.right" : "r.right <= g.left"};
+      return e.tagName === "BUTTON" && beside ? e.getAttribute("aria-label") : null;
+    })()`);
+
+    for (const [side, toward, button] of [
+      ["right", "Scroll right", "Three months later"],
+      ["left", "Scroll left", "Three months earlier"],
+    ]) {
+      // A page from the end, so one press of the arrow reaches it.
+      await page.evaluate(`${grid}.scrollLeft = ${side === "right" ? `${grid}.scrollWidth - ${grid}.clientWidth - 100` : 100}`);
+      await page.frames(3);
+      await focusOn(`button[aria-label="${toward}"]`);
+      await press("Enter");
+      await page.waitFor(`document.querySelector('button[aria-label="${button}"]')`, { what: `the ${side} end reached` });
+      await page.frames(2);
+      assert.equal(await focusedAt(side), button, `the focus once the ${side} end is reached`);
+
+      // Stepped, the period's end is three months away, and the arrow is back.
+      await press("Enter");
+      await page.waitFor(`document.querySelector('button[aria-label="${toward}"]')`, { what: `the period stepped from the ${side} end` });
+      await page.frames(3);
+      assert.equal(await focusedAt(side), toward, `the focus once the period has stepped from the ${side} end`);
+    }
+
+    // Held down, the arrow scrolls on to the end, where it becomes the period's button under
+    // the pointer: letting go there moves nothing.
+    await page.evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth - ${grid}.clientWidth - 100`);
+    await page.frames(3);
+    const arrow = await page.evaluate(`(() => {
+      const r = document.querySelector('button[aria-label="Scroll right"]').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...arrow });
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...arrow, button: "left", clickCount: 1 });
+    await page.waitFor(`document.querySelector('button[aria-label="Three months later"]')`, { what: "the hold scrolled to the end" });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...arrow, button: "left", clickCount: 1 });
+    await settle(NOTHING_HAPPENED_MS);
+    // A step would keep the days in view, three months from the new end.
+    assert.ok(
+      await page.evaluate(`${grid}.scrollLeft >= ${grid}.scrollWidth - ${grid}.clientWidth - 1`),
+      "releasing a hold at the end moved the period",
+    );
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+  }),
+);
+
 // A period's read answered after the period has changed again is dropped: drawn, it would
 // show the absences of a period no longer on screen (docs/decisions/0039).
 test(

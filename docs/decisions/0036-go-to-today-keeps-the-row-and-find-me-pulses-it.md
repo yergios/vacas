@@ -1,6 +1,8 @@
 # 36. "Go to today" keeps your place, and "Find me" pulses your row
 
-- Status: Accepted (implementation in [change spec 0015](../specs/0015-go-to-today-keeps-the-row-find-me-pulses.md))
+- Status: Accepted (implementation in [change spec 0015](../specs/0015-go-to-today-keeps-the-row-find-me-pulses.md)),
+  amended by [0041](0041-arrows-year-control-find-today.md): "Go to today" is "Find today",
+  and pulses today's column
 - Date: 2026-12-17
 - Amends: [0034](0034-one-search-box-find-me-and-the-person-dialog.md) ("Find me" also
   marks the row it brings into view)

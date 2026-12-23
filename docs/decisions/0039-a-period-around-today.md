@@ -1,6 +1,8 @@
 # 39. The calendar shows a period around today, not a calendar year
 
-- Status: Accepted (implementation in [change spec 0017](../specs/0017-a-period-around-today.md))
+- Status: Accepted (implementation in [change spec 0017](../specs/0017-a-period-around-today.md)),
+  amended by [0041](0041-arrows-year-control-find-today.md): an edge step scrolls on, and the
+  year control is in the toolbar
 - Date: 2026-12-20
 - Extends: [0010](0010-windowed-calendar-grid.md) (days are windowed as well as rows)
 

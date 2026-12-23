@@ -40,10 +40,11 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [33](0033-part-of-the-day-replaces-appointment.md) | "Part of the day" replaces Appointment, and Other is whole days only | 2026-12-15 | Accepted |
 | [34](0034-one-search-box-find-me-and-the-person-dialog.md) | One search box everywhere, "Find me", and the person form in a dialog | 2026-12-15 | Accepted |
 | [35](0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md) | The toolbar on the page, its controls as icons when narrow, and "You" on your own row | 2026-12-16 | Accepted |
-| [36](0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md) | "Go to today" keeps your place, and "Find me" pulses your row | 2026-12-17 | Accepted |
+| [36](0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md) | "Go to today" keeps your place, and "Find me" pulses your row | 2026-12-17 | Accepted, amended by 41 |
 | [37](0037-no-absence-starts-or-ends-on-a-weekend.md) | No absence starts or ends on a weekend | 2026-12-17 | Accepted |
 | [38](0038-indigo-and-teal-calendar-palette.md) | Indigo and teal for the calendar's colors | 2026-12-19 | Accepted |
-| [39](0039-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | 2026-12-20 | Accepted |
+| [39](0039-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | 2026-12-20 | Accepted, amended by 41 |
 | [40](0040-after-the-review-of-change-spec-0017.md) | The fade, the cache's ceiling and the tests, after the review of change spec 0017 | 2026-12-21 | Accepted |
+| [41](0041-arrows-year-control-find-today.md) | The grid's arrows, the year control in the toolbar, and "Find today" | 2026-12-23 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

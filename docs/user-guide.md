@@ -18,7 +18,9 @@ Each row is a person, each column a day. The calendar opens on a period around t
 - A colored block in someone's row is an absence, and its color is its type: **blue** for Vacation, **green** for Part of the day, **gray** for Other.
 - A **solid** block is an absence for whole days: Vacation or Other. A **hatched** block is a Part of the day, with a start and end time.
 
-An absence that runs on past either end of the period fades toward that end, and hovering it says it continues before or after the period shown. Scroll to an end and the arrow beside it becomes a button that moves the period three months that way: the days you were looking at stay where they are, and you can scroll on.
+An absence that runs on past either end of the period fades toward that end, and hovering it says it continues before or after the period shown.
+
+The arrows either side of the grid scroll it about a screen's width at a time. Hold one down to keep scrolling, or double click it to go straight to that end of the period. At an end, the arrow becomes a button that moves the period three months that way and then scrolls on into them, as a click of the arrow does anywhere else; a double click there moves the period and goes on to its new end.
 
 There are no letters in the blocks. The legend under the calendar shows each color and the hatching, and hovering a block says the type in words, with the times of anything that takes part of the day. When several parts of a day share a day, hovering lists them all.
 

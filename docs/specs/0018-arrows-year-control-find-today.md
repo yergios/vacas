@@ -1,6 +1,6 @@
 # 0018. The grid's arrows, the year control in the toolbar, and "Find today"
 
-- Status: Pending
+- Status: Done
 - Amended before step C was built (2026-12-23): step C is withdrawn. The year control
   stays under the grid until [0019](0019-find-date-and-the-year-in-the-grid.md) replaces it
   with "Find date" ([0042](../decisions/0042-find-date-and-the-year-in-the-grid.md)), and

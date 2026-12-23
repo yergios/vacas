@@ -30,6 +30,8 @@ export const tooltip = reactive({
 });
 
 let openTimer: ReturnType<typeof setTimeout> | null = null;
+// The anchor openTimer will show, so hideTooltipOf can tell a pending tooltip's owner.
+let pendingAnchor: HTMLElement | null = null;
 let warmUntil = 0;
 
 export function showTooltip(anchor: HTMLElement, text: string) {
@@ -43,10 +45,19 @@ export function showTooltip(anchor: HTMLElement, text: string) {
     assign(anchor, text);
     return;
   }
+  pendingAnchor = anchor;
   openTimer = setTimeout(() => {
     openTimer = null;
+    pendingAnchor = null;
     assign(anchor, text);
   }, OPEN_DELAY_MS);
+}
+
+/** Hides the tooltip only while it is `anchor`'s, shown or about to be. For a caller that
+ * drives an anchor of its own: the grid's hover, leaving its cell for the header, would
+ * otherwise take down the tooltip a header element had just been given. */
+export function hideTooltipOf(anchor: HTMLElement) {
+  if (tooltip.anchor === anchor || pendingAnchor === anchor) hideTooltip();
 }
 
 export function hideTooltip() {
@@ -67,4 +78,5 @@ function clearOpenTimer() {
   if (openTimer === null) return;
   clearTimeout(openTimer);
   openTimer = null;
+  pendingAnchor = null;
 }

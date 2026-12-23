@@ -100,6 +100,7 @@
               height: `${MONTH_H}px`,
               lineHeight: `${MONTH_H}px`,
             }"
+            :data-tooltip="group.monthYear"
           >
             {{ group.label }}
           </div>
@@ -389,7 +390,7 @@ import {
 } from "@/lib/gridGeometry";
 import type { Period, PeriodPlace } from "@/lib/period";
 import { sameList } from "@/lib/reconcile";
-import { hideTooltip, showTooltip } from "@/lib/tooltip";
+import { hideTooltipOf, showTooltip } from "@/lib/tooltip";
 import { useConfigStore } from "@/stores/config";
 import { usePeopleStore } from "@/stores/people";
 import { usePersonStore } from "@/stores/person";
@@ -660,7 +661,9 @@ function setHover(point: GridPoint | null) {
         cell.classList.toggle("cursor-pointer", clickable);
       }
     } else {
-      hideTooltip();
+      // Only the cell's own: over the header the tooltip may be a month label's or a day
+      // header's, which AppTooltip showed on entering it, just before this move.
+      hideTooltipOf(cell);
     }
     hoverDay = dayIdx;
     hoverRow = rowIdx;
@@ -1093,26 +1096,35 @@ const contentWidth = computed(() => dayAreaCss(days.value.length * COL_W));
 
 // A month names its year on each January and on the period's first month, which is where
 // the year changes or is not yet said (docs/decisions/0039): a third header row for years
-// would change the geometry everywhere.
+// would change the geometry everywhere. Every month names it in its tooltip, so which year a
+// month is in never needs a scroll back to its January (docs/decisions/0042).
 const monthGroups = computed(() => {
   const fmt = new Intl.DateTimeFormat(navigator.language, { month: "long" });
   const fmtWithYear = new Intl.DateTimeFormat(navigator.language, {
     month: "long",
     year: "numeric",
   });
-  const groups: { month: number; iso: string; label: string; start: number; span: number }[] = [];
+  const groups: {
+    month: number;
+    iso: string;
+    label: string;
+    monthYear: string;
+    start: number;
+    span: number;
+  }[] = [];
 
   days.value.forEach((day, index) => {
     const current = groups[groups.length - 1];
     if (current?.month === day.month) {
       current.span++;
     } else {
+      const first = new Date(day.year, day.month, 1);
+      const monthYear = fmtWithYear.format(first);
       groups.push({
         month: day.month,
         iso: day.iso,
-        label: (index === 0 || day.month === 0 ? fmtWithYear : fmt).format(
-          new Date(day.year, day.month, 1),
-        ),
+        label: index === 0 || day.month === 0 ? monthYear : fmt.format(first),
+        monthYear,
         start: index,
         span: 1,
       });

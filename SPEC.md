@@ -435,8 +435,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md)). `[test]`
 - **UI-24** A month's label in the grid's header must name its year on each January and on
-  the period's first month, and on no other
-  ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+  the period's first month, and on no other. Every label must name its month and year in its
+  tooltip, as the labels are formatted
+  ([0039](docs/decisions/0039-a-period-around-today.md),
+  [0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
 - **UI-25** The year control, beside "Find today", must show the year of the day at the
   center of the grid's day area in view, following the scroll. Its previous and next must
   move the period to one as long that starts on 1 January of the year before or after the

@@ -2738,7 +2738,7 @@ test(
 );
 
 /** The grid's month labels rendered now, each with the index of the day its left edge
- * stands on and its text. */
+ * stands on, its text and its tooltip. */
 const monthLabels = `(() => {
   const g = document.querySelector("[role=grid]");
   const [corner, day] = g.querySelectorAll("[role=columnheader]");
@@ -2746,7 +2746,7 @@ const monthLabels = `(() => {
   const dayZero = corner.getBoundingClientRect().right - g.scrollLeft;
   return [...g.querySelectorAll("[role=row]:first-child > div.absolute:not([role]):not(.border-today)")].map((label) => {
     const index = Math.round((label.getBoundingClientRect().left - dayZero) / width);
-    return { index, text: label.textContent.trim() };
+    return { index, text: label.textContent.trim(), tooltip: label.dataset.tooltip ?? null };
   });
 })()`;
 
@@ -2931,9 +2931,10 @@ test(
 );
 
 // The year is said in the month labels, where it changes and where the period starts, rather
-// than in a header row of its own (docs/decisions/0039).
+// than in a header row of its own (docs/decisions/0039), and every label says its month and
+// year in its tooltip (docs/decisions/0042).
 test(
-  "[UI-24] each January's label and the period's first month's name their year, and no other month's does",
+  "[UI-24] each January's label and the period's first month's name their year, and no other month's does, and every label names its month and year in its tooltip",
   flow(async () => {
     await openCalendar();
     const start = periodStart();
@@ -2954,13 +2955,49 @@ test(
       const long = new Intl.DateTimeFormat(navigator.language, { month: "long" });
       const withYear = new Intl.DateTimeFormat(navigator.language, { month: "long", year: "numeric" });
       return ${JSON.stringify(months.map((m) => [m.getFullYear(), m.getMonth()]))}
-        .map(([y, m], i) => (i === 0 || m === 0 ? withYear : long).format(new Date(y, m, 1, 12)));
+        .map(([y, m], i) => ({
+          text: (i === 0 || m === 0 ? withYear : long).format(new Date(y, m, 1, 12)),
+          tooltip: withYear.format(new Date(y, m, 1, 12)),
+        }));
     })()`);
     assert.deepEqual(
       months.map((m) => seen.get(dayIndexOf(isoOf(m))).text),
-      expected,
+      expected.map((e) => e.text),
       "the month labels",
     );
+    assert.deepEqual(
+      months.map((m) => seen.get(dayIndexOf(isoOf(m))).tooltip),
+      expected.map((e) => e.tooltip),
+      "the month labels' tooltips",
+    );
+
+    // Shown on hover: the pointer moved along a label in view, across the days under it, as
+    // the grid's own hover follows them.
+    await scrollGridTo(0);
+    const label = await page.evaluate(`(() => {
+      const g = document.querySelector("[role=grid]");
+      const [corner, day] = g.querySelectorAll("[role=columnheader]");
+      const left = corner.getBoundingClientRect().right;
+      const width = day.getBoundingClientRect().width;
+      const inView = [...g.querySelectorAll("[role=row]:first-child > div.absolute:not([role]):not(.border-today)")]
+        .find((l) => l.getBoundingClientRect().left >= left);
+      const r = inView.getBoundingClientRect();
+      return { x: r.left + width / 2, y: r.top + r.height / 2, width, tooltip: inView.dataset.tooltip ?? null };
+    })()`);
+    try {
+      for (let step = 0; step < 4; step++) {
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: label.x + step * label.width, y: label.y });
+        await page.frames(2);
+      }
+      const shown = await page.waitFor(
+        `(() => { const tip = document.querySelector("#app-tooltip"); return tip.dataset.shown === "true" && tip.textContent.trim(); })()`,
+        { what: "the tooltip of a month label hovered" },
+      );
+      assert.equal(shown, label.tooltip, "the tooltip shown on a month label");
+    } finally {
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+      await page.waitFor(`document.querySelector("#app-tooltip").dataset.shown !== "true"`, { what: "the tooltip hidden" });
+    }
   }),
 );
 

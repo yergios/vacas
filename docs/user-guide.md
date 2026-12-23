@@ -11,7 +11,7 @@ The first time you sign in, click **Set up profile** in the header (or the butto
 
 ## The calendar
 
-Each row is a person, each column a day. The calendar opens on a period around today: from the start of the month three months back to the end of the twelfth month ahead, so an absence that runs into the next month or the new year is drawn whole. Each January's label, and the first month's, says its year. Color and pattern tell you what's going on that day:
+Each row is a person, each column a day. The calendar opens on a period around today: from the start of the month three months back to the end of the twelfth month ahead, so an absence that runs into the next month or the new year is drawn whole. Each January's label, and the first month's, says its year, and hovering any month's label names its month and year. The grid's top left corner, above **Team**, shows which year the middle of what you see is in, and changes as you scroll. Color and pattern tell you what's going on that day:
 
 - A **red outline** around a column marks today.
 - An **amber** column marks a public holiday for one of the regions the team is in. Hover a day to see which holiday(s) apply.
@@ -30,7 +30,9 @@ On a window narrower than 1366 px the search box, **Sort** and **Filter** shrink
 
 Your own row is marked by a bar down the left of your name and a red **You** tag after it.
 
-Under the grid, the year shows which year the middle of what you see is in, and changes as you scroll; its arrows move the calendar to start on 1 January of the year before or after. **Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and the period you are looking at, scrolls to you, and pulses your row twice, unless your system asks for reduced motion. **Find today** brings back the period around today with today's column in view, leaves the rows where they were, and pulses today's column twice, unless your system asks for reduced motion.
+Under the grid, **Find date** takes you to a day, a month or a year. Type the year first: `2027/3/15` (or `2027-03-15`) for a day, `2027/3` for a month, `2027` for a year. A month can also be its name, in your browser's language, alone or with a year (`March`, `March 2027`, `2027 March`); alone, it is the month in the year you are looking at. "today", in your browser's language, is today. While you type, the field says what Enter would find, or why it would find nothing; Enter then shows the period around it, a day in the middle of the view and a month or a year from its first day at the left, keeps the rows where they were, and pulses the day's column, the month's label or the year in the corner twice, unless your system asks for reduced motion. Dates written day first, such as 12/12/2026, are refused rather than guessed at, as are days that do not exist and years before 1900 or after 2999. **Ctrl G** (**⌘G** on a Mac) jumps to the field from anywhere on the page, with what it holds selected, and Escape clears it.
+
+**Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and the period you are looking at, scrolls to you, and pulses your row twice, unless your system asks for reduced motion. **Find today** is a find of today: the period around today with today's column in the middle, the rows where they were, and today's column pulsed twice, unless your system asks for reduced motion.
 
 **Off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.
 

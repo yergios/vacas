@@ -1,6 +1,6 @@
 # 0019. "Find date", the year in the grid's corner, and each month's year on hover
 
-- Status: Pending
+- Status: Done
 - Date: 2026-12-23
 - Requirements added or changed: UI-21 (a change of period by Find date), UI-24 (a month's
   label names its year in its tooltip), UI-25 (Find date replaces the year control), UI-27

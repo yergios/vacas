@@ -10,7 +10,7 @@
       :aria-label="canScrollLeft ? 'Scroll left' : 'Three months earlier'"
       :data-tooltip="canScrollLeft ? undefined : 'Three months earlier'"
       :data-perf="canScrollLeft ? undefined : 'period-earlier'"
-      @click="sideClick(-1)"
+      @click="sideClick(-1, $event)"
       @mousedown="startHold(-1)"
       @mouseup="stopHold"
       @mouseleave="stopHold"
@@ -302,7 +302,7 @@
       :aria-label="canScrollRight ? 'Scroll right' : 'Three months later'"
       :data-tooltip="canScrollRight ? undefined : 'Three months later'"
       :data-perf="canScrollRight ? undefined : 'period-later'"
-      @click="sideClick(1)"
+      @click="sideClick(1, $event)"
       @mousedown="startHold(1)"
       @mouseup="stopHold"
       @mouseleave="stopHold"
@@ -826,6 +826,15 @@ function scrollByPage(direction: 1 | -1) {
   container.scrollBy({ left: direction * container.clientWidth * 0.9, behavior: "smooth" });
 }
 
+// Smoothly, as a page is, so the view is seen going that way rather than jumping
+// (docs/decisions/0041).
+function scrollToEnd(direction: 1 | -1) {
+  const container = containerRef.value;
+  if (!container) return;
+  const left = direction === 1 ? container.scrollWidth - container.clientWidth : 0;
+  container.scrollTo({ left, behavior: "smooth" });
+}
+
 // A plain click still does the one-page jump above (bound via @click, so it also covers
 // keyboard activation); holding the button down instead ramps into a continuous scroll,
 // like an OS scrollbar's own arrow buttons. The delay before it kicks in is what stops an
@@ -872,15 +881,20 @@ function stopHold() {
 }
 
 // A click on either side's button: a page that way while the grid can scroll there, and at
-// the period's end a move of the period a quarter that way. The click that ends a hold is
-// neither, though the hold may have scrolled to the end and the arrow become the period's
-// button under the pointer: releasing it moves nothing.
-function sideClick(direction: 1 | -1) {
+// the period's end a move of the period a quarter that way. The second click of a double
+// click goes on to that end of the period instead (UI-26): its first click has already
+// paged, or at the end moved the period, so a double click never moves the period on its own
+// and never moves it twice (docs/decisions/0041). A click from the keyboard counts no clicks
+// and pages. The click that ends a hold is none of these, though the hold may have scrolled
+// to the end and the arrow become the period's button under the pointer: releasing it moves
+// nothing.
+function sideClick(direction: 1 | -1, event: MouseEvent) {
   if (holdEngaged) {
     holdEngaged = false;
     return;
   }
-  if (direction === 1 ? canScrollRight.value : canScrollLeft.value) scrollByPage(direction);
+  if (event.detail >= 2) scrollToEnd(direction);
+  else if (direction === 1 ? canScrollRight.value : canScrollLeft.value) scrollByPage(direction);
   else emit("move-period", direction);
 }
 

@@ -433,6 +433,14 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   one shown, with that day at the left edge of the day area. The year is no filter: the
   Filter panel holds the regions alone, and its button names only them
   ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+- **UI-26** A click of the arrow on either side of the grid, from the keyboard too, must scroll
+  it smoothly that way by nearly the width of the view. Held down, the arrow must scroll on
+  until it is released or the period's end is reached, and the click that ends a hold must do
+  nothing. The second click of a double click must scroll smoothly to that end of the period
+  and never move the period: at an end the first click moves it (UI-23), and the second goes
+  on to the new end
+  ([0039](docs/decisions/0039-a-period-around-today.md),
+  [0041](docs/decisions/0041-arrows-year-control-find-today.md)). `[test]`
 
 ## OBS: Telemetry
 

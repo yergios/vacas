@@ -2,7 +2,9 @@
 
 - Status: Accepted (implementation in [change spec 0018](../specs/0018-arrows-year-control-find-today.md)),
   amended by [0042](0042-find-date-and-the-year-in-the-grid.md): the year control is not
-  moved to the toolbar but replaced by "Find date" under the grid
+  moved to the toolbar but replaced by "Find date" under the grid; and by
+  [0043](0043-after-the-review-of-change-spec-0018.md): a click after a hold is no double
+  click, and the smooth scrolls are tested
 - Date: 2026-12-23
 - Amends: [0039](0039-a-period-around-today.md) (an edge step scrolls on, and the year
   control is in the toolbar), [0036](0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md)

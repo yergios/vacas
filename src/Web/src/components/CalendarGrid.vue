@@ -394,7 +394,15 @@ import {
   segmentAt,
   segmentsForPerson,
 } from "@/lib/absenceSegments";
-import { daysBetween, parse, toIso, today } from "@/lib/dates";
+import {
+  MONTHS,
+  WEEKDAYS_SHORT,
+  daysBetween,
+  formatMonthYear,
+  parse,
+  toIso,
+  today,
+} from "@/lib/dates";
 import type { FoundDate } from "@/lib/findDate";
 import {
   COL_W,
@@ -1100,13 +1108,6 @@ function placeView(left: number, width: number) {
 const regionLabels = computed(() => new Map(Object.entries(peopleRegionLabels.value)));
 
 const days = computed(() => {
-  const weekdayFmt = new Intl.DateTimeFormat(navigator.language, { weekday: "short" });
-  // Only 7 distinct labels exist, so format each weekday once and index by getDay()
-  // instead of paying an Intl format call per day. January 2023 starts on a Sunday,
-  // matching getDay()'s Sunday-is-0 indexing.
-  const weekdayLabels = Array.from({ length: 7 }, (_, weekday) =>
-    weekdayFmt.format(new Date(2023, 0, 1 + weekday)),
-  );
   // Midday, not midnight: where a DST jump lands on 00:00 (America/Santiago, Asia/Beirut)
   // that midnight doesn't exist, so `d` gets pushed to 01:00 and setDate keeps it there for
   // the rest of the period. Against a midnight `end` that silently drops its last day.
@@ -1126,7 +1127,7 @@ const days = computed(() => {
       dayNum: d.getDate(),
       isWeekend: d.getDay() === 0 || d.getDay() === 6,
       isToday: iso === todayIso,
-      weekdayLabel: weekdayLabels[d.getDay()],
+      weekdayLabel: WEEKDAYS_SHORT[d.getDay()],
     });
   }
   return result;
@@ -1139,13 +1140,9 @@ const contentWidth = computed(() => dayAreaCss(days.value.length * COL_W));
 // A month names its year on each January and on the period's first month, which is where
 // the year changes or is not yet said (docs/decisions/0039): a third header row for years
 // would change the geometry everywhere. Every month names it in its tooltip, so which year a
-// month is in never needs a scroll back to its January (docs/decisions/0042).
+// month is in never needs a scroll back to its January (docs/decisions/0042). In English, as
+// Find date reads them (docs/decisions/0044).
 const monthGroups = computed(() => {
-  const fmt = new Intl.DateTimeFormat(navigator.language, { month: "long" });
-  const fmtWithYear = new Intl.DateTimeFormat(navigator.language, {
-    month: "long",
-    year: "numeric",
-  });
   const groups: {
     month: number;
     iso: string;
@@ -1160,12 +1157,11 @@ const monthGroups = computed(() => {
     if (current?.month === day.month) {
       current.span++;
     } else {
-      const first = new Date(day.year, day.month, 1);
-      const monthYear = fmtWithYear.format(first);
+      const monthYear = formatMonthYear(day.year, day.month);
       groups.push({
         month: day.month,
         iso: day.iso,
-        label: index === 0 || day.month === 0 ? monthYear : fmt.format(first),
+        label: index === 0 || day.month === 0 ? monthYear : MONTHS[day.month]!,
         monthYear,
         start: index,
         span: 1,

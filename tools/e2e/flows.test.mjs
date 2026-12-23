@@ -2032,9 +2032,9 @@ const gridAt = `(() => {
 })()`;
 
 // "Find date", beside "Find me" and "Find today", in place of the year control: a day, a
-// month or a year typed year first, a month by its name, or today's word, and Enter goes to
-// the period around its first day, a day centered and a month or a year from its first day
-// at the left edge (docs/decisions/0042). A change of period by it or by "Find today" keeps
+// month or a year typed year first, or a month by its English name, and Enter goes to the
+// period around its first day, a day centered and a month or a year from its first day at
+// the left edge (docs/decisions/0042, docs/decisions/0044). A change of period by it or by "Find today" keeps
 // the grid's vertical position, across the skeleton a period with nothing cached shows
 // (docs/decisions/0036, docs/decisions/0039).
 test(
@@ -2060,7 +2060,7 @@ test(
       );
       assert.deepEqual(
         await page.evaluate(`(() => { const f = ${findField}; return { type: f.type, placeholder: f.placeholder, enterKeyHint: f.enterKeyHint }; })()`),
-        { type: "text", placeholder: "yyyy/mm/dd, month or today", enterKeyHint: "go" },
+        { type: "text", placeholder: "yyyy/mm/dd or month", enterKeyHint: "go" },
         "the field",
       );
       const shortcut = await page.evaluate(`navigator.userAgent.includes("Mac") ? "⌘G" : "Ctrl G"`);
@@ -2088,28 +2088,25 @@ test(
         `(() => { const tip = document.querySelector("#app-tooltip"); return tip.dataset.shown === "true" && tip.textContent.trim(); })()`,
         { what: "Find date's tooltip" },
       );
-      const today = isoOf(new Date());
-      const todayWord = await page.evaluate(`new Intl.RelativeTimeFormat(navigator.language, { numeric: "auto" }).format(0, "day")`);
-      for (const part of ["Find date", shortcut, "yyyy/mm/dd", "yyyy/mm", "yyyy", todayWord])
+      for (const part of ["Find date", shortcut, "yyyy/mm/dd", "yyyy/mm", "yyyy"])
         assert.ok(tip.includes(part), `the tooltip does not say "${part}": ${tip}`);
+      // No word for today: Find today beside it is the way there (docs/decisions/0044).
+      assert.ok(!/today/i.test(tip), `the tooltip names a word for today: ${tip}`);
       const [read] = await accessibility(`[${findField}]`);
       assert.deepEqual({ name: read.name, description: read.description.replace(/\s+/g, " ") }, { name: "Find date", description: tip.replace(/\s+/g, " ") }, "the field as read");
 
-      // The preview: what Enter would find, in the browser's language, or why it would not.
+      // The preview: what Enter would find, in the app's English whatever the browser's
+      // language, or why it would not (docs/decisions/0044).
       const yearInView = Number((await page.evaluate(yearsShown)).year);
-      const said = (options, y, m, d) =>
-        page.evaluate(`new Intl.DateTimeFormat(navigator.language, ${JSON.stringify(options)}).format(new Date(${y}, ${m - 1}, ${d}))`);
-      const dayOptions = { day: "numeric", month: "long", year: "numeric" };
-      const monthOptions = { month: "long", year: "numeric" };
-      const monthName = (m, width = "long") => said({ month: width }, 2000, m, 1);
       for (const [text, preview, enter] of [
-        ["2027/3/15", `→ ${await said(dayOptions, 2027, 3, 15)}`, true],
-        ["2027/3", `→ ${await said(monthOptions, 2027, 3, 1)}`, true],
-        ["2027", `→ ${await said({ year: "numeric" }, 2027, 1, 1)}`, true],
-        [await monthName(6), `→ ${await said(monthOptions, yearInView, 6, 1)}`, true],
+        ["2027/3/15", "→ 15 March 2027", true],
+        ["2027/3", "→ March 2027", true],
+        ["2027", "→ 2027", true],
+        ["June", `→ June ${yearInView}`, true],
         ["2027/2/30", "no such day", false],
         ["1899", "1900 to 2999", false],
         ["12/12/2026", "not a date", false],
+        ["today", "not a date", false],
       ]) {
         await typeDate(text);
         await page.frames(1);
@@ -2148,10 +2145,9 @@ test(
         ["2028-04", "2028-04-01", "left"],
         ["2028/7", "2028-07-01", "left"],
         ["2029", "2029-01-01", "left"],
-        [` ${(await monthName(9)).toUpperCase()} 2028 `, "2028-09-01", "left"],
-        [`2029 ${await monthName(3, "short")}`, "2029-03-01", "left"],
-        [await monthName(5, "short"), null, "left"],
-        [todayWord, today, "center"],
+        [" SEPTEMBER 2028 ", "2028-09-01", "left"],
+        ["2029 Mar.", "2029-03-01", "left"],
+        ["may", null, "left"],
       ];
       for (const [text, wanted, at] of forms) {
         // A month without a year is the one in the year in view.
@@ -2166,7 +2162,7 @@ test(
       await page.click('[data-perf="find-date"]');
       assert.deepEqual(
         await page.evaluate(`(() => { const f = ${findField}; return [f.selectionStart, f.selectionEnd]; })()`),
-        [0, todayWord.length],
+        [0, "may".length],
         "the field's text not selected when clicked",
       );
       await press("Escape");
@@ -3236,44 +3232,64 @@ test(
 
 // The year is said in the month labels, where it changes and where the period starts, rather
 // than in a header row of its own (docs/decisions/0039), and every label says its month and
-// year in its tooltip (docs/decisions/0042).
+// year in its tooltip (docs/decisions/0042). Months and weekdays are named in English, as the
+// rest of the app is, whatever the browser's language (docs/decisions/0044).
 test(
-  "[UI-24] each January's label and the period's first month's name their year, and no other month's does, and every label names its month and year in its tooltip",
+  "[UI-24] [UI-25] only January's and the first month's labels name their year, every tooltip its month and year, in English in a Spanish browser as the weekdays are, and Find date takes them",
   flow(async () => {
-    await openCalendar();
-    const start = periodStart();
-    const seen = new Map();
-    for (let at = 0; ; at += 1400) {
-      const view = await scrollGridTo(at);
-      for (const label of await page.evaluate(monthLabels)) seen.set(label.index, label);
-      if (view.end) break;
+    // The browser's language as a page reads it, navigator.language, and the one Intl formats
+    // in by default.
+    const { userAgent, languages } = await page.evaluate(`({ userAgent: navigator.userAgent, languages: navigator.languages.join(",") })`);
+    await page.send("Emulation.setUserAgentOverride", { userAgent, acceptLanguage: "es-ES" });
+    await page.send("Emulation.setLocaleOverride", { locale: "es-ES" });
+    try {
+      await openCalendar();
+      assert.equal(await page.evaluate("navigator.language"), "es-ES", "the browser's language");
+      const start = periodStart();
+      const seen = new Map();
+      const weekdays = new Set();
+      for (let at = 0; ; at += 1400) {
+        const view = await scrollGridTo(at);
+        for (const label of await page.evaluate(monthLabels)) seen.set(label.index, label);
+        for (const weekday of await page.evaluate(`[...document.querySelectorAll("[role=grid] [role=columnheader][aria-colindex]")]
+          .filter((h) => h.getAttribute("aria-colindex") !== "1").map((h) => h.lastElementChild.textContent.trim())`))
+          weekdays.add(weekday);
+        if (view.end) break;
+      }
+      const months = [];
+      for (const d = new Date(start); d < periodEnd(); d.setMonth(d.getMonth() + 1)) months.push(new Date(d));
+      assert.deepEqual(
+        [...seen.keys()].sort((a, b) => a - b),
+        months.map((m) => dayIndexOf(isoOf(m))),
+        "a label at the start of every month of the period",
+      );
+      const NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const expected = months.map((m, i) => ({
+        text: i === 0 || m.getMonth() === 0 ? `${NAMES[m.getMonth()]} ${m.getFullYear()}` : NAMES[m.getMonth()],
+        tooltip: `${NAMES[m.getMonth()]} ${m.getFullYear()}`,
+      }));
+      assert.deepEqual(
+        months.map((m) => seen.get(dayIndexOf(isoOf(m))).text),
+        expected.map((e) => e.text),
+        "the month labels",
+      );
+      assert.deepEqual(
+        months.map((m) => seen.get(dayIndexOf(isoOf(m))).tooltip),
+        expected.map((e) => e.tooltip),
+        "the month labels' tooltips",
+      );
+      assert.deepEqual([...weekdays].sort(), ["Fri", "Mon", "Sat", "Sun", "Thu", "Tue", "Wed"], "the day header's weekdays");
+
+      // What a label names, Find date takes, there too.
+      const named = expected.at(-1).tooltip;
+      await typeDate(named);
+      await page.frames(1);
+      assert.deepEqual(await page.evaluate(findPreview), { shortcut: null, preview: `→ ${named}`, enter: true }, `the preview of "${named}"`);
+      await press("Escape");
+    } finally {
+      await page.send("Emulation.setLocaleOverride", {});
+      await page.send("Emulation.setUserAgentOverride", { userAgent, acceptLanguage: languages });
     }
-    const months = [];
-    for (const d = new Date(start); d < periodEnd(); d.setMonth(d.getMonth() + 1)) months.push(new Date(d));
-    assert.deepEqual(
-      [...seen.keys()].sort((a, b) => a - b),
-      months.map((m) => dayIndexOf(isoOf(m))),
-      "a label at the start of every month of the period",
-    );
-    const expected = await page.evaluate(`(() => {
-      const long = new Intl.DateTimeFormat(navigator.language, { month: "long" });
-      const withYear = new Intl.DateTimeFormat(navigator.language, { month: "long", year: "numeric" });
-      return ${JSON.stringify(months.map((m) => [m.getFullYear(), m.getMonth()]))}
-        .map(([y, m], i) => ({
-          text: (i === 0 || m === 0 ? withYear : long).format(new Date(y, m, 1, 12)),
-          tooltip: withYear.format(new Date(y, m, 1, 12)),
-        }));
-    })()`);
-    assert.deepEqual(
-      months.map((m) => seen.get(dayIndexOf(isoOf(m))).text),
-      expected.map((e) => e.text),
-      "the month labels",
-    );
-    assert.deepEqual(
-      months.map((m) => seen.get(dayIndexOf(isoOf(m))).tooltip),
-      expected.map((e) => e.tooltip),
-      "the month labels' tooltips",
-    );
 
     // Shown on hover: the pointer moved along a label in view, across the days under it, as
     // the grid's own hover follows them.

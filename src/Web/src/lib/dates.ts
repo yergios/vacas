@@ -86,12 +86,29 @@ export function nextWorkingDay(isoDate: string, isHoliday?: (iso: string) => boo
   return toIso(date);
 }
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+// The app's own names for weekdays and months, in English as every other text of the app is,
+// rather than Intl in the browser's language: a Spanish browser would label a month
+// "diciembre" that Find date, which reads English, refuses, and a Thai one count Buddhist
+// years (docs/decisions/0044).
 // prettier-ignore
-const MONTHS = [
+export const WEEKDAYS = [
+  "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
+];
+/** Each weekday's first three letters, as the grid's day header shows them. */
+export const WEEKDAYS_SHORT = WEEKDAYS.map((name) => name.slice(0, 3));
+// prettier-ignore
+export const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
+/** Each month's first three letters, which Find date takes beside its full name. */
+export const MONTHS_SHORT = MONTHS.map((name) => name.slice(0, 3));
+
+/** A month and its year, e.g. "March 2027", as the grid's month labels and Find date say it;
+ * `month` from 0, as Date counts it. */
+export function formatMonthYear(year: number, month: number): string {
+  return `${MONTHS[month]} ${year}`;
+}
 
 // prettier-ignore
 function ordinal(n: number): string {
@@ -107,8 +124,7 @@ function ordinal(n: number): string {
 
 /** A locale-independent long date, e.g. "Monday 8th of August, 2026". Deliberately not
  * Intl.DateTimeFormat, whose exact wording and even weekday/month spelling depend on the
- * browser's locale and ICU data. Scoped to the time-based absence UI; the calendar grid's
- * own month/weekday headers keep using Intl.DateTimeFormat(navigator.language, ...). */
+ * browser's locale and ICU data. */
 export function formatLongDate(isoDate: string): string {
   const date = parse(isoDate);
   return `${WEEKDAYS[date.getDay()]} ${ordinal(date.getDate())} of ${MONTHS[date.getMonth()]}, ${date.getFullYear()}`;

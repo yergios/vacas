@@ -1,8 +1,8 @@
-import { normalizeForSearch } from "@/lib/fuzzy";
+import { MONTHS, MONTHS_SHORT, formatMonthYear } from "@/lib/dates";
 
 /**
- * What the calendar's Find date field reads (docs/decisions/0042): a day, a month or a year,
- * always year first, a month by its name in the browser's language, or today's word.
+ * What the calendar's Find date field reads (docs/decisions/0042, docs/decisions/0044): a
+ * day, a month or a year, always year first, or a month by its English name.
  *
  * Year first and nothing else: `12/12/2026` means different days in different browsers, so a
  * text in another order is refused rather than guessed. Every date here is a "yyyy-MM-dd"
@@ -20,8 +20,7 @@ export type DateRefusal = "not-a-date" | "no-such-day" | "year-out-of-range";
 
 export type DateRead = FoundDate | { kind: "refused"; reason: DateRefusal };
 
-/** The years the API reads (RequestYear): a find outside them would load a period it
- * refuses. */
+/** The API's RequestYear bounds, kept so that the app has one range of years throughout. */
 export const MIN_YEAR = 1900;
 export const MAX_YEAR = 2999;
 
@@ -34,45 +33,26 @@ export const REFUSAL_TEXT: Record<DateRefusal, string> = {
 
 // The year four digits, the month and the day one or two, each separator "/" or "-".
 const NUMERIC = /^(\d{4})(?:[/-](\d{1,2})(?:[/-](\d{1,2}))?)?$/;
-// A month's name after a year, or before one, with where each is in the match. The name is
-// anything, since some languages' have more than one word ("tháng 3"), and is then looked up.
+// A month's name after a year, or before one, with where each is in the match.
 const NAME_WITH_YEAR = [
-  { pattern: /^(\d{4})\s+(.+)$/, year: 1, name: 2 },
-  { pattern: /^(.+?)\s+(\d{4})$/, year: 2, name: 1 },
+  { pattern: /^(\d{4})\s+(\S+)$/, year: 1, name: 2 },
+  { pattern: /^(\S+)\s+(\d{4})$/, year: 2, name: 1 },
 ];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Compared as the search compares names, and a short month's trailing period ignored, as
- * some languages write one ("sept."). */
+/** A name as it is compared: its case, and a short name's trailing period ("Mar."), ignored. */
 function nameKey(name: string): string {
-  return normalizeForSearch(name.trim()).replace(/\.$/, "");
+  return name.toLowerCase().replace(/\.$/, "");
 }
 
-// Per language, since a keystroke reads the text again and an Intl format is costly to make.
-const monthsByLanguage = new Map<string, Map<string, number>>();
-
-/** Each month's long and short names in `language`, as the grid's labels format them, to
- * its number from 1. */
-function monthNames(language: string): Map<string, number> {
-  let names = monthsByLanguage.get(language);
-  if (names) return names;
-  names = new Map();
-  for (const width of ["long", "short"] as const) {
-    const format = new Intl.DateTimeFormat(language, { month: width });
-    for (let month = 0; month < 12; month++) {
-      const key = nameKey(format.format(new Date(2000, month, 1)));
-      if (!names.has(key)) names.set(key, month + 1);
-    }
-  }
-  monthsByLanguage.set(language, names);
-  return names;
-}
-
-/** Today's word in `language`, as a relative date says it ("today"). */
-export function todayWord(language: string): string {
-  return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(0, "day");
-}
+// Each month's name, long and three-letter short, to its number from 1. "Sept" too, the short
+// name British English writes, which is no less September for its fourth letter.
+const MONTH_NUMBERS = new Map<string, number>([
+  ...MONTHS.map((name, month) => [nameKey(name), month + 1] as const),
+  ...MONTHS_SHORT.map((name, month) => [nameKey(name), month + 1] as const),
+  ["sept", 9],
+]);
 
 function lastDayOf(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -89,16 +69,10 @@ function dateOf(year: number, month?: number, day?: number): DateRead {
 }
 
 /**
- * What `text` asks for, read in the browser's `language`, or why it is refused; null for a
- * text with nothing in it. A month without a year is the one in `yearInView`, and today's
- * word is `today`. Surrounding white space and case are ignored.
+ * What `text` asks for, or why it is refused; null for a text with nothing in it. A month
+ * without a year is the one in `yearInView`. Surrounding white space and case are ignored.
  */
-export function readDate(
-  text: string,
-  language: string,
-  yearInView: number,
-  today: string,
-): DateRead | null {
+export function readDate(text: string, yearInView: number): DateRead | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
 
@@ -112,29 +86,21 @@ export function readDate(
     );
   }
 
-  if (nameKey(trimmed) === nameKey(todayWord(language))) return { kind: "day", first: today };
-
-  const months = monthNames(language);
-  const alone = months.get(nameKey(trimmed));
+  const alone = MONTH_NUMBERS.get(nameKey(trimmed));
   if (alone !== undefined) return dateOf(yearInView, alone);
   for (const { pattern, year, name } of NAME_WITH_YEAR) {
     const match = pattern.exec(trimmed);
     if (!match) continue;
-    const month = months.get(nameKey(match[name]!));
+    const month = MONTH_NUMBERS.get(nameKey(match[name]!));
     if (month !== undefined) return dateOf(Number(match[year]), month);
   }
   return { kind: "refused", reason: "not-a-date" };
 }
 
-/** What was found, as `language` writes it: "15 March 2027", "March 2027" or "2027". */
-export function describeDate(found: FoundDate, language: string): string {
+/** What was found, in the app's English: "15 March 2027", "March 2027" or "2027". */
+export function describeDate(found: FoundDate): string {
   const [year, month, day] = found.first.split("-").map(Number);
-  const date = new Date(year!, month! - 1, day!);
-  const options: Intl.DateTimeFormatOptions =
-    found.kind === "day"
-      ? { day: "numeric", month: "long", year: "numeric" }
-      : found.kind === "month"
-        ? { month: "long", year: "numeric" }
-        : { year: "numeric" };
-  return new Intl.DateTimeFormat(language, options).format(date);
+  if (found.kind === "year") return String(year);
+  const monthYear = formatMonthYear(year!, month! - 1);
+  return found.kind === "day" ? `${day} ${monthYear}` : monthYear;
 }

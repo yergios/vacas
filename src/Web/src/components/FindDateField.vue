@@ -14,7 +14,7 @@
       type="text"
       aria-label="Find date"
       :aria-invalid="invalid ? 'true' : undefined"
-      placeholder="yyyy/mm/dd, month or today"
+      placeholder="yyyy/mm/dd or month"
       enterkeyhint="go"
       autocomplete="off"
       spellcheck="false"
@@ -69,14 +69,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 
-import { today } from "@/lib/dates";
-import { type FoundDate, REFUSAL_TEXT, describeDate, readDate, todayWord } from "@/lib/findDate";
+import { type FoundDate, REFUSAL_TEXT, describeDate, readDate } from "@/lib/findDate";
 import { isPageShortcut, shortcutLabel } from "@/lib/shortcut";
 
 /**
- * "Find date" (docs/decisions/0042): a day, a month or a year typed year first, a month by
- * its name, or today's word, found on Enter. The calendar's row under the grid, beside "Find
- * me" and "Find today"; Ctrl+G (UI-25) reaches it from anywhere on the page.
+ * "Find date" (docs/decisions/0042, docs/decisions/0044): a day, a month or a year typed year
+ * first, or a month by its English name, found on Enter. The calendar's row under the grid,
+ * beside "Find me" and "Find today", which is the way to today; Ctrl+G (UI-25) reaches it
+ * from anywhere on the page.
  */
 const props = defineProps<{
   id: string;
@@ -92,14 +92,12 @@ const emit = defineEmits<{
 }>();
 
 const SHORTCUT = shortcutLabel("g");
-const LANGUAGE = navigator.language;
 // What the field takes, said once, where the placeholder has no room for it.
 const TOOLTIP = [
   `Find date (${SHORTCUT})`,
   "A day: yyyy/mm/dd",
   "A month: yyyy/mm, or its name, with or without a year",
   "A year: yyyy",
-  `Or “${todayWord(LANGUAGE)}”`,
 ].join("\n");
 // Between the typed text and the hint at the field's right.
 const HINT_GAP_PX = 12;
@@ -111,14 +109,14 @@ const invalid = ref(false);
 const inputRef = useTemplateRef<HTMLInputElement>("input");
 const hintRef = useTemplateRef<HTMLElement>("hint");
 
-// Read on every keystroke, which is cheap: the month names are made once per language.
-const read = computed(() => readDate(text.value, LANGUAGE, props.yearInView, today()));
+// Read on every keystroke, which is cheap: a regular expression and a lookup.
+const read = computed(() => readDate(text.value, props.yearInView));
 const found = computed(() => (read.value && read.value.kind !== "refused" ? read.value : null));
 const preview = computed(() => {
   const value = read.value;
   if (value === null) return "";
   if (value.kind === "refused") return REFUSAL_TEXT[value.reason];
-  return `→ ${describeDate(value, LANGUAGE)}`;
+  return `→ ${describeDate(value)}`;
 });
 
 function find() {
@@ -153,8 +151,8 @@ function selectOnClick(event: MouseEvent) {
 }
 
 // The hint's width, the shortcut's or the preview's, as the input's right padding: the
-// preview's length changes with what is typed and in which language, and the text must not
-// run under it. Observed rather than read after each keystroke, so no layout is forced.
+// preview's length changes with what is typed, and the text must not run under it. Observed
+// rather than read after each keystroke, so no layout is forced.
 const hintWidth = ref(0);
 const hintObserver = new ResizeObserver(([entry]) => {
   if (entry) hintWidth.value = entry.borderBoxSize[0]?.inlineSize ?? 0;

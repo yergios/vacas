@@ -10,14 +10,10 @@ import {
   MIN_YEAR,
   describeDate,
   readDate,
-  todayWord,
 } from "./findDate";
 
-const TODAY = "2026-12-23";
-
-/** What Find date reads in `text`, in English with 2026 in view. */
-const read = (text: string, language = "en", yearInView = 2026) =>
-  readDate(text, language, yearInView, TODAY);
+/** What Find date reads in `text`, with 2026 in view. */
+const read = (text: string, yearInView = 2026) => readDate(text, yearInView);
 
 const day = (first: string): FoundDate => ({ kind: "day", first });
 const month = (first: string): FoundDate => ({ kind: "month", first });
@@ -107,15 +103,49 @@ describe("readDate", () => {
       "march 27",
       "2027 march 15",
       "tomorrow",
+      "today",
+      "marzo",
+      "März",
+      "Sept 2027 1",
+      "Ma",
+      "Marc",
+      "Septem",
+      "2027 march 2028",
     ])
       expect(read(text), text).toEqual(refused("not-a-date"));
   });
 
-  it("[UI-25] reads a month's long or short name, in any case, as that month in the year in view", () => {
+  it("[UI-25] reads a month's English name, long or three letters short, in any case, as that month in the year in view", () => {
     expect(read("march")).toEqual(month("2026-03-01"));
-    expect(read("March", "en", 2031)).toEqual(month("2031-03-01"));
+    expect(read("March", 2031)).toEqual(month("2031-03-01"));
     expect(read("  MAR ")).toEqual(month("2026-03-01"));
     expect(read("sep")).toEqual(month("2026-09-01"));
+    const names = [
+      ["January", "Jan"],
+      ["February", "Feb"],
+      ["March", "Mar"],
+      ["April", "Apr"],
+      ["May", "May"],
+      ["June", "Jun"],
+      ["July", "Jul"],
+      ["August", "Aug"],
+      ["September", "Sep"],
+      ["October", "Oct"],
+      ["November", "Nov"],
+      ["December", "Dec"],
+    ];
+    names.forEach(([long, short], index) => {
+      const first = `2026-${String(index + 1).padStart(2, "0")}-01`;
+      expect(read(long!), long).toEqual(month(first));
+      expect(read(short!), short).toEqual(month(first));
+    });
+  });
+
+  it("[UI-25] reads a short name with a trailing period, and Sept as September", () => {
+    expect(read("Mar.")).toEqual(month("2026-03-01"));
+    expect(read("2027 dec.")).toEqual(month("2027-12-01"));
+    expect(read("Sept")).toEqual(month("2026-09-01"));
+    expect(read("sept. 2027")).toEqual(month("2027-09-01"));
   });
 
   it("[UI-25] reads a month's name followed by a year, or after one", () => {
@@ -123,43 +153,13 @@ describe("readDate", () => {
     expect(read("2027 march")).toEqual(month("2027-03-01"));
     expect(read("september   2030")).toEqual(month("2030-09-01"));
   });
-
-  it("[UI-25] reads the month names of the browser's language, without diacritics and with or without a short name's period", () => {
-    expect(read("marzo", "es")).toEqual(month("2026-03-01"));
-    expect(read("2027 sept", "es")).toEqual(month("2027-09-01"));
-    expect(read("März 2027", "de")).toEqual(month("2027-03-01"));
-    expect(read("marz", "de")).toEqual(month("2026-03-01"));
-    expect(read("sept.", "fr")).toEqual(month("2026-09-01"));
-    expect(read("sept 2027", "fr")).toEqual(month("2027-09-01"));
-    expect(read("Février", "fr")).toEqual(month("2026-02-01"));
-    expect(read("fevrier 2027", "fr")).toEqual(month("2027-02-01"));
-    // A name of more than one word.
-    expect(read("tháng 3 2027", "vi")).toEqual(month("2027-03-01"));
-    // Another language's names are not this one's.
-    expect(read("marzo", "en")).toEqual(refused("not-a-date"));
-  });
-
-  it("[UI-25] reads today's word in the browser's language as the day today", () => {
-    expect(read("today")).toEqual(day(TODAY));
-    expect(read(" Today ")).toEqual(day(TODAY));
-    expect(read("hoy", "es")).toEqual(day(TODAY));
-    expect(read("HEUTE", "de")).toEqual(day(TODAY));
-    expect(read("today", "es")).toEqual(refused("not-a-date"));
-  });
 });
 
 describe("describeDate", () => {
-  it("[UI-25] says a day, a month or a year as the browser's language writes it", () => {
-    expect(describeDate(day("2027-03-15"), "en-GB")).toBe("15 March 2027");
-    expect(describeDate(day("2027-03-15"), "en-US")).toBe("March 15, 2027");
-    expect(describeDate(month("2027-03-01"), "en")).toBe("March 2027");
-    expect(describeDate(year("2027-01-01"), "en")).toBe("2027");
-  });
-});
-
-describe("todayWord", () => {
-  it("[UI-25] is today's word in the browser's language", () => {
-    expect(todayWord("en")).toBe("today");
-    expect(todayWord("es")).toBe("hoy");
+  it("[UI-25] says a day, a month or a year in the app's English", () => {
+    expect(describeDate(day("2027-03-15"))).toBe("15 March 2027");
+    expect(describeDate(day("2027-09-01"))).toBe("1 September 2027");
+    expect(describeDate(month("2027-03-01"))).toBe("March 2027");
+    expect(describeDate(year("2027-01-01"))).toBe("2027");
   });
 });

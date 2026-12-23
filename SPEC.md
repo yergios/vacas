@@ -453,6 +453,11 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),
   [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
+- **UI-28** The grid's corner, above the names, must show the year of the day at the center
+  of the grid's day area in view, following the scroll, level with the month labels and in a
+  fixed width, with "Team" under it level with the day header. The year must be no part of
+  the corner's column header, which stays named "Team"
+  ([0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
 
 ## OBS: Telemetry
 

@@ -1883,8 +1883,8 @@ test(
   }),
 );
 
-/** The year control's year, and the year of the day at the center of the grid's day area,
- * read from that day's header. */
+/** The year in the grid's corner, and the year of the day at the center of the grid's day
+ * area, read from that day's header. */
 const yearsShown = `(() => {
   const g = document.querySelector("[role=grid]");
   const [corner, ...headers] = g.querySelectorAll("[role=columnheader]");
@@ -1895,9 +1895,8 @@ const yearsShown = `(() => {
     const r = h.getBoundingClientRect();
     return r.left <= center && center < r.right;
   });
-  const control = document.querySelector('[data-perf="year-next"]').parentElement;
   return {
-    control: control.textContent.replace(/[^0-9]/g, ""),
+    year: document.querySelector('[data-perf="view-year"]').textContent.replace(/[^0-9]/g, ""),
     col: Number(header.getAttribute("aria-colindex")),
     top: g.scrollTop,
     left: g.scrollLeft,
@@ -1906,6 +1905,61 @@ const yearsShown = `(() => {
     cornerRight: left,
   };
 })()`;
+
+// The year in view is in the grid's corner, above "Team": level with the month labels, as the
+// day header is with "Team", and no part of the corner's column header (docs/decisions/0042).
+test(
+  "[UI-28] the grid's corner shows the year at the center of the view, level with the month labels and above Team, following the scroll across 1 January without moving, and named apart from Team",
+  flow(async () => {
+    await openCalendar();
+    const start = periodStart();
+    const yearOfCol = (col) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + col - 2, 12).getFullYear();
+    // Where the year's band and its digits are, against a month label and the day header.
+    const corner = `(() => {
+      const g = document.querySelector("[role=grid]");
+      const box = (e) => {
+        const r = e.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      };
+      const [team, day] = g.querySelectorAll("[role=columnheader]");
+      const year = document.querySelector('[data-perf="view-year"]');
+      return {
+        band: box(year),
+        digits: box(year.lastElementChild),
+        text: year.textContent.replace(/\\s+/g, " ").trim(),
+        team: box(team),
+        day: box(day),
+        month: box(g.querySelector("[role=row]:first-child > div.absolute:not([role]):not(.border-today)")),
+      };
+    })()`;
+
+    const [team] = await accessibility(`[document.querySelector("[role=grid] [role=columnheader]")]`);
+    assert.equal(team.name, "Team", "the corner's column header's name");
+
+    // 1 January at the center of the view, then the day before it.
+    const newYear = new Date(start.getFullYear() + 1, 0, 1, 12);
+    await showDay(isoOf(newYear));
+    const at = await page.evaluate(corner);
+    const shownAt = await page.evaluate(yearsShown);
+    assert.equal(yearOfCol(shownAt.col), newYear.getFullYear(), "1 January is not at the center of the view");
+    assert.equal(shownAt.year, String(newYear.getFullYear()), "the corner's year with 1 January at the center");
+    assert.equal(at.text, `Year in view ${newYear.getFullYear()}`, "what the corner's year reads as");
+    assert.deepEqual([at.band.top, at.band.bottom], [at.month.top, at.month.bottom], "the year is not level with the month labels");
+    assert.equal(at.team.top, at.day.top, "Team is not level with the day header");
+    assert.ok(at.band.left >= at.team.left && at.band.right <= at.team.right, "the year is not in the corner, above Team");
+
+    const day = at.day.right - at.day.left;
+    await page.evaluate(`document.querySelector("[role=grid]").scrollLeft -= ${day}`);
+    await page.frames(3);
+    const before = await page.evaluate(corner);
+    const shownBefore = await page.evaluate(yearsShown);
+    assert.equal(yearOfCol(shownBefore.col), newYear.getFullYear() - 1, "31 December is not at the center of the view");
+    assert.equal(shownBefore.year, String(newYear.getFullYear() - 1), "the corner's year with 31 December at the center");
+    // A fixed width of tabular digits: the change moves nothing.
+    assert.deepEqual(before.band, at.band, "the year's band moved as the year changed");
+    assert.deepEqual(before.digits, at.digits, "the year's digits moved as the year changed");
+  }),
+);
 
 /** The days of a period as long as the one around today, from 1 January of `year`. */
 function yearPeriodDays(year) {
@@ -1938,15 +1992,15 @@ test(
       const atNewYear = await page.evaluate(yearsShown);
       assert.equal(yearOfCol(atNewYear.col), newYear.getFullYear(), "1 January is not at the center of the view");
       assert.equal(yearOfCol((await edgeDay("left")).col), newYear.getFullYear() - 1, "the left edge is not in the year before");
-      assert.equal(atNewYear.control, String(newYear.getFullYear()), "the year shown with 1 January at the center");
+      assert.equal(atNewYear.year, String(newYear.getFullYear()), "the year shown with 1 January at the center");
 
       // Following the scroll, from the period's start to its end.
       for (const at of [0, 1e7]) {
         await scrollGridTo(at);
         const shown = await page.evaluate(yearsShown);
-        assert.equal(shown.control, String(yearOfCol(shown.col)), `the year shown scrolled to ${shown.left}`);
+        assert.equal(shown.year, String(yearOfCol(shown.col)), `the year shown scrolled to ${shown.left}`);
       }
-      const atEnd = Number((await page.evaluate(yearsShown)).control);
+      const atEnd = Number((await page.evaluate(yearsShown)).year);
 
       // Next and previous, from the year shown: 1 January at the left edge of the day area.
       // The last two years on are past today's period, so nothing of it stays known.
@@ -1963,7 +2017,7 @@ test(
         await page.waitFor(`${grid}.scrollLeft === 0`, { what: "1 January at the left edge" });
         await page.frames(2);
         const shown = await page.evaluate(yearsShown);
-        assert.equal(shown.control, String(year), `the year shown after ${hook}`);
+        assert.equal(shown.year, String(year), `the year shown after ${hook}`);
         assert.equal(
           await page.evaluate(`document.querySelector('[role=columnheader][aria-colindex="2"]').firstElementChild.textContent.trim()`),
           "1",
@@ -2021,12 +2075,12 @@ test(
     await openCalendar();
     const grid = `document.querySelector("[role=grid]")`;
     await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
-    const year = Number((await page.evaluate(yearsShown)).control);
+    const year = Number((await page.evaluate(yearsShown)).year);
     // The year control's previous or next, until the year it moved to is shown from 1 January.
     const goToYear = async (hook, to) => {
       await page.click(`[data-perf="${hook}"]`);
       await page.waitFor(
-        `${grid}.scrollLeft === 0 && ${grid}.getAttribute("aria-colcount") === "${yearPeriodDays(to) + 1}" && ${yearsShown}.control === "${to}"`,
+        `${grid}.scrollLeft === 0 && ${grid}.getAttribute("aria-colcount") === "${yearPeriodDays(to) + 1}" && ${yearsShown}.year === "${to}"`,
         { what: `the period from 1 January ${to}` },
       );
     };
@@ -2572,7 +2626,7 @@ test(
       await openCalendar();
       await page.waitFor(drawn, { what: `your absence on ${date}` });
       await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
-      year = Number((await page.evaluate(yearsShown)).control);
+      year = Number((await page.evaluate(yearsShown)).year);
 
       // The year before's absences held in the network until today's period is back.
       page.on("Fetch.requestPaused", hold);
@@ -2690,7 +2744,7 @@ const monthLabels = `(() => {
   const [corner, day] = g.querySelectorAll("[role=columnheader]");
   const width = day.getBoundingClientRect().width;
   const dayZero = corner.getBoundingClientRect().right - g.scrollLeft;
-  return [...g.querySelectorAll("[role=row]:first-child > div:not([role]):not(.border-today)")].map((label) => {
+  return [...g.querySelectorAll("[role=row]:first-child > div.absolute:not([role]):not(.border-today)")].map((label) => {
     const index = Math.round((label.getBoundingClientRect().left - dayZero) / width);
     return { index, text: label.textContent.trim() };
   });

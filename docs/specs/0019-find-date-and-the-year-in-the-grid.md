@@ -171,5 +171,5 @@ who is shown (0042).
 
 ## Open questions
 
-- Ctrl+G (⌘G) is this spec's choice of shortcut, for the owner to confirm or replace
-  before the build. Why it and not another is in 0042.
+None. The owner confirmed Ctrl+G (⌘G on a Mac) as the shortcut on 2026-12-23, before the
+build. Why it and not another is in 0042.

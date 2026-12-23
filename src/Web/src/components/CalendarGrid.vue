@@ -55,22 +55,39 @@
           :style="{ height: `${HEADER_H}px` }"
           role="row"
         >
+          <!-- The corner, split into the header's two bands (docs/decisions/0042): the year in
+               view level with the month labels, and "Team" level with the day header. The
+               year is outside the column header, so the column is still named "Team", and is
+               read with words of its own; its digits are a fixed width, so a change of year
+               while scrolling moves nothing. -->
           <div
-            class="sticky left-0 z-30 h-full bg-sidebar border-b border-border shadow-[2px_0_0_0_var(--color-border)] flex items-center justify-center text-xs font-semibold text-secondary"
+            class="sticky left-0 z-30 h-full flex flex-col bg-sidebar border-b border-border shadow-[2px_0_0_0_var(--color-border)] text-xs font-semibold"
             style="width: var(--name-w)"
-            role="columnheader"
-            aria-colindex="1"
           >
-            Team
-            <!-- The grip for resizing the column. It lives in the corner cell because that
-                 cell is sticky on both axes - always in view, whatever the scroll - so the
-                 column can be resized from anywhere in the grid. Pointer-only, like the
-                 reorder grip on the name cells below. -->
             <div
-              class="calendar-resizer absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize"
-              data-tooltip="Drag to resize"
-              @pointerdown="startResize"
-            />
+              class="shrink-0 flex items-center justify-center border-b border-border text-ink"
+              :style="{ height: `${MONTH_H}px` }"
+              data-perf="view-year"
+            >
+              <span class="sr-only">Year in view </span>
+              <span class="w-12 text-center">{{ viewYear }}</span>
+            </div>
+            <div
+              class="relative flex-1 flex items-center justify-center text-secondary"
+              role="columnheader"
+              aria-colindex="1"
+            >
+              Team
+              <!-- The grip for resizing the column. It lives in the corner because the corner
+                   is sticky on both axes - always in view, whatever the scroll - so the column
+                   can be resized from anywhere in the grid. Pointer-only, like the reorder
+                   grip on the name cells below. -->
+              <div
+                class="calendar-resizer absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize"
+                data-tooltip="Drag to resize"
+                @pointerdown="startResize"
+              />
+            </div>
           </div>
 
           <div
@@ -1147,11 +1164,12 @@ const renderedDays = computed(() => {
   return result;
 });
 
-// The year the year control shows: that of the day at the center of the day area in view
-// (UI-25). Emitted only when it changes, which a scroll seldom does. Not the year last
-// picked: a period spans two years, and after Find today or an edge step the pick no
-// longer describes the view (docs/decisions/0039).
-let viewYear = Number.NaN;
+// The year in view, shown in the grid's corner (UI-28) and told to the year control (UI-25):
+// that of the day at the center of the day area in view. Set and emitted only when it changes,
+// which a scroll seldom does, so the grid renders again only then. Not the year last picked: a
+// period spans two years, and after Find today or an edge step the pick no longer describes
+// the view (docs/decisions/0039).
+const viewYear = ref(Number(today().slice(0, 4)));
 
 // For the view at `left` in a scroller `width` wide, the grid's own by default.
 function updateViewYear(left?: number, width?: number) {
@@ -1161,8 +1179,8 @@ function updateViewYear(left?: number, width?: number) {
   width ??= container.clientWidth;
   const center = Math.floor((left + (width - nameW) / 2) / COL_W);
   const year = days.value[Math.min(days.value.length - 1, Math.max(0, center))]!.year;
-  if (year === viewYear) return;
-  viewYear = year;
+  if (year === viewYear.value) return;
+  viewYear.value = year;
   emit("view-year", year);
 }
 

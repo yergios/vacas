@@ -2042,9 +2042,10 @@ function quarterRead(months) {
 }
 
 // At either end of the period a button moves it a quarter that way, keeping its length, with
-// the view where it was (docs/decisions/0039).
+// the view where it was (docs/decisions/0039), and then scrolls on a page into the days it
+// added, as a click of the arrow does (docs/decisions/0041).
 test(
-  "[UI-23] [UI-21] [UI-1] [UI-22] at either end of the period its button moves it three months that way, keeping its length, the days in view where they were and the grid's vertical position, rendered once and reading only the quarter it adds",
+  "[UI-23] [UI-21] [UI-1] [UI-22] at either end of the period its button moves it a quarter, keeping its length and the vertical position, renders once with the view kept, scrolls on a page, and reads only the quarter it adds",
   flow(async () => {
     const created = await addFillers(60, "edge");
     try {
@@ -2064,6 +2065,20 @@ test(
         const h = document.querySelector('[role=columnheader][aria-colindex="2"]');
         return h ? h.firstElementChild.textContent.trim() : null;
       })()`;
+      // The grid's scroll, its width and a day's.
+      const view = () => page.evaluate(`(() => {
+        const g = ${grid};
+        const day = g.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width;
+        return { left: g.scrollLeft, width: g.clientWidth, day };
+      })()`);
+      // The days the step moved the period's start, three months either way.
+      const quarterDays = Math.round((new Date(start.getFullYear(), start.getMonth() + 3, 1, 12) - start) / 86_400_000);
+      // Where the days in view came to rest, in days on from where they were before the step,
+      // against the page a click of the arrow scrolls: nearly the width of the view.
+      const movedOn = (before, after, direction) => ({
+        days: (after.left - before.left + direction * quarterDays * before.day) / before.day,
+        page: (direction * before.width * 0.9) / before.day,
+      });
 
       // Away from either end, neither button is offered: the arrows scroll.
       await scrollGridTo(1400);
@@ -2076,6 +2091,7 @@ test(
       await page.evaluate(`${grid}.scrollTop = 600`);
       await scrollGridTo(1e7);
       const before = await edgeDay("right");
+      const beforeView = await view();
       assert.ok(before.top > 0, "the grid did not scroll down");
       assert.equal(before.col, before.colCount, "the last day in view at the right end is not the period's last");
       assert.equal(
@@ -2100,7 +2116,7 @@ test(
         await page.waitFor(`${periodReads} >= 6`, { what: "the quarter the step adds read" });
       });
       assert.deepEqual(laterReads, quarterRead(16 + 2), "what the step later read");
-      await page.frames(3);
+      const laterView = await gridScrollSettled();
       const headersAdded = await page.evaluate(`(() => {
         window.e2eHeaders.disconnect();
         const added = window.e2eHeadersAdded;
@@ -2108,25 +2124,18 @@ test(
       })()`);
       assert.ok(headersAdded.added > 0, "the step added no day header");
       assert.equal(headersAdded.removed, 0, `day headers the step rendered and took away again, of ${headersAdded.added}`);
-      // The same day, now three months nearer the period's start.
-      const laterStart = new Date(start.getFullYear(), start.getMonth() + 3, 1, 12);
-      const [y, m, d] = before.iso.split("-").map(Number);
-      const laterCol = Math.round((new Date(y, m - 1, d, 12) - laterStart) / 86_400_000) + 2;
-      const after = await page.evaluate(`(() => {
-        const h = document.querySelector('[role=columnheader][aria-colindex="${laterCol}"]');
-        return h && { x: h.getBoundingClientRect().left, day: h.firstElementChild.textContent.trim(), top: ${grid}.scrollTop };
-      })()`);
-      assert.ok(after, `the day ${before.iso} is not rendered after the move`);
-      assert.equal(after.day, String(d), `column ${laterCol} is not ${before.iso}`);
-      assert.ok(Math.abs(after.x - before.x) < 1, `${before.iso} moved from x ${before.x} to ${after.x}`);
-      assert.equal(after.top, before.top, "the grid's vertical position after the move later");
+      // The days in view a page later than before the step: rendered where they were, three
+      // months nearer the period's start, then scrolled on.
+      const movedLater = movedOn(beforeView, laterView, 1);
+      assert.ok(Math.abs(movedLater.days - movedLater.page) * beforeView.day < 2, `the days in view moved on ${movedLater.days} days after the step later, not a page of ${movedLater.page}`);
+      assert.equal(await page.evaluate(`${grid}.scrollTop`), before.top, "the grid's vertical position after the move later");
       assert.equal(await page.evaluate(`!!document.querySelector('${later}')`), false, "the button still offered once moved");
 
       // The same at the left end, back where the period started.
       await scrollGridTo(0);
       const left = await edgeDay("left");
+      const leftView = await view();
       assert.equal(left.col, 2, "the first day in view at the left end is not the period's first");
-      const leftIso = isoOf(laterStart);
       assert.equal(
         await page.evaluate(`document.querySelector('${earlier}')?.getAttribute("aria-label")`),
         "Three months earlier",
@@ -2140,15 +2149,9 @@ test(
         await page.waitFor(`${periodReads} >= 8`, { what: "the quarter the step adds read" });
       });
       assert.deepEqual(earlierReads, quarterRead(0), "what the step earlier read");
-      await page.frames(3);
-      // dayHeader counts from the period around today, which this is again.
-      const back = await page.evaluate(`(() => {
-        const h = ${dayHeader(leftIso)};
-        return h && { x: h.getBoundingClientRect().left, top: ${grid}.scrollTop };
-      })()`);
-      assert.ok(back, `the day ${leftIso} is not rendered after the move back`);
-      assert.ok(Math.abs(back.x - left.x) < 1, `${leftIso} moved from x ${left.x} to ${back.x}`);
-      assert.equal(back.top, before.top, "the grid's vertical position after the move earlier");
+      const movedEarlier = movedOn(leftView, await gridScrollSettled(), -1);
+      assert.ok(Math.abs(movedEarlier.days - movedEarlier.page) * leftView.day < 2, `the days in view moved on ${movedEarlier.days} days after the step earlier, not a page of ${movedEarlier.page}`);
+      assert.equal(await page.evaluate(`${grid}.scrollTop`), before.top, "the grid's vertical position after the move earlier");
       await scrollGridTo(0);
       assert.equal(await page.evaluate(firstDay), "1", "the period's first day");
     } finally {

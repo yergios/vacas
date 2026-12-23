@@ -421,9 +421,11 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   are read in the fewest ranges of at most `ReadRange.MaxDays` days
   ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
 - **UI-23** Scrolled to either end of the period, a button at that end must move the period a
-  quarter that way, keeping its length, with the days in view at the same place on screen
-  and the grid's vertical position kept
-  ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+  quarter that way, keeping its length and the grid's vertical position. The new period must
+  be drawn with the days in view at the same place on screen, and the grid must then scroll
+  smoothly that way by the page a click of the arrow scrolls (UI-26)
+  ([0039](docs/decisions/0039-a-period-around-today.md),
+  [0041](docs/decisions/0041-arrows-year-control-find-today.md)). `[test]`
 - **UI-24** A month's label in the grid's header must name its year on each January and on
   the period's first month, and on no other
   ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`

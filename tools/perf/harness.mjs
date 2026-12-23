@@ -476,12 +476,28 @@ async function measureOnce(traceFile) {
 
     // The edge steps: scrolled to the period's last day, its button moves the period a
     // quarter later, then from its first day a quarter earlier, back where it was. Only the
-    // new quarter is read; the grid keeps the days in view where they were. Held to the DOM
-    // budget only, like the year switch.
+    // new quarter is read; the grid renders with the days in view where they were, then
+    // scrolls on a page smoothly (docs/decisions/0041). The window is the step's, from the
+    // click, with as much of that scroll as falls in it; the rest is waited out after it, so
+    // the next interaction starts from a grid at rest. Held to the DOM budget only, like the
+    // year switch.
+    const scrollSettled = () =>
+      evaluate(`new Promise((resolve) => {
+        const g = document.querySelector('.overflow-auto');
+        let last = NaN, still = 0;
+        const tick = () => {
+          if (g.scrollLeft === last) still++;
+          else [last, still] = [g.scrollLeft, 0];
+          if (still >= 10) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      })`);
     async function edgeStep(name, scrollLeft, hook) {
       await evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${scrollLeft}`);
       await frames(3);
       await measure(name, () => clickHook(hook), 30);
+      await scrollSettled();
       if ((await segmentCount()) === 0)
         problems.push(`no absence segment is drawn after ${name}, so it measured an empty grid`);
     }

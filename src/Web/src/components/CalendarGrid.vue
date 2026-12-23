@@ -895,12 +895,24 @@ function sideClick(direction: 1 | -1, event: MouseEvent) {
   }
   if (event.detail >= 2) scrollToEnd(direction);
   else if (direction === 1 ? canScrollRight.value : canScrollLeft.value) scrollByPage(direction);
-  else emit("move-period", direction);
+  else stepPeriod(direction);
+}
+
+// At the period's end: the period moves a quarter that way and renders with the days in view
+// where they were (docs/decisions/0040), then the grid scrolls on a page into the days it
+// added, as a click of the arrow does anywhere else, rather than a click that loads three
+// months and shows nothing new (docs/decisions/0041). The page is the arrow's own, so the two
+// never drift apart. nextTick waits for the new period's render and the scroll written after
+// it (the period watchers below).
+async function stepPeriod(direction: 1 | -1) {
+  emit("move-period", direction);
+  await nextTick();
+  scrollByPage(direction);
 }
 
 // Where the view goes when the period changes, said by HomeView just before it changes it:
 // "keep" the days in view where they were on screen, the scroll moving by the days the
-// period's start moved (an edge step, UI-23); "start", its first day at the left edge of the
+// period's start moved (an edge step, UI-23, which then scrolls on: stepPeriod); "start", its first day at the left edge of the
 // day area (a year picked, UI-25); "today", today's column in the middle (Go to today, UI-21).
 let nextPlace: PeriodPlace = "keep";
 // The scroll position the new period is rendered for, between the two watchers below.

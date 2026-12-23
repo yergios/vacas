@@ -303,4 +303,15 @@
     border-color: var(--color-ink);
     box-shadow: 0 0 0 1px var(--color-ink);
   }
+
+  /* A field whose text was refused (aria-invalid, Find date's): its border in the error
+     color, and its focus border too, since the field keeps the focus as it is marked and the
+     mark is what says the Enter did nothing. Here for the same reason as the focus rule: in an
+     earlier layer the focus border would beat it. */
+  .field[aria-invalid="true"] {
+    border-color: var(--color-error);
+  }
+  .field[aria-invalid="true"]:focus-visible {
+    box-shadow: 0 0 0 1px var(--color-error);
+  }
 }

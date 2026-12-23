@@ -388,7 +388,7 @@ import {
   dayX,
   rowY,
 } from "@/lib/gridGeometry";
-import type { Period, PeriodPlace } from "@/lib/period";
+import type { DayPlace, Period, PeriodPlace } from "@/lib/period";
 import { sameList } from "@/lib/reconcile";
 import { hideTooltipOf, showTooltip } from "@/lib/tooltip";
 import { useConfigStore } from "@/stores/config";
@@ -759,14 +759,33 @@ async function scrollToToday() {
 function todayLeft(width: number): number {
   const container = containerRef.value;
   if (todayIdx.value < 0) return container?.scrollLeft ?? 0;
+  return dayLeft(todayIdx.value, "center", width);
+}
+
+// The scroll position that puts the column of the day `index` of the period `at` the middle
+// of a scroller `width` wide or at the left edge of its day area.
+function dayLeft(index: number, at: DayPlace["at"], width: number): number {
+  // dayX() is the scroll position that leaves the day flush against the name column's right
+  // edge.
+  if (at === "left") return dayX(index);
   // Centered on the middle of the scroller, not the middle of the day area: the name
-  // column sits over the left of the scroller rather than beside it, so centering today
+  // column sits over the left of the scroller rather than beside it, so centering the day
   // in the space left over parks it half a name column right of where the eye expects.
-  const centered = nameW + dayX(todayIdx.value) + COL_W / 2 - width / 2;
+  const centered = nameW + dayX(index) + COL_W / 2 - width / 2;
   // ...except that a name column wider than half the scroller would put the middle of the
-  // screen underneath it. dayX() is the scroll position that leaves today flush against
-  // the column's right edge, which is as far as centering can go before it hides today.
-  return Math.min(centered, dayX(todayIdx.value));
+  // screen underneath it, and flush against the column is as far as centering can go before
+  // it hides the day.
+  return Math.min(centered, dayX(index));
+}
+
+/** Scrolls the grid to a day of the period shown, where `place` says. */
+async function scrollToDay(place: DayPlace) {
+  await nextTick();
+  const container = containerRef.value;
+  if (!container) return;
+  const index = daysBetween(props.period.from, place.day);
+  if (index < 0 || index >= days.value.length) return;
+  container.scrollLeft = dayLeft(index, place.at, container.clientWidth);
 }
 
 // A Find me pressed while a period loads, waiting for its rows (see scrollToMine).
@@ -824,8 +843,8 @@ async function pulseToday() {
 
 // The vertical position from before a period's load. The skeleton is a screen of rows tall,
 // which clamps the scroll to the top, so without this "Find today" from another period, a
-// year picked in the year control or an edge step would show the top of the team rather
-// than the rows that were on screen (docs/decisions/0036, docs/decisions/0039).
+// find by Find date or an edge step would show the top of the team rather than the rows that
+// were on screen (docs/decisions/0036, docs/decisions/0039).
 let topBeforeLoad: number | null = null;
 
 // Watched before the DOM updates, so the start of a load reads the position the rows had,
@@ -868,7 +887,14 @@ async function scrollToStart() {
   if (containerRef.value) containerRef.value.scrollLeft = 0;
 }
 
-defineExpose({ scrollToToday, scrollToMine, scrollToStart, placeNextPeriod, pulseToday });
+defineExpose({
+  scrollToToday,
+  scrollToDay,
+  scrollToMine,
+  scrollToStart,
+  placeNextPeriod,
+  pulseToday,
+});
 
 // Lets the arrow buttons stand in for the horizontal scrollbar, which a period's worth of
 // day columns pushes to the very bottom of the page - out of the way of the grid itself,
@@ -987,8 +1013,8 @@ async function stepPeriod(direction: 1 | -1) {
 // Where the view goes when the period changes, said by HomeView just before it changes it:
 // "keep" the days in view where they were on screen, the scroll moving by the days the
 // period's start moved (an edge step, UI-23, which then scrolls on: stepPeriod); "start", its
-// first day at the left edge of the day area (a year picked, UI-25); "today", today's column
-// in the middle (Find today, UI-21).
+// first day at the left edge of the day area; "today", today's column in the middle (Find
+// today, UI-21); a day, centered or at the left edge (Find date, UI-27).
 let nextPlace: PeriodPlace = "keep";
 // The scroll position the new period is rendered for, between the two watchers below.
 let periodLeft: number | null = null;
@@ -1021,6 +1047,7 @@ watch(
     let left = container.scrollLeft - daysBetween(prev.from, next.from) * COL_W;
     if (place === "start") left = 0;
     else if (place === "today") left = todayLeft(width);
+    else if (place !== "keep") left = dayLeft(daysBetween(next.from, place.day), place.at, width);
     periodLeft = Math.max(0, Math.min(left, nameW + days.value.length * COL_W - width));
     updateDayWindow(periodLeft, width);
   },
@@ -1176,11 +1203,11 @@ const renderedDays = computed(() => {
   return result;
 });
 
-// The year in view, shown in the grid's corner (UI-28) and told to the year control (UI-25):
-// that of the day at the center of the day area in view. Set and emitted only when it changes,
-// which a scroll seldom does, so the grid renders again only then. Not the year last picked: a
-// period spans two years, and after Find today or an edge step the pick no longer describes
-// the view (docs/decisions/0039).
+// The year in view, shown in the grid's corner (UI-28) and told to HomeView, where a month
+// Find date is given without a year is in it (UI-25): that of the day at the center of the day
+// area in view. Set and emitted only when it changes, which a scroll seldom does, so the grid
+// renders again only then. Not the year last found: a period spans two years, and after Find
+// today or an edge step the find no longer describes the view (docs/decisions/0039).
 const viewYear = ref(Number(today().slice(0, 4)));
 
 // For the view at `left` in a scroller `width` wide, the grid's own by default.

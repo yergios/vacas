@@ -521,13 +521,28 @@ async function measureOnce(traceFile) {
     await measure("region-filter-off", async () => (filtered = await toggleFirstRegion()), 10);
     if (filtered !== false) problems.push("the region filter did not turn off");
 
-    // Full grid rebuild: the year control moves the period to 1 January of the year before
-    // the one in view (every row's cells rebuild, cache miss), then of the year after it.
-    // Not optional: a control that cannot be found fails the run like any other.
-    await measure("year-switch-prev", () => clickHook("year-previous"), 30);
+    // Full grid rebuild: Find date takes the year before the one in view, and its Enter moves
+    // the period around 1 January of that year (every row's cells rebuild, cache miss), then
+    // the year after the one in view then. Not optional: a control that cannot be found fails
+    // the run like any other.
+    const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
+    async function findYear(name, offset) {
+      const year = await evaluate(
+        `(()=>{const e=document.querySelector('[data-perf="view-year"]');if(!e)throw new Error('nothing matches [data-perf="view-year"]');return Number(e.textContent.replace(/[^0-9]/g,""))})()`,
+      );
+      await evaluate(
+        `(()=>{const e=document.querySelector('[data-perf="find-date"]');if(!e)throw new Error('nothing matches [data-perf="find-date"]');e.focus();e.select()})()`,
+      );
+      await send("Input.insertText", { text: String(year + offset) });
+      await frames(2);
+      await measure(name, () => send("Input.dispatchKeyEvent", { type: "keyDown", ...enter, text: "\r" }), 30);
+      await send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
+      await evaluate(`document.querySelector('[data-perf="find-date"]').blur()`);
+    }
+    await findYear("year-switch-prev", -1);
     if ((await segmentCount()) === 0)
       problems.push("no absence segment is drawn in the previous year, so its switch measured an empty grid");
-    await measure("year-switch-next", () => clickHook("year-next"), 30);
+    await findYear("year-switch-next", 1);
   }
 
   await settle(200);

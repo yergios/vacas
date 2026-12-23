@@ -417,11 +417,12 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   today's column, header and body, twice, at most three times a second, and not under reduced
   motion; each press starts the pulse again, and nothing else does: any other change of
   period ends a pulse running and drops one waiting on a load. A change of period, by it, by
-  the year control (UI-25) or by an edge button (UI-23), must leave the grid's vertical
-  position where it was once the period has loaded
+  Find date (UI-27) or by an edge button (UI-23), must leave the grid's vertical position
+  where it was once the period has loaded
   ([0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md),
   [0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),
+  [0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md),
   [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
 - **UI-22** The calendar must open, on every visit, on the period around today: from the 1st
   of the month three months before today's month to the last day of the twelfth month after
@@ -439,12 +440,18 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   tooltip, as the labels are formatted
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
-- **UI-25** The year control, beside "Find today", must show the year of the day at the
-  center of the grid's day area in view, following the scroll. Its previous and next must
-  move the period to one as long that starts on 1 January of the year before or after the
-  one shown, with that day at the left edge of the day area. The year is no filter: the
-  Filter panel holds the regions alone, and its button names only them
-  ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+- **UI-25** "Find date", beside "Find me" and "Find today", must take a day, a month or a
+  year typed year first (`yyyy`, `yyyy/M` or `yyyy/M/d`, each separator `/` or `-`), a
+  month's long or short name in the browser's language, alone, before a year or after one,
+  or today's word in the browser's language, ignoring case and surrounding white space. A
+  month without a year is the one in the year in view (UI-28). It must refuse any other text,
+  a date in any other order included, a day its month does not have and a year outside 1900
+  to 2999. While it holds text it must show what Enter would find, or why it would not; Enter
+  on a refused text must mark the field invalid and move nothing. Ctrl+G (⌘G on a Mac) must
+  focus it and select its text from anywhere on the page, except while a dialog is open. A
+  find is no filter: the Filter panel holds the regions alone, and its button names only them
+  ([0039](docs/decisions/0039-a-period-around-today.md),
+  [0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
 - **UI-26** A click of the arrow on either side of the grid, from the keyboard too, must scroll
   it smoothly that way by nearly the width of the view. Held down, the arrow must scroll on
   until it is released or the period's end is reached, and the click that ends a hold must do
@@ -455,6 +462,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),
   [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
+- **UI-27** A find by Find date (UI-25) must show the period around the first day of what
+  was asked (UI-22): a day with its column in the middle of the view, a month or a year with
+  its first day at the left edge of the day area
+  ([0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
 - **UI-28** The grid's corner, above the names, must show the year of the day at the center
   of the grid's day area in view, following the scroll, level with the month labels and in a
   fixed width, with "Team" under it level with the day header. The year must be no part of

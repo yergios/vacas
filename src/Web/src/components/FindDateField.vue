@@ -1,0 +1,183 @@
+<template>
+  <!-- The search box's look (SearchField): the hover easing the field to surface and its icon
+       to ink, a little larger, the icon and the hints laid over the input's own padding so the
+       input stays one element. A fixed width, set by the caller, holds the placeholder and
+       the shortcut in Source Sans 3 and in DejaVu Sans, so the web font's arrival moves
+       nothing in the row (docs/decisions/0035). -->
+  <div class="group relative">
+    <!-- type="text", not "search": no clear button of the browser's own over the preview.
+         The tooltip is on the input itself, so that it is what the tooltip describes. -->
+    <input
+      :id="id"
+      ref="input"
+      v-model="text"
+      type="text"
+      aria-label="Find date"
+      :aria-invalid="invalid ? 'true' : undefined"
+      placeholder="yyyy/mm/dd, month or today"
+      enterkeyhint="go"
+      autocomplete="off"
+      spellcheck="false"
+      :data-tooltip="TOOLTIP"
+      data-perf="find-date"
+      class="field w-full pl-9 transition-[background-color] duration-150 group-hover:bg-surface"
+      :style="{ paddingRight: `${hintWidth + HINT_GAP_PX}px` }"
+      @input="invalid = false"
+      @focus="inputRef?.select()"
+      @mousedown="pressStarted"
+      @mouseup="selectOnClick"
+      @keydown.enter="find"
+      @keydown.escape="clear"
+    />
+    <svg
+      class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color,scale] duration-150 group-hover:text-ink group-hover:scale-110 motion-reduce:group-hover:scale-100"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="M16 2v4M8 2v4M3 10h18" />
+    </svg>
+    <!-- Its shortcut while empty, as the search box shows its own; then what Enter would find,
+         or why it would not, muted. Measured, so the typed text stops short of it. -->
+    <kbd
+      v-if="!text"
+      ref="hint"
+      class="absolute right-2 top-1/2 -translate-y-1/2 rounded-control border border-border px-1.5 py-0.5 font-sans text-xs text-secondary pointer-events-none"
+    >
+      {{ SHORTCUT }}
+    </kbd>
+    <span
+      v-else
+      ref="hint"
+      class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 whitespace-nowrap text-sm text-secondary pointer-events-none"
+    >
+      {{ preview }}
+      <kbd
+        v-if="found"
+        class="rounded-control border border-border px-1.5 py-0.5 font-sans text-xs leading-none"
+        >↵</kbd
+      >
+    </span>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
+
+import { today } from "@/lib/dates";
+import { type FoundDate, REFUSAL_TEXT, describeDate, readDate, todayWord } from "@/lib/findDate";
+import { isPageShortcut, shortcutLabel } from "@/lib/shortcut";
+
+/**
+ * "Find date" (docs/decisions/0042): a day, a month or a year typed year first, a month by
+ * its name, or today's word, found on Enter. The calendar's row under the grid, beside "Find
+ * me" and "Find today"; Ctrl+G (UI-25) reaches it from anywhere on the page.
+ */
+const props = defineProps<{
+  id: string;
+  /** The year a month typed without one is in: the year in view (UI-28). */
+  yearInView: number;
+}>();
+const emit = defineEmits<{
+  /** Enter on a text that reads as a date. */
+  find: [found: FoundDate];
+  /** Ctrl+G was taken, just before the field takes the focus: the page closes whatever
+   * floating panel it has open, which would otherwise be stranded with its focus gone. */
+  shortcut: [];
+}>();
+
+const SHORTCUT = shortcutLabel("g");
+const LANGUAGE = navigator.language;
+// What the field takes, said once, where the placeholder has no room for it.
+const TOOLTIP = [
+  `Find date (${SHORTCUT})`,
+  "A day: yyyy/mm/dd",
+  "A month: yyyy/mm, or its name, with or without a year",
+  "A year: yyyy",
+  `Or “${todayWord(LANGUAGE)}”`,
+].join("\n");
+// Between the typed text and the hint at the field's right.
+const HINT_GAP_PX = 12;
+
+const text = ref("");
+// Set by an Enter on a text that does not read as a date, and cleared by any edit.
+const invalid = ref(false);
+
+const inputRef = useTemplateRef<HTMLInputElement>("input");
+const hintRef = useTemplateRef<HTMLElement>("hint");
+
+// Read on every keystroke, which is cheap: the month names are made once per language.
+const read = computed(() => readDate(text.value, LANGUAGE, props.yearInView, today()));
+const found = computed(() => (read.value && read.value.kind !== "refused" ? read.value : null));
+const preview = computed(() => {
+  const value = read.value;
+  if (value === null) return "";
+  if (value.kind === "refused") return REFUSAL_TEXT[value.reason];
+  return `→ ${describeDate(value, LANGUAGE)}`;
+});
+
+function find() {
+  const value = read.value;
+  // An empty Enter does nothing: there is nothing to find and nothing wrong.
+  if (value === null) return;
+  if (value.kind === "refused") {
+    invalid.value = true;
+    return;
+  }
+  emit("find", value);
+}
+
+function clear() {
+  text.value = "";
+  invalid.value = false;
+}
+
+// The text kept after a find is selected when the field is focused again, so typing replaces
+// it. A press of the mouse places the caret after the focus has selected, so the click that
+// focused the field selects again as it ends; a click in a field already focused places the
+// caret, as anywhere else.
+let selectOnMouseUp = false;
+function pressStarted() {
+  selectOnMouseUp = document.activeElement !== inputRef.value;
+}
+function selectOnClick(event: MouseEvent) {
+  if (!selectOnMouseUp) return;
+  selectOnMouseUp = false;
+  event.preventDefault();
+  inputRef.value?.select();
+}
+
+// The hint's width, the shortcut's or the preview's, as the input's right padding: the
+// preview's length changes with what is typed and in which language, and the text must not
+// run under it. Observed rather than read after each keystroke, so no layout is forced.
+const hintWidth = ref(0);
+const hintObserver = new ResizeObserver(([entry]) => {
+  if (entry) hintWidth.value = entry.borderBoxSize[0]?.inlineSize ?? 0;
+});
+watch(hintRef, (hint, previous) => {
+  if (previous) hintObserver.unobserve(previous);
+  if (hint) hintObserver.observe(hint);
+});
+
+// Bound on the window, as Ctrl+K is, to reach the field without clicking it first.
+// preventDefault because the browser's own Ctrl+G, find next, would otherwise run; inside the
+// browser's find bar the page sees no keys, so it still does there (docs/decisions/0042).
+function onShortcut(event: KeyboardEvent) {
+  if (!isPageShortcut(event, "g")) return;
+  event.preventDefault();
+  emit("shortcut");
+  inputRef.value?.focus();
+  inputRef.value?.select();
+}
+
+onMounted(() => window.addEventListener("keydown", onShortcut));
+onUnmounted(() => {
+  window.removeEventListener("keydown", onShortcut);
+  hintObserver.disconnect();
+});
+</script>

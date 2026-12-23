@@ -192,14 +192,17 @@
       </div>
 
       <!-- One fixed width for the pair, wide enough for either label in either face, so
-           neither moves the other when the web font arrives (docs/decisions/0035). The year
-           control before them, where to go rather than what to filter
-           (docs/decisions/0039): its year is a fixed width of tabular digits, so it moves
-           nothing either. -->
+           neither moves the other when the web font arrives (docs/decisions/0035). Find date
+           before them, where to go rather than what to filter (docs/decisions/0042), a fixed
+           width too. -->
       <div class="flex items-center gap-2">
-        <YearPicker :model-value="viewYear" @update:model-value="goToYear">
-          <span class="w-12 text-center text-sm font-semibold tabular-nums">{{ viewYear }}</span>
-        </YearPicker>
+        <FindDateField
+          id="findDate"
+          class="w-80"
+          :year-in-view="viewYear"
+          @find="findDate"
+          @shortcut="closePopovers"
+        />
         <!-- Wrapper carries the tooltip, as the Add buttons' do: a disabled button fires no
              pointer events. -->
         <span
@@ -243,21 +246,21 @@ import { getCatalogHolidays } from "@/api/bankHolidays";
 import AddAbsenceModal from "@/components/AddAbsenceModal.vue";
 import AddBankHolidayModal from "@/components/AddBankHolidayModal.vue";
 import CalendarGrid from "@/components/CalendarGrid.vue";
+import FindDateField from "@/components/FindDateField.vue";
 import PopoverButton from "@/components/PopoverButton.vue";
 import RegionCheckboxList from "@/components/RegionCheckboxList.vue";
 import SearchField from "@/components/SearchField.vue";
 import WhosOffTodayModal from "@/components/WhosOffTodayModal.vue";
-import YearPicker from "@/components/YearPicker.vue";
 import { useStaleGuard } from "@/composables/useStaleGuard";
 import { clearCacheGroup, readCache, writeCache } from "@/lib/browserCache";
 import { today } from "@/lib/dates";
+import type { FoundDate } from "@/lib/findDate";
 import { fuzzyScore, normalizeForSearch } from "@/lib/fuzzy";
 import {
   type Period,
   type PeriodPlace,
   type Quarter,
   periodAround,
-  periodFromYear,
   quartersOf,
   requestRanges,
   shiftPeriod,
@@ -315,13 +318,14 @@ function setPeriod(next: Period, place: PeriodPlace = "keep") {
   if (next.from === period.value.from && next.to === period.value.to) {
     if (place === "today") grid?.scrollToToday();
     else if (place === "start") grid?.scrollToStart();
+    else if (place !== "keep") grid?.scrollToDay(place);
     return;
   }
   grid?.placeNextPeriod(place);
   period.value = next;
 }
 // The year of the day at the center of the grid's view, which the grid reports as it
-// scrolls: what the year control shows and moves from (UI-25).
+// scrolls: the year of a month Find date is given without one (UI-25).
 const viewYear = ref(Number(today().slice(0, 4)));
 // shallowRef: both are only ever replaced wholesale, never mutated in place, and a deep ref
 // would wrap a period of absence objects in reactive proxies - memory spent on tracking
@@ -582,10 +586,14 @@ function findToday() {
   calendarGridRef.value?.pulseToday();
 }
 
-// A period as long as today's from 1 January of the year, that day at the left edge: the
-// year control's previous and next, from the year it shows (UI-25).
-function goToYear(year: number) {
-  setPeriod(periodFromYear(year), "start");
+// The period around the first day of what was asked, as Find today shows the period around
+// today: a day centered, a month or a year from its first day at the left edge of the day area
+// (UI-27, docs/decisions/0042).
+function findDate(found: FoundDate) {
+  setPeriod(periodAround(found.first), {
+    day: found.first,
+    at: found.kind === "day" ? "center" : "left",
+  });
 }
 
 // Whatever hides your row is undone first, the search and the region filter, since a

@@ -201,8 +201,9 @@ Two designs carry most of the frontend's performance:
 
 The grid shows a period rather than a calendar year: from three months before today's month
 to the end of the twelfth after it, opened on every visit, moved a quarter by the buttons at
-its ends and to 1 January of a year by the year control (`lib/period.ts`,
-[0039](decisions/0039-a-period-around-today.md)). `HomeView` keeps what it knows per quarter
+its ends and around the first day of a day, a month or a year by Find date (`lib/period.ts`,
+`lib/findDate.ts`, [0039](decisions/0039-a-period-around-today.md),
+[0042](decisions/0042-find-date-and-the-year-in-the-grid.md)). `HomeView` keeps what it knows per quarter
 (`lib/quarterData.ts`, which merges the quarters into the lists the grid draws and patches
 them on a save or delete), paints the quarters it has, and reads the ones the network has
 not confirmed since the page loaded in the fewest ranges of at most `ReadRange.MaxDays`
@@ -238,7 +239,9 @@ other than a textarea presses its `.btn-default` while that is enabled
 ([0028](decisions/0028-dialog-keys-and-checks-after-review.md)). It marks itself
 `aria-modal`, which is how `SearchField`, the one search box of the calendar and the admin
 pages, knows to leave Ctrl+K alone while a dialog is open
-([0034](decisions/0034-one-search-box-find-me-and-the-person-dialog.md)).
+([0034](decisions/0034-one-search-box-find-me-and-the-person-dialog.md)), and the
+calendar's `FindDateField` Ctrl+G (`lib/shortcut.ts`,
+[0042](decisions/0042-find-date-and-the-year-in-the-grid.md)).
 
 Light or dark follows the system through `color-scheme`, unless the member chooses one on
 the profile page, which `ThemePicker` offers with or without a profile. `lib/theme.ts` keeps

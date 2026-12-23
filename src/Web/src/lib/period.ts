@@ -23,10 +23,17 @@ export interface Quarter {
   to: string;
 }
 
+/** A day of the period to show, its column in the middle of the view or at the left edge of
+ * the day area. */
+export interface DayPlace {
+  day: string;
+  at: "center" | "left";
+}
+
 /** Where the calendar's view goes when its period changes: the days in view kept where they
- * are on screen (an edge step), the period's first day at the left (a year picked), or
- * today's column in the middle (Find today). */
-export type PeriodPlace = "keep" | "start" | "today";
+ * are on screen (an edge step), the period's first day at the left (a year picked), today's
+ * column in the middle (Find today), or a day found (Find date). */
+export type PeriodPlace = "keep" | "start" | "today" | DayPlace;
 
 /** A from..to read from the API, both ends included. */
 export interface DateRange {

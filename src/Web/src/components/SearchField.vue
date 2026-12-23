@@ -55,6 +55,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, useTemplateRef } from "vue";
 
+import { isPageShortcut, shortcutLabel } from "@/lib/shortcut";
+
 /**
  * The search box of every page that has one (docs/decisions/0034): the magnifier, the hover,
  * Escape to clear, and Ctrl+K (UI-16) from anywhere on the page.
@@ -76,23 +78,13 @@ const query = defineModel<string>({ required: true });
 
 const inputRef = useTemplateRef<HTMLInputElement>("input");
 
-// Named for the key the reader's own machine wants: the handler takes either modifier, but
-// telling a Mac user to press Ctrl would just be wrong, and Ctrl+K is a different habit on
-// a Mac entirely.
-const SHORTCUT = navigator.userAgent.includes("Mac") ? "⌘K" : "Ctrl K";
+const SHORTCUT = shortcutLabel("k");
 
 // Bound on the window rather than the input, since the point is to reach the box without
 // clicking it first, and preventDefault because the browser's own Ctrl+K would otherwise
 // take the focus to the address bar.
 function onShortcut(event: KeyboardEvent) {
-  // Lower-cased because Caps Lock (or Shift) makes this "K", and bailing on that would
-  // leave the browser's own Ctrl+K to take the focus to the address bar instead.
-  if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey) return;
-  // A dialog owns the keyboard while it's up. Yanking the focus out of a half-filled form,
-  // to a search box the user can't even see behind it, is worse than the shortcut simply
-  // not firing. Asked of the page rather than of a prop, so a dialog a page adds later
-  // cannot be forgotten here: every dialog is an AppModal, which marks itself this way.
-  if (document.querySelector('[aria-modal="true"]')) return;
+  if (!isPageShortcut(event, "k")) return;
   event.preventDefault();
   emit("shortcut");
   inputRef.value?.focus();

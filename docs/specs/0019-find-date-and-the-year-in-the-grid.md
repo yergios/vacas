@@ -1,6 +1,16 @@
 # 0019. "Find date", the year in the grid's corner, and each month's year on hover
 
 - Status: Done
+- Amended after its review (2026-12-24): months, their tooltips, weekdays and Find date's
+  preview are in the app's English, not the browser's language, and Find date takes English
+  month names (full, three letters or "Sept") and no word for today; its placeholder names
+  the forms left. Enter or Escape while an input method composes does nothing; a refusal's
+  reason is the field's description and is announced on Enter. Ctrl+G and Ctrl+K leave a
+  press with Shift to the browser ([0044](../decisions/0044-after-the-review-of-change-spec-0019.md)).
+  Tests now hold what the review broke unnoticed: a pulse ended and one waiting dropped by
+  an edge step, the year of each find, a bare month after the view has moved to another
+  year, the Alt guard, the selection on a focus that is no click, the month's and the year's
+  pulses restarted and removed once run, and a find in the period shown starting no read.
 - Date: 2026-12-23
 - Requirements added or changed: UI-21 (a change of period by Find date), UI-24 (a month's
   label names its year in its tooltip), UI-25 (Find date replaces the year control), UI-27

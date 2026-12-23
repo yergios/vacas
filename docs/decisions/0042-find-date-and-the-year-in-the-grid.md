@@ -1,6 +1,8 @@
 # 42. "Find date", the year in the grid's corner, and each month's year on hover
 
-- Status: Accepted (implementation in [change spec 0019](../specs/0019-find-date-and-the-year-in-the-grid.md))
+- Status: Accepted (implementation in [change spec 0019](../specs/0019-find-date-and-the-year-in-the-grid.md)),
+  amended by [0044](0044-after-the-review-of-change-spec-0019.md): English month names and no
+  word for today in Find date, English names in the grid, and Ctrl+G without Shift
 - Date: 2026-12-23
 - Amends: [0041](0041-arrows-year-control-find-today.md) (the year control is not moved to
   the toolbar; it is replaced), [0039](0039-a-period-around-today.md) (the year control,

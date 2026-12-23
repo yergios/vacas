@@ -46,7 +46,8 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [39](0039-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | 2026-12-20 | Accepted, amended by 41 and 42 |
 | [40](0040-after-the-review-of-change-spec-0017.md) | The fade, the cache's ceiling and the tests, after the review of change spec 0017 | 2026-12-21 | Accepted |
 | [41](0041-arrows-year-control-find-today.md) | The grid's arrows, the year control in the toolbar, and "Find today" | 2026-12-23 | Accepted, amended by 42 and 43 |
-| [42](0042-find-date-and-the-year-in-the-grid.md) | "Find date", the year in the grid's corner, and each month's year on hover | 2026-12-23 | Accepted |
+| [42](0042-find-date-and-the-year-in-the-grid.md) | "Find date", the year in the grid's corner, and each month's year on hover | 2026-12-23 | Accepted, amended by 44 |
 | [43](0043-after-the-review-of-change-spec-0018.md) | A pulse only on a press, a click after a hold, and smoothness tested, after the review of change spec 0018 | 2026-12-23 | Accepted |
+| [44](0044-after-the-review-of-change-spec-0019.md) | English names, no word for today, the refusal heard, and no Shift, after the review of change spec 0019 | 2026-12-24 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

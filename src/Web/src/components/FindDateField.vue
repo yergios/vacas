@@ -6,14 +6,16 @@
        nothing in the row (docs/decisions/0035). -->
   <div class="group relative">
     <!-- type="text", not "search": no clear button of the browser's own over the preview.
-         The tooltip is on the input itself, so that it is what the tooltip describes. -->
+         The tooltip is on the input itself, so that it is what the tooltip describes; the
+         tooltip adds itself to the field's own description, why Enter refused its text. -->
     <input
       :id="id"
       ref="input"
       v-model="text"
       type="text"
       aria-label="Find date"
-      :aria-invalid="invalid ? 'true' : undefined"
+      :aria-invalid="refusal ? 'true' : undefined"
+      :aria-describedby="`${id}-refusal`"
       placeholder="yyyy/mm/dd or month"
       enterkeyhint="go"
       autocomplete="off"
@@ -22,7 +24,7 @@
       data-perf="find-date"
       class="field w-full pl-9 transition-[background-color] duration-150 group-hover:bg-surface"
       :style="{ paddingRight: `${hintWidth + HINT_GAP_PX}px` }"
-      @input="invalid = false"
+      @input="refusal = ''"
       @focus="inputRef?.select()"
       @mousedown="pressStarted"
       @mouseup="selectOnClick"
@@ -62,6 +64,13 @@
         class="rounded-control border border-border px-1.5 py-0.5 font-sans text-xs leading-none"
         >↵</kbd
       >
+    </span>
+    <!-- Why Enter refused the text, until it is edited: the field's description, and said
+         as Enter is refused, since the field marked invalid alone does not say why. Keyed by
+         each refusal, so that a second Enter on the same text is said again. The preview is
+         not said while typing, which would speak on every key (docs/decisions/0044). -->
+    <span :id="`${id}-refusal`" class="sr-only" aria-live="polite">
+      <span v-if="refusal" :key="refusals">{{ refusal }}</span>
     </span>
   </div>
 </template>
@@ -103,8 +112,10 @@ const TOOLTIP = [
 const HINT_GAP_PX = 12;
 
 const text = ref("");
-// Set by an Enter on a text that does not read as a date, and cleared by any edit.
-const invalid = ref(false);
+// Why an Enter refused the text, cleared by any edit, and how many times one has: each is
+// said again.
+const refusal = ref("");
+const refusals = ref(0);
 
 const inputRef = useTemplateRef<HTMLInputElement>("input");
 const hintRef = useTemplateRef<HTMLElement>("hint");
@@ -119,20 +130,25 @@ const preview = computed(() => {
   return `→ ${describeDate(value)}`;
 });
 
-function find() {
+// Enter and Escape while an input method composes are the composition's, confirming or
+// cancelling it, as in AppModal: the text is not the one being typed yet.
+function find(event: KeyboardEvent) {
+  if (event.isComposing) return;
   const value = read.value;
   // An empty Enter does nothing: there is nothing to find and nothing wrong.
   if (value === null) return;
   if (value.kind === "refused") {
-    invalid.value = true;
+    refusals.value++;
+    refusal.value = REFUSAL_TEXT[value.reason];
     return;
   }
   emit("find", value);
 }
 
-function clear() {
+function clear(event: KeyboardEvent) {
+  if (event.isComposing) return;
   text.value = "";
-  invalid.value = false;
+  refusal.value = "";
 }
 
 // The text kept after a find is selected when the field is focused again, so typing replaces

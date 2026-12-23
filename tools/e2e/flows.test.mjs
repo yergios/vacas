@@ -2017,7 +2017,7 @@ async function findDate(text, first, at, { loaded = true } = {}) {
  * would find, with whether it offers the Enter hint. */
 const findPreview = `(() => {
   const wrapper = ${findField}.parentElement;
-  const preview = wrapper.querySelector("span");
+  const preview = wrapper.querySelector(":scope > span:not(.sr-only)");
   return {
     shortcut: wrapper.querySelector(":scope > kbd")?.textContent.trim() ?? null,
     preview: preview ? preview.firstChild.textContent.trim() : null,
@@ -2114,18 +2114,58 @@ test(
       }
 
       // A refused text moves nothing and marks the field, until it is edited; 12/12/2026 is
-      // refused, never guessed.
+      // refused, never guessed. Why is heard: it is the field's description, and is said by a
+      // polite live region as Enter is refused, but not while typing, when the preview shows
+      // it (docs/decisions/0044).
       const errorColor = await tokenColor("error");
       const marked = `(() => { const f = ${findField}; return { invalid: f.getAttribute("aria-invalid"), border: getComputedStyle(f).borderTopColor }; })()`;
-      for (const text of ["12/12/2026", "2027/2/30", "1899", "next week"]) {
+      const said = `[...document.querySelectorAll('[aria-live]:not([aria-live="off"])')].map((e) => e.textContent.trim()).filter(Boolean)`;
+      const described = async () => (await accessibility(`[${findField}]`))[0].description.replace(/\s+/g, " ");
+      for (const [text, reason] of [
+        ["12/12/2026", "not a date"],
+        ["2027/2/30", "no such day"],
+        ["1899", "1900 to 2999"],
+        ["next week", "not a date"],
+      ]) {
         const before = await page.evaluate(gridAt);
         await typeDate(text);
+        await page.frames(1);
+        assert.deepEqual(await page.evaluate(said), [], `what is said while "${text}" is typed`);
+        assert.ok(!(await described()).includes(reason), `the field's description while "${text}" is typed: ${await described()}`);
         await press("Enter");
         await settle(NOTHING_HAPPENED_MS);
         assert.deepEqual(await page.evaluate(gridAt), before, `the grid after a find of "${text}"`);
         assert.deepEqual(await page.evaluate(marked), { invalid: "true", border: errorColor }, `the field after a find of "${text}"`);
+        assert.deepEqual(await page.evaluate(said), [reason], `what is said as a find of "${text}" is refused`);
+        assert.ok((await described()).startsWith(reason), `the field's description after a find of "${text}": ${await described()}`);
+        // Enter again on the same text says it again: a new node in the live region.
+        await page.evaluate(`document.querySelector('[aria-live="polite"]').firstElementChild.dataset.e2e = "said"`);
+        await press("Enter");
+        await page.frames(1);
+        assert.equal(
+          await page.evaluate(`document.querySelector('[aria-live="polite"]').firstElementChild?.dataset.e2e ?? null`),
+          null,
+          `what is said as a find of "${text}" is refused again`,
+        );
         await page.send("Input.insertText", { text: "1" });
+        await page.frames(1);
         assert.equal((await page.evaluate(marked)).invalid, null, `the mark once "${text}" is edited`);
+        assert.deepEqual(await page.evaluate(said), [], `what is said once "${text}" is edited`);
+        assert.ok(!(await described()).includes(reason), `the field's description once "${text}" is edited: ${await described()}`);
+      }
+
+      // Enter and Escape while an input method composes are the composition's: neither finds,
+      // marks or clears (docs/decisions/0044).
+      const composing = (key) => `${findField}.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", code: "${key}", isComposing: true, bubbles: true, cancelable: true }))`;
+      for (const text of ["2029", "next week"]) {
+        const before = await page.evaluate(gridAt);
+        await typeDate(text);
+        await page.evaluate(composing("Enter"));
+        await settle(NOTHING_HAPPENED_MS);
+        assert.deepEqual(await page.evaluate(gridAt), before, `the grid after an Enter composing "${text}"`);
+        assert.equal((await page.evaluate(marked)).invalid, null, `the mark after an Enter composing "${text}"`);
+        await page.evaluate(composing("Escape"));
+        assert.equal(await page.evaluate(`${findField}.value`), text, `the field after an Escape composing "${text}"`);
       }
       // An empty Enter does nothing, and marks nothing.
       await press("Escape");

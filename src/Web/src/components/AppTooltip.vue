@@ -80,11 +80,24 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
+// Added to what the anchor's own aria-describedby names, and taken from it again, rather than
+// in place of it: a field may describe itself too, as Find date does with why it refused a
+// text.
 function describe(anchor: HTMLElement | null) {
   if (described === anchor) return;
-  described?.removeAttribute("aria-describedby");
+  if (described) setDescriptions(described, descriptionsOf(described));
   described = anchor;
-  described?.setAttribute("aria-describedby", "app-tooltip");
+  if (anchor) setDescriptions(anchor, [...descriptionsOf(anchor), "app-tooltip"]);
+}
+
+function descriptionsOf(element: HTMLElement): string[] {
+  const ids = element.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
+  return ids.filter((id) => id && id !== "app-tooltip");
+}
+
+function setDescriptions(element: HTMLElement, ids: string[]) {
+  if (ids.length) element.setAttribute("aria-describedby", ids.join(" "));
+  else element.removeAttribute("aria-describedby");
 }
 
 // One set of listeners for the whole app rather than a pair per tooltip. pointerover /

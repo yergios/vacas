@@ -106,8 +106,8 @@ const REGIONS = [
 // its AbsencePlan.
 //
 // Absences are generated for whichever range a request asks for, so the calendar always has
-// segments to draw: the period it opens on is around today, and the year switch moves it to
-// the year before. The same people and the same plan each year, from a seed per year, and a
+// segments to draw: the period it opens on is around today, and Find date moves it to the
+// year before. The same people and the same plan each year, from a seed per year, and a
 // range answers every year's absences that overlap it.
 function synthetic(n) {
   const people = Array.from({ length: n }, (_, i) => ({
@@ -479,8 +479,8 @@ async function measureOnce(traceFile) {
     // new quarter is read; the grid renders with the days in view where they were, then
     // scrolls on a page smoothly (docs/decisions/0041). The window is the step's, from the
     // click, with as much of that scroll as falls in it; the rest is waited out after it, so
-    // the next interaction starts from a grid at rest. Held to the DOM budget only, like the
-    // year switch.
+    // the next interaction starts from a grid at rest. Held to the DOM budget only, like a
+    // find of a year.
     const scrollSettled = () =>
       evaluate(`new Promise((resolve) => {
         const g = document.querySelector('.overflow-auto');
@@ -539,10 +539,10 @@ async function measureOnce(traceFile) {
       await send("Input.dispatchKeyEvent", { type: "keyUp", ...enter });
       await evaluate(`document.querySelector('[data-perf="find-date"]').blur()`);
     }
-    await findYear("year-switch-prev", -1);
+    await findYear("find-date-prev-year", -1);
     if ((await segmentCount()) === 0)
-      problems.push("no absence segment is drawn in the previous year, so its switch measured an empty grid");
-    await findYear("year-switch-next", 1);
+      problems.push("no absence segment is drawn in the previous year, so its find measured an empty grid");
+    await findYear("find-date-next-year", 1);
   }
 
   await settle(200);
@@ -629,7 +629,7 @@ async function measureOnce(traceFile) {
 // baseline.json holds the "after, 1000 people" column of README.md. Each interaction is
 // held to the baseline whose key its name starts with, the longest such key: every
 // search keystroke to "search-type", every sort mode to "sort", and so on. An interaction
-// with no baseline (the year switch, the edge steps) is held to the DOM budget only.
+// with no baseline (a find of a year, the edge steps) is held to the DOM budget only.
 const baseline = JSON.parse(
   readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json"), "utf8"),
 );
@@ -662,8 +662,8 @@ const EXPECTED = [
   "edge-step-earlier",
   "region-filter-on",
   "region-filter-off",
-  "year-switch-prev",
-  "year-switch-next",
+  "find-date-prev-year",
+  "find-date-next-year",
 ];
 const budgetOf = (name) =>
   Object.keys(baseline.longestBlockMs)

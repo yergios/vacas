@@ -315,13 +315,18 @@ async function press(key) {
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", key, ...codes });
 }
 
-/** Presses Ctrl and a letter where the focus is, as the keyboard would. */
-async function pressCtrl(letter) {
+/** The modifiers a key event names besides Ctrl, as DevTools numbers them. */
+const ALT = 1;
+const SHIFT = 8;
+
+/** Presses Ctrl and a letter where the focus is, as the keyboard would, with Alt or Shift too
+ * when `modifiers` says so; Shift makes the key upper case. */
+async function pressCtrl(letter, modifiers = 0) {
   const codes = {
-    key: letter,
+    key: modifiers & SHIFT ? letter.toUpperCase() : letter,
     code: `Key${letter.toUpperCase()}`,
     windowsVirtualKeyCode: letter.toUpperCase().charCodeAt(0),
-    modifiers: 2,
+    modifiers: 2 | modifiers,
   };
   await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...codes });
   await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...codes });
@@ -1683,7 +1688,7 @@ test(
 );
 
 test(
-  "[UI-16] Ctrl+K focuses the search box on the calendar, the People page and the Audit log, and not while a dialog is open",
+  "[UI-16] Ctrl+K focuses the search box on the calendar, the People page and the Audit log, with Caps Lock but not with Shift or Alt, and not while a dialog is open",
   flow(async () => {
     const focused = `document.activeElement?.id`;
     for (const searchPage of searchPages) {
@@ -1691,6 +1696,24 @@ test(
       await page.evaluate(`document.activeElement?.blur()`);
       await pressCtrl("k");
       assert.equal(await page.evaluate(focused), searchPage.search, `Ctrl+K on ${searchPage.what}`);
+    }
+
+    // Caps Lock makes the key upper case and is still the shortcut; Shift or Alt held is
+    // another, left to the browser: Firefox's web console is Ctrl+Shift+K (docs/decisions/0044).
+    await openCalendar();
+    await page.evaluate(`window.addEventListener("keydown", (e) => (window.e2eKeyTaken = e.defaultPrevented))`);
+    for (const [what, letter, modifiers, taken] of [
+      ["Ctrl+K with Caps Lock", "K", 0, true],
+      ["Ctrl+Shift+K", "k", SHIFT, false],
+      ["Ctrl+Alt+K", "k", ALT, false],
+    ]) {
+      await page.evaluate(`document.activeElement?.blur()`);
+      await pressCtrl(letter, modifiers);
+      assert.deepEqual(
+        { focused: await page.evaluate(focused), taken: await page.evaluate(`window.e2eKeyTaken`) },
+        { focused: taken ? "personSearch" : "", taken },
+        what,
+      );
     }
 
     // An open floating panel goes with the focus, rather than float on over the page: the
@@ -2360,7 +2383,7 @@ test(
 // Ctrl+G (⌘G on a Mac) reaches Find date from anywhere on the page, as Ctrl+K reaches the
 // search box, and not while a dialog is open (docs/decisions/0042).
 test(
-  "[UI-25] Ctrl+G focuses Find date from the grid with its text selected, closing an open panel first, and not while a dialog is open",
+  "[UI-25] Ctrl+G focuses Find date from the grid with its text selected, with Caps Lock but not with Shift or Alt, closing an open panel first, and not while a dialog is open",
   flow(async () => {
     await openCalendar();
     await typeDate("2027/3");
@@ -2374,6 +2397,7 @@ test(
       const r = document.querySelector(".calendar-name").getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     })()`);
+    // "G" without Shift is Caps Lock, which is still the shortcut.
     for (const letter of ["g", "G"]) {
       await page.clickAt(name.x, name.y);
       assert.equal(await page.evaluate(`document.activeElement === ${findField}`), false, "Find date focused before the shortcut");
@@ -2381,6 +2405,20 @@ test(
       assert.deepEqual(await page.evaluate(focused), { focused: true, selection: [0, 6] }, `Ctrl+${letter} from the grid`);
       assert.equal(await page.evaluate(`window.e2eKeyTaken`), true, `the browser's own Ctrl+${letter}`);
       await page.evaluate(`document.activeElement.blur()`);
+    }
+    // Shift or Alt held is another shortcut, left to the browser: Ctrl+Shift+G is its find
+    // previous (docs/decisions/0044).
+    for (const [what, modifiers] of [
+      ["Ctrl+Shift+G", SHIFT],
+      ["Ctrl+Alt+G", ALT],
+    ]) {
+      await page.clickAt(name.x, name.y);
+      await pressCtrl("g", modifiers);
+      assert.deepEqual(
+        { focused: (await page.evaluate(focused)).focused, taken: await page.evaluate(`window.e2eKeyTaken`) },
+        { focused: false, taken: false },
+        what,
+      );
     }
 
     // An open panel goes, rather than float on with its focus gone.

@@ -15,11 +15,13 @@ export function shortcutLabel(letter: string): string {
 
 /** Whether a key down is Ctrl or ⌘ with `letter`, to be taken from the browser. */
 export function isPageShortcut(event: KeyboardEvent, letter: string): boolean {
-  // Lower-cased because Caps Lock (or Shift) makes it upper case, and bailing on that would
-  // leave the browser's own shortcut to take it instead. Alt held is another character on
-  // many layouts, and another shortcut.
-  if (event.key.toLowerCase() !== letter || !(event.ctrlKey || event.metaKey) || event.altKey)
-    return false;
+  // Lower-cased because Caps Lock makes it upper case, and bailing on that would leave the
+  // browser's own shortcut to take it instead. Shift held is the browser's other shortcut on
+  // that letter, find previous on G and Firefox's web console on K, and is left to it
+  // (docs/decisions/0044); Alt held is another character on many layouts, and another
+  // shortcut.
+  if (event.key.toLowerCase() !== letter || !(event.ctrlKey || event.metaKey)) return false;
+  if (event.shiftKey || event.altKey) return false;
   // A dialog owns the keyboard while it's up. Yanking the focus out of a half-filled form, to
   // a field the user can't even see behind it, is worse than the shortcut simply not firing.
   // Asked of the page rather than of a prop, so a dialog a page adds later cannot be forgotten

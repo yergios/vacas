@@ -966,8 +966,9 @@ async function stepPeriod(direction: 1 | -1) {
 
 // Where the view goes when the period changes, said by HomeView just before it changes it:
 // "keep" the days in view where they were on screen, the scroll moving by the days the
-// period's start moved (an edge step, UI-23, which then scrolls on: stepPeriod); "start", its first day at the left edge of the
-// day area (a year picked, UI-25); "today", today's column in the middle (Find today, UI-21).
+// period's start moved (an edge step, UI-23, which then scrolls on: stepPeriod); "start", its
+// first day at the left edge of the day area (a year picked, UI-25); "today", today's column
+// in the middle (Find today, UI-21).
 let nextPlace: PeriodPlace = "keep";
 // The scroll position the new period is rendered for, between the two watchers below.
 let periodLeft: number | null = null;

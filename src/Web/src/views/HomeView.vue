@@ -192,9 +192,10 @@
       </div>
 
       <!-- One fixed width for the pair, wide enough for either label in either face, so
-           neither moves the other when the web font arrives (docs/decisions/0035). The year control before them,
-           where to go rather than what to filter (docs/decisions/0039): its year is a fixed
-           width of tabular digits, so it moves nothing either. -->
+           neither moves the other when the web font arrives (docs/decisions/0035). The year
+           control before them, where to go rather than what to filter
+           (docs/decisions/0039): its year is a fixed width of tabular digits, so it moves
+           nothing either. -->
       <div class="flex items-center gap-2">
         <YearPicker :model-value="viewYear" @update:model-value="goToYear">
           <span class="w-12 text-center text-sm font-semibold tabular-nums">{{ viewYear }}</span>

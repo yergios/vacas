@@ -394,9 +394,11 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **UI-17** "Find me", beside "Find today", must clear the calendar's search box and region
   filter, keep the sort and the period, and scroll the grid so the member's own row is in view.
   It must then pulse the row twice, at most three times a second, and not under reduced
-  motion. Without a profile it must be disabled, saying why
+  motion. Only a press pulses it: a pulse cut short by the row going must not play again when
+  the row is back. Without a profile it must be disabled, saying why
   ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md),
-  [0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md)). `[test]`
+  [0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md),
+  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
 - **UI-18** Below a 1366 px window, the calendar's search box, Sort and Filter must shrink to
   their icons, keeping the toolbar on one row while it fits. Each must take its full width
   back while it has the focus or its panel is open, and the search box also while it holds
@@ -413,12 +415,14 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **UI-21** "Find today" must show the period around today (UI-22) with today's column in
   view. Once that column is in view, and the period has loaded if it had to, it must pulse
   today's column, header and body, twice, at most three times a second, and not under reduced
-  motion; each press starts the pulse again. A change of period, by it, by the year control
-  (UI-25) or by an edge button (UI-23), must leave the grid's vertical position where it was
-  once the period has loaded
+  motion; each press starts the pulse again, and nothing else does: any other change of
+  period ends a pulse running and drops one waiting on a load. A change of period, by it, by
+  the year control (UI-25) or by an edge button (UI-23), must leave the grid's vertical
+  position where it was once the period has loaded
   ([0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md),
   [0039](docs/decisions/0039-a-period-around-today.md),
-  [0041](docs/decisions/0041-arrows-year-control-find-today.md)). `[test]`
+  [0041](docs/decisions/0041-arrows-year-control-find-today.md),
+  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
 - **UI-22** The calendar must open, on every visit, on the period around today: from the 1st
   of the month three months before today's month to the last day of the twelfth month after
   it. Its absences and holidays are cached per calendar quarter, and the quarters missing
@@ -444,9 +448,11 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   until it is released or the period's end is reached, and the click that ends a hold must do
   nothing. The second click of a double click must scroll smoothly to that end of the period
   and never move the period: at an end the first click moves it (UI-23), and the second goes
-  on to the new end
+  on to the new end. A click right after a hold is no double click: it must do what a single
+  click does
   ([0039](docs/decisions/0039-a-period-around-today.md),
-  [0041](docs/decisions/0041-arrows-year-control-find-today.md)). `[test]`
+  [0041](docs/decisions/0041-arrows-year-control-find-today.md),
+  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
 
 ## OBS: Telemetry
 

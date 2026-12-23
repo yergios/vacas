@@ -5,6 +5,15 @@
   stays under the grid until [0019](0019-find-date-and-the-year-in-the-grid.md) replaces it
   with "Find date" ([0042](../decisions/0042-find-date-and-the-year-in-the-grid.md)), and
   UI-25 is not amended here.
+- Amended after its review (2026-12-23): a pulse plays only on a press. Any change of period
+  but Find today's ends today's pulse and drops one waiting on a load, and Find me's ends
+  when its row goes, so neither plays again, unasked, once today or the row is back. A click
+  right after a hold pages as a single click does, never as the second of a double click
+  ([0043](../decisions/0043-after-the-review-of-change-spec-0018.md)). Tests now hold what
+  the review broke unnoticed: a click from the keyboard in the middle of the period paging,
+  the pulses' repeat count, another change of period dropping a Find today that waits on a
+  load, the double click's and the edge step's scrolls being smooth, and a double click at
+  the left end.
 - Date: 2026-12-23
 - Requirements added or changed: UI-17 (beside "Find today"), UI-21 ("Find today", and its
   pulse), UI-23 (an edge step scrolls on, as a click of the arrow does), UI-26 (the grid's

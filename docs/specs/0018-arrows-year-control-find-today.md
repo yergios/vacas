@@ -1,19 +1,22 @@
 # 0018. The grid's arrows, the year control in the toolbar, and "Find today"
 
 - Status: Pending
+- Amended before step C was built (2026-12-23): step C is withdrawn. The year control
+  stays under the grid until [0019](0019-find-date-and-the-year-in-the-grid.md) replaces it
+  with "Find date" ([0042](../decisions/0042-find-date-and-the-year-in-the-grid.md)), and
+  UI-25 is not amended here.
 - Date: 2026-12-23
 - Requirements added or changed: UI-17 (beside "Find today"), UI-21 ("Find today", and its
-  pulse), UI-23 (an edge step scrolls on, as a click of the arrow does), UI-25 (the year
-  control in the toolbar, after Filter), UI-26 (the grid's arrows: a page, a hold, and a
-  double click to the end). See [SPEC.md](../../SPEC.md).
+  pulse), UI-23 (an edge step scrolls on, as a click of the arrow does), UI-26 (the grid's
+  arrows: a page, a hold, and a double click to the end). See [SPEC.md](../../SPEC.md).
 - Decisions: [0041](../decisions/0041-arrows-year-control-find-today.md)
 
 ## Goal
 
 A double click on either of the grid's arrows goes to that end of the period. Moving the
 period at an end loads the next three months and scrolls on into them, as a click of the
-arrow would. The year control moves to the toolbar, after Filter. "Go to today" becomes
-"Find today", and pulses today's column as "Find me" pulses the member's row.
+arrow would. "Go to today" becomes "Find today", and pulses today's column as "Find me"
+pulses the member's row.
 
 ## Non-goals
 
@@ -47,7 +50,9 @@ arrow would. The year control moves to the toolbar, after Filter. "Go to today" 
   view are about a page later than before the step, and the step read only the quarter it
   added; the same to the left. The focus flow is unchanged.
 
-### C. The year control in the toolbar (`HomeView.vue`, UI-25, UI-18)
+### C. The year control in the toolbar (`HomeView.vue`, UI-25, UI-18): withdrawn
+
+Withdrawn before it was built; see the amendment above. Kept as it was written:
 
 - The year control leaves the row under the grid for the toolbar, immediately after Filter.
   It does not shrink to an icon below 1366 px; the toolbar keeps to one row where it did
@@ -72,7 +77,7 @@ arrow would. The year control moves to the toolbar, after Filter. "Go to today" 
 
 ### E. Documentation
 
-- `SPEC.md`: UI-17, UI-21, UI-23 and UI-25 amended; UI-26 added.
+- `SPEC.md`: UI-17, UI-21 and UI-23 amended; UI-26 added.
 - `docs/user-guide.md`, `CHANGELOG.md` (Unreleased), `tools/perf/README.md` if it names the
   year control's place.
 
@@ -81,7 +86,7 @@ arrow would. The year control moves to the toolbar, after Filter. "Go to today" 
 1. This spec and 0041, with `SPEC.md`'s pending list naming 0018.
 2. A: its flow seen to fail, then the change.
 3. B: its flow changed and seen to fail, then the change.
-4. C: its flow changed and seen to fail, then the change.
+4. C: withdrawn.
 5. D: its flow changed and seen to fail, then the change.
 6. E. This commit also marks this spec Done.
 

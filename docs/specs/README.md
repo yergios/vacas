@@ -31,3 +31,4 @@ verified. It is written before the code and is what a build session works from.
 | [0016](0016-no-absences-on-weekends.md) | No absences on weekends | Done |
 | [0017](0017-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | Done |
 | [0018](0018-arrows-year-control-find-today.md) | The grid's arrows, the year control in the toolbar, and "Find today" | Pending |
+| [0019](0019-find-date-and-the-year-in-the-grid.md) | "Find date", the year in the grid's corner, and each month's year on hover | Pending |

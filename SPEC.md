@@ -556,4 +556,5 @@ fails when a listed requirement gains a reference, so that list only shrinks.
 3. A decision with alternatives worth remembering also gets a decision record.
 
 Pending change specs, to be built in this order:
-[0018](docs/specs/0018-arrows-year-control-find-today.md).
+[0018](docs/specs/0018-arrows-year-control-find-today.md), then
+[0019](docs/specs/0019-find-date-and-the-year-in-the-grid.md).

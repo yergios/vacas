@@ -391,7 +391,7 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   alike on all three, which Ctrl+K (⌘K on a Mac) focuses from anywhere on the page and
   shows while the box is empty, except while a dialog is open
   ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md)). `[test]`
-- **UI-17** "Find me", beside "Go to today", must clear the calendar's search box and region
+- **UI-17** "Find me", beside "Find today", must clear the calendar's search box and region
   filter, keep the sort and the period, and scroll the grid so the member's own row is in view.
   It must then pulse the row twice, at most three times a second, and not under reduced
   motion. Without a profile it must be disabled, saying why
@@ -410,11 +410,15 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   right edge, from the header to the footer, with the section's content inside the page's
   padding
   ([0035](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)). `[test]`
-- **UI-21** "Go to today" must show the period around today (UI-22) with today's column in
-  view. A change of period, by it, by the year control (UI-25) or by an edge button (UI-23),
-  must leave the grid's vertical position where it was once the period has loaded
+- **UI-21** "Find today" must show the period around today (UI-22) with today's column in
+  view. Once that column is in view, and the period has loaded if it had to, it must pulse
+  today's column, header and body, twice, at most three times a second, and not under reduced
+  motion; each press starts the pulse again. A change of period, by it, by the year control
+  (UI-25) or by an edge button (UI-23), must leave the grid's vertical position where it was
+  once the period has loaded
   ([0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md),
-  [0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
+  [0039](docs/decisions/0039-a-period-around-today.md),
+  [0041](docs/decisions/0041-arrows-year-control-find-today.md)). `[test]`
 - **UI-22** The calendar must open, on every visit, on the period around today: from the 1st
   of the month three months before today's month to the last day of the twelfth month after
   it. Its absences and holidays are cached per calendar quarter, and the quarters missing
@@ -429,7 +433,7 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **UI-24** A month's label in the grid's header must name its year on each January and on
   the period's first month, and on no other
   ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
-- **UI-25** The year control, beside "Go to today", must show the year of the day at the
+- **UI-25** The year control, beside "Find today", must show the year of the day at the
   center of the grid's day area in view, following the scroll. Its previous and next must
   move the period to one as long that starts on 1 January of the year before or after the
   one shown, with that day at the left edge of the day area. The year is no filter: the

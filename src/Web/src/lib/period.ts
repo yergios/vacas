@@ -25,7 +25,7 @@ export interface Quarter {
 
 /** Where the calendar's view goes when its period changes: the days in view kept where they
  * are on screen (an edge step), the period's first day at the left (a year picked), or
- * today's column in the middle (Go to today). */
+ * today's column in the middle (Find today). */
 export type PeriodPlace = "keep" | "start" | "today";
 
 /** A from..to read from the API, both ends included. */

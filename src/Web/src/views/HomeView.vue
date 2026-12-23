@@ -191,8 +191,8 @@
         </div>
       </div>
 
-      <!-- One fixed width for the pair, as wide as "Go to today" needs, so neither moves the
-           other when the web font arrives (docs/decisions/0035). The year control before them,
+      <!-- One fixed width for the pair, wide enough for either label in either face, so
+           neither moves the other when the web font arrives (docs/decisions/0035). The year control before them,
            where to go rather than what to filter (docs/decisions/0039): its year is a fixed
            width of tabular digits, so it moves nothing either. -->
       <div class="flex items-center gap-2">
@@ -209,7 +209,7 @@
             Find me
           </button>
         </span>
-        <button type="button" class="btn w-30" @click="goToToday">Go to today</button>
+        <button type="button" class="btn w-30" @click="findToday">Find today</button>
       </div>
     </div>
 
@@ -574,8 +574,11 @@ function onToolbarWidth(event: MediaQueryListEvent) {
 narrowToolbar.addEventListener("change", onToolbarWidth);
 onUnmounted(() => narrowToolbar.removeEventListener("change", onToolbarWidth));
 
-function goToToday() {
+// Shows where today is, as Find me shows where you are: the period around today with today's
+// column in view, which then pulses (docs/decisions/0041).
+function findToday() {
   setPeriod(periodAround(today()), "today");
+  calendarGridRef.value?.pulseToday();
 }
 
 // A period as long as today's from 1 January of the year, that day at the left edge: the

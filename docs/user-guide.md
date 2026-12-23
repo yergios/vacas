@@ -28,7 +28,7 @@ On a window narrower than 1366 px the search box, **Sort** and **Filter** shrink
 
 Your own row is marked by a bar down the left of your name and a red **You** tag after it.
 
-Under the grid, the year shows which year the middle of what you see is in, and changes as you scroll; its arrows move the calendar to start on 1 January of the year before or after. **Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and the period you are looking at, scrolls to you, and pulses your row twice, unless your system asks for reduced motion. **Go to today** brings back the period around today with today's column in view, and leaves the rows where they were.
+Under the grid, the year shows which year the middle of what you see is in, and changes as you scroll; its arrows move the calendar to start on 1 January of the year before or after. **Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and the period you are looking at, scrolls to you, and pulses your row twice, unless your system asks for reduced motion. **Find today** brings back the period around today with today's column in view, leaves the rows where they were, and pulses today's column twice, unless your system asks for reduced motion.
 
 **Off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.
 

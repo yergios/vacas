@@ -1554,15 +1554,15 @@ test(
  * the grid's first scroll button, the legend's row and the footer's first line. */
 const pageEdges = `(() => {
   const left = (e) => e.getBoundingClientRect().left;
-  const goToToday = [...document.querySelectorAll("main button")]
-    .find((b) => b.textContent.trim() === "Go to today");
+  const findToday = [...document.querySelectorAll("main button")]
+    .find((b) => b.textContent.trim() === "Find today");
   return {
     header: left(document.querySelector("header > div > a")),
     toolbar: left(document.querySelector("#personSearch")),
     scrollButton: left(document.querySelector('button[aria-label="Scroll left"]')),
-    // The row the legend shares with Find me and Go to today, which sit in a group of
+    // The row the legend shares with Find me and Find today, which sit in a group of
     // their own at its right.
-    legend: left(goToToday.parentElement.parentElement),
+    legend: left(findToday.parentElement.parentElement),
     footer: left(document.querySelector("footer > div > :first-child")),
   };
 })()`;
@@ -1722,7 +1722,7 @@ test(
 );
 
 test(
-  "[UI-17] Find me is as wide as Go to today, clears the search and the region filter, keeps the sort and the period, brings your own row into view and pulses it twice, also when pressed while the period loads",
+  "[UI-17] Find me is as wide as Find today, clears the search and the region filter, keeps the sort and the period, brings your own row into view and pulses it twice, also when pressed while the period loads",
   flow(async () => {
     // Enough people before "E2E Member" by name to put that row well below the grid's
     // first screen, sorted by name and filtered to a region nobody is in, both kept by the
@@ -1747,10 +1747,10 @@ test(
       await page.waitFor(`${filterLabel} === "Filter: 1 region"`, { what: "the region filter" });
       // One fixed width for the pair, so neither moves the other when the web font arrives
       // (docs/decisions/0035).
-      const widths = await page.evaluate(`["Find me", "Go to today"].map((name) =>
+      const widths = await page.evaluate(`["Find me", "Find today"].map((name) =>
         [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === name)
           .getBoundingClientRect().width)`);
-      assert.equal(widths[0], widths[1], `Find me ${widths[0]} px wide, Go to today ${widths[1]} px`);
+      assert.equal(widths[0], widths[1], `Find me ${widths[0]} px wide, Find today ${widths[1]} px`);
       // Another period than today's, which Find me is to keep.
       await page.click('[data-perf="year-next"]');
       await page.waitFor(`document.querySelector("[role=grid]").scrollLeft === 0`, { what: "the next year" });
@@ -1893,13 +1893,13 @@ function yearPeriodDays(year) {
   return Math.round((new Date(year, 16, 1, 12) - new Date(year, 0, 1, 12)) / 86_400_000);
 }
 
-// The year is a place to go, beside "Go to today", not a filter: it shows the year at the
+// The year is a place to go, beside "Find today", not a filter: it shows the year at the
 // center of the view, and moves the period to 1 January of the year before or after. A change
-// of period, by it, by "Go to today" or by an edge button (UI-23), keeps the grid's vertical
+// of period, by it, by "Find today" or by an edge button (UI-23), keeps the grid's vertical
 // position, across the skeleton a period with nothing cached shows (docs/decisions/0036,
 // docs/decisions/0039).
 test(
-  "[UI-25] [UI-21] the year control shows the year at the center of the view and moves the period to 1 January of the year before or after, and Go to today brings back today's period with today in view, the grid's vertical position kept",
+  "[UI-25] [UI-21] the year control shows the year at the center of the view and moves the period to 1 January of the year before or after, and Find today brings back today's period with today in view, the grid's vertical position kept",
   flow(async () => {
     const created = await addFillers(60, "place");
     try {
@@ -1954,16 +1954,16 @@ test(
         assert.equal(shown.top, top, `the grid's vertical position after ${hook}`);
       }
 
-      // Go to today, with nothing of today's period cached, so it loads behind a skeleton.
+      // Find today, with nothing of today's period cached, so it loads behind a skeleton.
       await page.evaluate(`Object.keys(localStorage)
         .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)}))
         .forEach((k) => localStorage.removeItem(k))`);
-      await page.click("main button", { text: "Go to today" });
+      await page.click("main button", { text: "Find today" });
       await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && document.querySelector(".calendar-mine")`, {
         what: "today's period loaded",
       });
       await page.frames(2);
-      assert.equal(await page.evaluate(`${grid}.scrollTop`), top, "the grid's vertical position after Go to today");
+      assert.equal(await page.evaluate(`${grid}.scrollTop`), top, "the grid's vertical position after Find today");
       assert.ok(
         await page.evaluate(`(() => {
           const g = ${grid}.getBoundingClientRect();
@@ -1975,6 +1975,99 @@ test(
       );
     } finally {
       for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
+/** Find today's pulse as it is running: each element of it, in the grid's header or its body,
+ * with how many times its opacity peaks and how many peaks that is a second. Read paused, so
+ * the one-second animation cannot end first. */
+const todayPulse = `[...document.querySelectorAll(".calendar-today-pulse")].map((el) => {
+  const [animation] = el.getAnimations();
+  const part = el.closest(".calendar-body") ? "body" : el.closest("[role=grid] [role=row]") ? "header" : "elsewhere";
+  if (!animation) return { part, peaks: 0, perSecond: 0, mark: el.dataset.e2e ?? null };
+  const opacities = animation.effect.getKeyframes().map((k) => Number(k.opacity));
+  const peaks = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
+  return { part, peaks, perSecond: peaks / (animation.effect.getTiming().duration / 1000), mark: el.dataset.e2e ?? null };
+})`;
+
+// Find today pulses today's column, header and body, as Find me pulses a row: twice in one
+// second, once today's column is in view and the period has loaded, again on each press, and
+// not under reduced motion (docs/decisions/0036, docs/decisions/0041).
+test(
+  "[UI-21] Find today pulses today's column, header and body, twice in a second once the period has loaded, again on each press, and not under reduced motion",
+  flow(async () => {
+    await openCalendar();
+    const grid = `document.querySelector("[role=grid]")`;
+    await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
+    const year = Number((await page.evaluate(yearsShown)).control);
+    // The year before's period shares no quarter with today's, so with the cache emptied,
+    // today's period loads from the network, behind the skeleton.
+    await page.click('[data-perf="year-previous"]');
+    await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${yearPeriodDays(year - 1) + 1}" && document.querySelector(".calendar-mine")`, {
+      what: `the period from 1 January ${year - 1}`,
+    });
+    await page.evaluate(`Object.keys(localStorage)
+      .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)}))
+      .forEach((k) => localStorage.removeItem(k))`);
+    const [y, quarter] = periodQuarters()[0].split("-Q").map(Number);
+    const firstRange = `${y}-${String((quarter - 1) * 3 + 1).padStart(2, "0")}-01`;
+    const expected = [
+      { part: "header", peaks: 2, perSecond: 2, mark: null },
+      { part: "body", peaks: 2, perSecond: 2, mark: null },
+    ];
+
+    await page.send("Animation.enable");
+    await page.send("Animation.setPlaybackRate", { playbackRate: 0 });
+    try {
+      // No pulse while the period loads: today's period's first range held in the network.
+      await page.send("Fetch.enable", { patterns: [{ urlPattern: `*/api/absences?from=${firstRange}*` }] });
+      try {
+        const paused = page.once("Fetch.requestPaused", { what: "the request for today's period's first quarters to pause" });
+        await page.click("main button", { text: "Find today" });
+        const { requestId } = await paused;
+        await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && !document.querySelector(".calendar-mine")`, {
+          what: "today's period loading",
+        });
+        await page.frames(2);
+        assert.deepEqual(await page.evaluate(todayPulse), [], "the pulse while today's period loads");
+        await page.send("Fetch.continueRequest", { requestId });
+      } finally {
+        await page.send("Fetch.disable");
+      }
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "today's period loaded" });
+      await page.waitFor(`document.querySelector(".calendar-today-pulse")`, { what: "the pulse once today's period has loaded" });
+      // Twice in one second, under the three flashes a second WCAG 2.3.1 allows.
+      assert.deepEqual(await page.evaluate(todayPulse), expected, "the pulse once today's period has loaded");
+      assert.ok(
+        await page.evaluate(`(() => {
+          const g = ${grid}.getBoundingClientRect();
+          const today = [...document.querySelectorAll("[role=grid] .border-today")]
+            .find((e) => !e.closest(".calendar-names")).getBoundingClientRect();
+          return today.left >= g.left && today.right <= g.right;
+        })()`),
+        "today's column is not in view",
+      );
+
+      // Pressed again, in today's period, it starts again: a new pulse, not the one running.
+      await page.evaluate(`document.querySelectorAll(".calendar-today-pulse").forEach((el) => (el.dataset.e2e = "first"))`);
+      await page.click("main button", { text: "Find today" });
+      await page.waitFor(`[...document.querySelectorAll(".calendar-today-pulse")].some((el) => !el.dataset.e2e)`, { what: "the pulse started again" });
+      assert.deepEqual(await page.evaluate(todayPulse), expected, "the pulse pressed again");
+    } finally {
+      await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
+    }
+    // Once it has run it is gone.
+    await page.waitFor(`!document.querySelector(".calendar-today-pulse")`, { what: "the pulse gone once run" });
+
+    // Under reduced motion it is not started.
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    try {
+      await page.click("main button", { text: "Find today" });
+      await page.frames(3);
+      assert.deepEqual(await page.evaluate(todayPulse), [], "the pulse under reduced motion");
+    } finally {
+      await page.send("Emulation.setEmulatedMedia", { features: [] });
     }
   }),
 );
@@ -2313,7 +2406,7 @@ test(
 // A period's read answered after the period has changed again is dropped: drawn, it would
 // show the absences of a period no longer on screen (docs/decisions/0039).
 test(
-  "[UI-21] [UI-25] a year's read answered after Go to today changes nothing of today's period",
+  "[UI-21] [UI-25] a year's read answered after Find today changes nothing of today's period",
   flow(async () => {
     // In today's period, months after the period of the year before ends in April.
     const today = new Date();
@@ -2345,7 +2438,7 @@ test(
         what: `the period from 1 January ${year - 1}`,
       });
       await until(() => held !== null, "the year's read held");
-      await page.click("main button", { text: "Go to today" });
+      await page.click("main button", { text: "Find today" });
       await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && ${drawn}`, {
         what: "today's period back, with your absence",
       });
@@ -2780,7 +2873,7 @@ test(
 
     // Twelve regions, kept by the browser as a choice in the panel is. The panel holds the
     // regions alone, and another year moves the period without naming itself on Filter: the
-    // year is a place to go beside "Go to today", not a filter (docs/decisions/0039).
+    // year is a place to go beside "Find today", not a filter (docs/decisions/0039).
     const filterKey = `${STORAGE_PREFIX}teamRegionFilter`;
     const regions = Array.from({ length: 12 }, (_, i) => `R${i}`);
     await page.evaluate(`localStorage.setItem(${JSON.stringify(filterKey)}, ${JSON.stringify(JSON.stringify(regions))})`);

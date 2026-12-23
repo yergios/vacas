@@ -129,6 +129,19 @@
               height: `${DAY_H}px`,
             }"
           />
+          <!-- Find today's pulse, header half, keyed like Find me's (see todayPulse). -->
+          <div
+            v-if="todayIdx >= 0 && todayPulse > 0"
+            :key="todayPulse"
+            class="calendar-hover calendar-today-pulse absolute pointer-events-none"
+            :style="{
+              left: dayAreaCss(dayX(todayIdx)),
+              top: `${MONTH_H}px`,
+              width: `${COL_W}px`,
+              height: `${DAY_H}px`,
+            }"
+            @animationend="todayPulse = 0"
+          />
         </div>
 
         <div class="calendar-body relative" :style="{ height: `${bodyHeight}px` }">
@@ -255,6 +268,14 @@
             v-if="todayIdx >= 0"
             class="absolute top-0 bottom-0 border-l-2 border-r-2 border-b-2 border-today pointer-events-none"
             :style="{ left: dayAreaCss(dayX(todayIdx)), width: `${COL_W}px` }"
+          />
+          <!-- Find today's pulse, body half: under the name column, as the hover's column is. -->
+          <div
+            v-if="todayIdx >= 0 && todayPulse > 0"
+            :key="todayPulse"
+            class="calendar-hover calendar-today-pulse absolute top-0 bottom-0 pointer-events-none"
+            :style="{ left: dayAreaCss(dayX(todayIdx)), width: `${COL_W}px` }"
+            @animationend="todayPulse = 0"
           />
           <div
             ref="hoverColRef"
@@ -760,8 +781,28 @@ async function scrollToMine(): Promise<boolean> {
   return true;
 }
 
+// The key of Find today's pulse, raised by each press and 0 once the pulse has run, as Find
+// me's is (minePulse): each press starts it again, and nothing else does.
+const todayPulse = ref(0);
+// A Find today pressed while the period it asked for loads, waiting for the period's rows.
+let todayPulsePending = false;
+
+/** Pulses today's column, header and body, once today's period is drawn with today in view
+ * (docs/decisions/0041). Called by Find today just after it asks for that period, so the
+ * render and the scroll to today come first. Not under reduced motion, as Find me's pulse
+ * (docs/decisions/0036). */
+async function pulseToday() {
+  await nextTick();
+  // Pulsed behind the skeleton it would be over no rows at all, and done before they are.
+  if (props.loading) {
+    todayPulsePending = true;
+    return;
+  }
+  if (todayIdx.value >= 0 && !reducedMotion.matches) todayPulse.value++;
+}
+
 // The vertical position from before a period's load. The skeleton is a screen of rows tall,
-// which clamps the scroll to the top, so without this "Go to today" from another period, a
+// which clamps the scroll to the top, so without this "Find today" from another period, a
 // year picked in the year control or an edge step would show the top of the team rather
 // than the rows that were on screen (docs/decisions/0036, docs/decisions/0039).
 let topBeforeLoad: number | null = null;
@@ -776,6 +817,11 @@ watch(
     if (loading) {
       if (topBeforeLoad === null) topBeforeLoad = containerRef.value?.scrollTop ?? null;
       return;
+    }
+    // A Find today pressed during the load pulses once the rows are there.
+    if (todayPulsePending) {
+      todayPulsePending = false;
+      pulseToday();
     }
     // A Find me pressed during the load asked for a row of its own, unless the row is not
     // there to scroll to, when the position is put back as for any other load.
@@ -801,7 +847,7 @@ async function scrollToStart() {
   if (containerRef.value) containerRef.value.scrollLeft = 0;
 }
 
-defineExpose({ scrollToToday, scrollToMine, scrollToStart, placeNextPeriod });
+defineExpose({ scrollToToday, scrollToMine, scrollToStart, placeNextPeriod, pulseToday });
 
 // Lets the arrow buttons stand in for the horizontal scrollbar, which a period's worth of
 // day columns pushes to the very bottom of the page - out of the way of the grid itself,
@@ -913,7 +959,7 @@ async function stepPeriod(direction: 1 | -1) {
 // Where the view goes when the period changes, said by HomeView just before it changes it:
 // "keep" the days in view where they were on screen, the scroll moving by the days the
 // period's start moved (an edge step, UI-23, which then scrolls on: stepPeriod); "start", its first day at the left edge of the
-// day area (a year picked, UI-25); "today", today's column in the middle (Go to today, UI-21).
+// day area (a year picked, UI-25); "today", today's column in the middle (Find today, UI-21).
 let nextPlace: PeriodPlace = "keep";
 // The scroll position the new period is rendered for, between the two watchers below.
 let periodLeft: number | null = null;
@@ -921,6 +967,8 @@ let periodLeft: number | null = null;
 /** Where the view goes for the next change of period (see nextPlace). */
 function placeNextPeriod(place: PeriodPlace) {
   nextPlace = place;
+  // Any other change of period than Find today's leaves today's pulse unasked for.
+  if (place !== "today") todayPulsePending = false;
 }
 
 // A change of period renders once (docs/decisions/0040): the scroll position it goes to is
@@ -1086,7 +1134,7 @@ const renderedDays = computed(() => {
 
 // The year the year control shows: that of the day at the center of the day area in view
 // (UI-25). Emitted only when it changes, which a scroll seldom does. Not the year last
-// picked: a period spans two years, and after Go to today or an edge step the pick no
+// picked: a period spans two years, and after Find today or an edge step the pick no
 // longer describes the view (docs/decisions/0039).
 let viewYear = Number.NaN;
 
@@ -1450,11 +1498,12 @@ function emptyCellTitle(canAdd: boolean, holidayTitle: string): string {
   background: color-mix(in srgb, var(--color-ink) 4%, transparent);
 }
 
-/* Find me's pulse (docs/decisions/0036): the hover's tint fading in and out twice in one
-   second, under the three flashes a second WCAG 2.3.1 allows, and on a row too small a share
-   of the screen to count as a flash at all. Removed when it ends; never started under
-   reduced motion (scrollToMine). */
-.calendar-mine-pulse {
+/* Find me's pulse (docs/decisions/0036), and Find today's (docs/decisions/0041): the hover's
+   tint fading in and out twice in one second, under the three flashes a second WCAG 2.3.1
+   allows, and on a row or a column too small a share of the screen to count as a flash at
+   all. Removed when it ends; never started under reduced motion (scrollToMine, pulseToday). */
+.calendar-mine-pulse,
+.calendar-today-pulse {
   opacity: 0;
   animation: calendar-mine-pulse 1s ease-in-out;
 }

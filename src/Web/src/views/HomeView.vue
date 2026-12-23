@@ -316,9 +316,7 @@ const period = ref<Period>(periodAround(today()));
 function setPeriod(next: Period, place: PeriodPlace = "keep") {
   const grid = calendarGridRef.value;
   if (next.from === period.value.from && next.to === period.value.to) {
-    if (place === "today") grid?.scrollToToday();
-    else if (place === "start") grid?.scrollToStart();
-    else if (place !== "keep") grid?.scrollToDay(place);
+    if (place !== "keep") grid?.scrollToDay(place);
     return;
   }
   grid?.placeNextPeriod(place);
@@ -579,21 +577,22 @@ function onToolbarWidth(event: MediaQueryListEvent) {
 narrowToolbar.addEventListener("change", onToolbarWidth);
 onUnmounted(() => narrowToolbar.removeEventListener("change", onToolbarWidth));
 
-// Shows where today is, as Find me shows where you are: the period around today with today's
-// column in view, which then pulses (docs/decisions/0041).
+// Shows where today is, as Find me shows where you are: a find of today, the period around it
+// with today's column in the middle, which then pulses (docs/decisions/0041,
+// docs/decisions/0042).
 function findToday() {
-  setPeriod(periodAround(today()), "today");
-  calendarGridRef.value?.pulseToday();
+  findDate({ kind: "day", first: today() });
 }
 
-// The period around the first day of what was asked, as Find today shows the period around
-// today: a day centered, a month or a year from its first day at the left edge of the day area
-// (UI-27, docs/decisions/0042).
+// The period around the first day of what was asked: a day centered, a month or a year from
+// its first day at the left edge of the day area, then the day's column, the month's label or
+// the corner's year pulsed (UI-27, docs/decisions/0042).
 function findDate(found: FoundDate) {
   setPeriod(periodAround(found.first), {
     day: found.first,
     at: found.kind === "day" ? "center" : "left",
   });
+  calendarGridRef.value?.pulseFind(found);
 }
 
 // Whatever hides your row is undone first, the search and the region filter, since a

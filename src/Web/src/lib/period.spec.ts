@@ -7,7 +7,6 @@ import {
   type Period,
   type Quarter,
   periodAround,
-  periodFromYear,
   quartersOf,
   requestRanges,
   shiftPeriod,
@@ -59,13 +58,6 @@ describe("periodAround", () => {
       expect(period.from.endsWith("-01")).toBe(true);
       expect(monthsIn(period)).toBe(16);
     });
-  });
-});
-
-describe("periodFromYear", () => {
-  it("[UI-25] starts on 1 January of the year, as long as the period around today", () => {
-    expect(periodFromYear(2027)).toEqual({ from: "2027-01-01", to: "2028-04-30" });
-    expect(monthsIn(periodFromYear(2027))).toBe(monthsIn(periodAround("2027-06-15")));
   });
 });
 

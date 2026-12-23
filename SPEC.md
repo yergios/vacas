@@ -464,7 +464,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
 - **UI-27** A find by Find date (UI-25) must show the period around the first day of what
   was asked (UI-22): a day with its column in the middle of the view, a month or a year with
-  its first day at the left edge of the day area
+  its first day at the left edge of the day area. A find whose period is the one shown must
+  only scroll. It must then pulse what was asked as "Find today" pulses today's column
+  (UI-21): the day's column, header and body, the month's label, or the year in the grid's
+  corner (UI-28). "Find today" is a find of today
   ([0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
 - **UI-28** The grid's corner, above the names, must show the year of the day at the center
   of the grid's day area in view, following the scroll, level with the month labels and in a

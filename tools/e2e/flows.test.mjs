@@ -2044,6 +2044,7 @@ test(
     try {
       await openCalendar();
       const grid = `document.querySelector("[role=grid]")`;
+      await page.waitFor(`Number(${grid}.getAttribute("aria-rowcount")) > 60`, { what: "the people added" });
       await page.evaluate(`${grid}.scrollTop = 600`);
       await page.frames(2);
       const top = await page.evaluate(`${grid}.scrollTop`);
@@ -2198,6 +2199,128 @@ test(
   }),
 );
 
+/** Each pulse of a find as it is running (UI-27): where it is, the column's header or body, a
+ * month's label or the corner's year, with how many times its opacity peaks over all the
+ * animation's runs and how many peaks that is a second. Read paused, so the one-second
+ * animation cannot end first. */
+const findPulse = `[...document.querySelectorAll(".calendar-find-pulse")].map((el) => {
+  const [animation] = el.getAnimations();
+  const row = el.closest("[role=grid] [role=row]");
+  const part = el.closest(".calendar-body") ? "body"
+    : el.closest('[data-perf="view-year"]') ? "year"
+    : row ? (el.getBoundingClientRect().top - row.getBoundingClientRect().top < 1 ? "month" : "header")
+    : "elsewhere";
+  if (!animation) return { part, peaks: 0, perSecond: 0, mark: el.dataset.e2e ?? null };
+  const opacities = animation.effect.getKeyframes().map((k) => Number(k.opacity));
+  const perRun = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
+  const { iterations, duration } = animation.effect.getTiming();
+  return { part, peaks: perRun * iterations, perSecond: perRun / (duration / 1000), mark: el.dataset.e2e ?? null };
+})`;
+
+/** Where each pulse of a find is against what it pulses: the left and right edges of each,
+ * from the left of the grid's view, and those of the day header of column `col`, of the month
+ * label starting on it, and of the corner's year. */
+const pulsedAt = (col) => `(() => {
+  const g = document.querySelector("[role=grid]");
+  const x = (e) => {
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return [Math.round(r.left), Math.round(r.right)];
+  };
+  const header = g.querySelector('[role=columnheader][aria-colindex="${col}"]');
+  const label = header && [...g.querySelectorAll("[role=row]:first-child > div.absolute:not([role]):not(.border-today)")]
+    .find((l) => Math.abs(l.getBoundingClientRect().left - header.getBoundingClientRect().left) < 1);
+  return {
+    pulses: [...document.querySelectorAll(".calendar-find-pulse")].map(x),
+    day: x(header),
+    month: x(label),
+    year: x(document.querySelector('[data-perf="view-year"]')),
+  };
+})()`;
+
+// A find shows the period around the first day of what was asked, as Find today shows
+// today's, and pulses what was asked once it is drawn there: a day's column, a month's label
+// or the corner's year, each as Find today pulses today's column (docs/decisions/0042).
+test(
+  "[UI-27] [UI-21] from another period, a find of a day, a month or a year shows the period around its first day, places it, pulses its column, label or the corner's year, and keeps the vertical position; in the period shown it only scrolls",
+  flow(async () => {
+    const created = await addFillers(60, "pulse");
+    const grid = `document.querySelector("[role=grid]")`;
+    const year = new Date().getFullYear();
+    const expected = (parts) => parts.map((part) => ({ part, peaks: 2, perSecond: 2, mark: null }));
+    // What a pulse found is drawn over, against the pulses there are.
+    const pulsedWhere = async (first, part) => {
+      const at = await page.evaluate(pulsedAt(colIn(first, periodAroundDay(first).start)));
+      return { pulses: at.pulses, target: part === "month" ? at.month : part === "year" ? at.year : at.day };
+    };
+    try {
+      await openCalendar();
+      await page.waitFor(`Number(${grid}.getAttribute("aria-rowcount")) > 60`, { what: "the people added" });
+      await page.evaluate(`${grid}.scrollTop = 600`);
+      await page.frames(2);
+      const top = await page.evaluate(`${grid}.scrollTop`);
+      assert.ok(top > 0, "the grid did not scroll down");
+
+      // Paused, so a pulse lasts until something removes it.
+      await page.send("Animation.enable");
+      await page.send("Animation.setPlaybackRate", { playbackRate: 0 });
+      try {
+        for (const [text, first, at, parts] of [
+          [`${year + 3}/3/15`, `${year + 3}-03-15`, "center", ["header", "body"]],
+          [`${year + 3}/7`, `${year + 3}-07-01`, "left", ["month"]],
+          [`${year + 4}`, `${year + 4}-01-01`, "left", ["year"]],
+        ]) {
+          // From another period, whose own find's pulse is still there, marked: the find
+          // after it starts a pulse of its own, and that one is gone.
+          await findDate(String(year - 3), `${year - 3}-01-01`, "left");
+          await page.waitFor(`document.querySelector(".calendar-find-pulse")`, { what: `the pulse of a find of ${year - 3}` });
+          await page.evaluate(`document.querySelectorAll(".calendar-find-pulse").forEach((el) => (el.dataset.e2e = "before"))`);
+
+          await findDate(text, first, at);
+          await page.waitFor(`document.querySelector(".calendar-mine") && document.querySelector(".calendar-find-pulse:not([data-e2e])")`, {
+            what: `the pulse of a find of "${text}"`,
+          });
+          await page.frames(2);
+          assert.equal(await page.evaluate(`${grid}.scrollTop`), top, `the grid's vertical position after a find of "${text}"`);
+          // Twice in one second, under the three flashes a second WCAG 2.3.1 allows.
+          assert.deepEqual(await page.evaluate(findPulse), expected(parts), `the pulse of a find of "${text}"`);
+          const where = await pulsedWhere(first, parts[0]);
+          assert.ok(where.target, `nothing to pulse for a find of "${text}"`);
+          assert.deepEqual(where.pulses, parts.map(() => where.target), `where the pulse of a find of "${text}" is`);
+        }
+
+        // In the period shown, a find only scrolls, and pulses: a day of today's month, whose
+        // period is today's, reads nothing and keeps the period.
+        await page.click("main button", { text: "Find today" });
+        await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && document.querySelector(".calendar-mine")`, {
+          what: "today's period loaded",
+        });
+        await page.waitFor(`${periodReads} >= 4`, { what: "today's period read" });
+        const now = new Date();
+        const other = new Date(now.getFullYear(), now.getMonth(), now.getDate() === 1 ? 28 : 1, 12);
+        const day = isoOf(other);
+        const before = await page.evaluate(gridAt);
+        await page.evaluate(`document.querySelectorAll(".calendar-find-pulse").forEach((el) => (el.dataset.e2e = "before"))`);
+        const reads = await periodReadsDuring(async () => {
+          await findDate(`${other.getFullYear()}/${other.getMonth() + 1}/${other.getDate()}`, day, "center");
+          await page.waitFor(`document.querySelector(".calendar-find-pulse:not([data-e2e])")`, { what: `the pulse of a find of ${day}` });
+          await settle(NOTHING_HAPPENED_MS);
+        });
+        assert.deepEqual(reads, [], `what a find of ${day} in the period shown read`);
+        const after = await page.evaluate(gridAt);
+        assert.deepEqual([after.colCount, after.top], [before.colCount, before.top], `the period and the vertical position after a find of ${day}`);
+        assert.deepEqual(await page.evaluate(findPulse), expected(["header", "body"]), `the pulse of a find of ${day}`);
+        const where = await pulsedWhere(day, "header");
+        assert.deepEqual(where.pulses, [where.target, where.target], `where the pulse of a find of ${day} is`);
+      } finally {
+        await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
+      }
+    } finally {
+      for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
 // Ctrl+G (⌘G on a Mac) reaches Find date from anywhere on the page, as Ctrl+K reaches the
 // search box, and not while a dialog is open (docs/decisions/0042).
 test(
@@ -2247,19 +2370,6 @@ test(
   }),
 );
 
-/** Find today's pulse as it is running: each element of it, in the grid's header or its body,
- * with how many times its opacity peaks over all the animation's runs and how many peaks that
- * is a second. Read paused, so the one-second animation cannot end first. */
-const todayPulse = `[...document.querySelectorAll(".calendar-today-pulse")].map((el) => {
-  const [animation] = el.getAnimations();
-  const part = el.closest(".calendar-body") ? "body" : el.closest("[role=grid] [role=row]") ? "header" : "elsewhere";
-  if (!animation) return { part, peaks: 0, perSecond: 0, mark: el.dataset.e2e ?? null };
-  const opacities = animation.effect.getKeyframes().map((k) => Number(k.opacity));
-  const perRun = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
-  const { iterations, duration } = animation.effect.getTiming();
-  return { part, peaks: perRun * iterations, perSecond: perRun / (duration / 1000), mark: el.dataset.e2e ?? null };
-})`;
-
 // Find today pulses today's column, header and body, as Find me pulses a row: twice in one
 // second, once today's column is in view and the period has loaded, again on each press and
 // only on a press, and not under reduced motion (docs/decisions/0036, docs/decisions/0041,
@@ -2269,6 +2379,9 @@ test(
   flow(async () => {
     await openCalendar();
     const grid = `document.querySelector("[role=grid]")`;
+    // Today's pulse alone, a day's: a find of a year, which this flow goes to other periods
+    // by, pulses the corner's year.
+    const dayPulse = `${findPulse}.filter((p) => p.part === "header" || p.part === "body")`;
     await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
     const year = Number((await page.evaluate(yearsShown)).year);
     // A year found, until the period around its 1 January is shown from that day.
@@ -2302,15 +2415,15 @@ test(
           what: "today's period loading",
         });
         await page.frames(2);
-        assert.deepEqual(await page.evaluate(todayPulse), [], "the pulse while today's period loads");
+        assert.deepEqual(await page.evaluate(dayPulse), [], "the pulse while today's period loads");
         await page.send("Fetch.continueRequest", { requestId });
       } finally {
         await page.send("Fetch.disable");
       }
       await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "today's period loaded" });
-      await page.waitFor(`document.querySelector(".calendar-today-pulse")`, { what: "the pulse once today's period has loaded" });
+      await page.waitFor(`${dayPulse}.length > 0`, { what: "the pulse once today's period has loaded" });
       // Twice in one second, under the three flashes a second WCAG 2.3.1 allows.
-      assert.deepEqual(await page.evaluate(todayPulse), expected, "the pulse once today's period has loaded");
+      assert.deepEqual(await page.evaluate(dayPulse), expected, "the pulse once today's period has loaded");
       assert.ok(
         await page.evaluate(`(() => {
           const g = ${grid}.getBoundingClientRect();
@@ -2322,34 +2435,34 @@ test(
       );
 
       // Pressed again, in today's period, it starts again: a new pulse, not the one running.
-      await page.evaluate(`document.querySelectorAll(".calendar-today-pulse").forEach((el) => (el.dataset.e2e = "first"))`);
+      await page.evaluate(`document.querySelectorAll(".calendar-find-pulse").forEach((el) => (el.dataset.e2e = "first"))`);
       await page.click("main button", { text: "Find today" });
-      await page.waitFor(`[...document.querySelectorAll(".calendar-today-pulse")].some((el) => !el.dataset.e2e)`, { what: "the pulse started again" });
-      assert.deepEqual(await page.evaluate(todayPulse), expected, "the pulse pressed again");
+      await page.waitFor(`[...document.querySelectorAll(".calendar-find-pulse")].some((el) => !el.dataset.e2e)`, { what: "the pulse started again" });
+      assert.deepEqual(await page.evaluate(dayPulse), expected, "the pulse pressed again");
 
       // Cut short by a change of period, to one without today and back to one with it, it is
       // over: only a press pulses (docs/decisions/0043). The period around 1 January two years
       // on starts after today, and the one around 1 January of today's year holds it.
       await goToYear(year + 2);
-      assert.deepEqual(await page.evaluate(todayPulse), [], "the pulse in a period without today");
+      assert.deepEqual(await page.evaluate(dayPulse), [], "the pulse in a period without today");
       await goToYear(year);
       await page.waitFor(`document.querySelector(".calendar-mine")`, { what: `the period around 1 January ${year} loaded` });
       await page.frames(2);
-      assert.deepEqual(await page.evaluate(todayPulse), [], "a pulse cut short, back with no press");
+      assert.deepEqual(await page.evaluate(dayPulse), [], "a pulse cut short, back with no press");
     } finally {
       await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
     }
     // Once it has run it is gone.
     await page.click("main button", { text: "Find today" });
-    await page.waitFor(`document.querySelector(".calendar-today-pulse")`, { what: "the pulse" });
-    await page.waitFor(`!document.querySelector(".calendar-today-pulse")`, { what: "the pulse gone once run" });
+    await page.waitFor(`${dayPulse}.length > 0`, { what: "the pulse" });
+    await page.waitFor(`${dayPulse}.length === 0`, { what: "the pulse gone once run" });
 
     // Under reduced motion it is not started.
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     try {
       await page.click("main button", { text: "Find today" });
       await page.frames(3);
-      assert.deepEqual(await page.evaluate(todayPulse), [], "the pulse under reduced motion");
+      assert.deepEqual(await page.evaluate(dayPulse), [], "the pulse under reduced motion");
     } finally {
       await page.send("Emulation.setEmulatedMedia", { features: [] });
     }
@@ -2382,7 +2495,7 @@ test(
       for (const requestId of held) await page.send("Fetch.continueRequest", { requestId });
       await page.waitFor(`document.querySelector(".calendar-mine")`, { what: `the period around 1 January ${year} loaded` });
       await page.frames(3);
-      assert.deepEqual(await page.evaluate(todayPulse), [], "a pulse for a press another change of period followed");
+      assert.deepEqual(await page.evaluate(dayPulse), [], "a pulse for a press another change of period followed");
     } finally {
       page.off("Fetch.requestPaused", hold);
       await page.send("Fetch.disable");

@@ -31,9 +31,8 @@ export interface DayPlace {
 }
 
 /** Where the calendar's view goes when its period changes: the days in view kept where they
- * are on screen (an edge step), the period's first day at the left (a year picked), today's
- * column in the middle (Find today), or a day found (Find date). */
-export type PeriodPlace = "keep" | "start" | "today" | DayPlace;
+ * are on screen (an edge step), or a day found (Find date, and Find today, a find of today). */
+export type PeriodPlace = "keep" | DayPlace;
 
 /** A from..to read from the API, both ends included. */
 export interface DateRange {
@@ -85,12 +84,6 @@ function daysIn({ from, to }: DateRange): number {
  * today's month to the end of the twelfth month after it. */
 export function periodAround(today: string): Period {
   return months(monthNumber(today) - MONTHS_BEFORE, PERIOD_MONTHS);
-}
-
-/** A period as long as the one around today, starting on 1 January of `year`: where the
- * year control goes. */
-export function periodFromYear(year: number): Period {
-  return months(year * 12, PERIOD_MONTHS);
 }
 
 /** The same period moved by three months per quarter, later for a positive count and

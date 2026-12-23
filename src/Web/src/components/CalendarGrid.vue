@@ -65,12 +65,19 @@
             style="width: var(--name-w)"
           >
             <div
-              class="shrink-0 flex items-center justify-center border-b border-border text-ink"
+              class="relative shrink-0 flex items-center justify-center border-b border-border text-ink"
               :style="{ height: `${MONTH_H}px` }"
               data-perf="view-year"
             >
               <span class="sr-only">Year in view </span>
               <span class="w-12 text-center">{{ viewYear }}</span>
+              <!-- A year found's pulse, over the year it moved the view to (see findPulse). -->
+              <div
+                v-if="findPulse > 0 && pulsed?.kind === 'year'"
+                :key="findPulse"
+                class="calendar-hover calendar-find-pulse absolute inset-0 pointer-events-none"
+                @animationend="findPulse = 0"
+              />
             </div>
             <div
               class="relative flex-1 flex items-center justify-center text-secondary"
@@ -104,6 +111,18 @@
           >
             {{ group.label }}
           </div>
+          <!-- A month found's pulse, over its label (see findPulse). -->
+          <div
+            v-if="findPulse > 0 && pulseMonth"
+            :key="findPulse"
+            class="calendar-hover calendar-find-pulse absolute top-0 pointer-events-none"
+            :style="{
+              left: dayAreaCss(dayX(pulseMonth.start)),
+              width: `${pulseMonth.span * COL_W}px`,
+              height: `${MONTH_H}px`,
+            }"
+            @animationend="findPulse = 0"
+          />
 
           <!-- Only the months in view and one either side (renderedDays), each cell memo'd on
                its day's precomputed info, like the body columns below: a cell is static
@@ -147,18 +166,19 @@
               height: `${DAY_H}px`,
             }"
           />
-          <!-- Find today's pulse, header half, keyed like Find me's (see todayPulse). -->
+          <!-- A day found's pulse, header half, keyed like Find me's (see findPulse). Find
+               today's is one, of today. -->
           <div
-            v-if="todayIdx >= 0 && todayPulse > 0"
-            :key="todayPulse"
-            class="calendar-hover calendar-today-pulse absolute pointer-events-none"
+            v-if="findPulse > 0 && pulseDay >= 0"
+            :key="findPulse"
+            class="calendar-hover calendar-find-pulse absolute pointer-events-none"
             :style="{
-              left: dayAreaCss(dayX(todayIdx)),
+              left: dayAreaCss(dayX(pulseDay)),
               top: `${MONTH_H}px`,
               width: `${COL_W}px`,
               height: `${DAY_H}px`,
             }"
-            @animationend="todayPulse = 0"
+            @animationend="findPulse = 0"
           />
         </div>
 
@@ -287,13 +307,13 @@
             class="absolute top-0 bottom-0 border-l-2 border-r-2 border-b-2 border-today pointer-events-none"
             :style="{ left: dayAreaCss(dayX(todayIdx)), width: `${COL_W}px` }"
           />
-          <!-- Find today's pulse, body half: under the name column, as the hover's column is. -->
+          <!-- A day found's pulse, body half: under the name column, as the hover's column is. -->
           <div
-            v-if="todayIdx >= 0 && todayPulse > 0"
-            :key="todayPulse"
-            class="calendar-hover calendar-today-pulse absolute top-0 bottom-0 pointer-events-none"
-            :style="{ left: dayAreaCss(dayX(todayIdx)), width: `${COL_W}px` }"
-            @animationend="todayPulse = 0"
+            v-if="findPulse > 0 && pulseDay >= 0"
+            :key="findPulse"
+            class="calendar-hover calendar-find-pulse absolute top-0 bottom-0 pointer-events-none"
+            :style="{ left: dayAreaCss(dayX(pulseDay)), width: `${COL_W}px` }"
+            @animationend="findPulse = 0"
           />
           <div
             ref="hoverColRef"
@@ -375,6 +395,7 @@ import {
   segmentsForPerson,
 } from "@/lib/absenceSegments";
 import { daysBetween, parse, toIso, today } from "@/lib/dates";
+import type { FoundDate } from "@/lib/findDate";
 import {
   COL_W,
   DAY_H,
@@ -746,14 +767,6 @@ onBeforeUnmount(() => {
   endPan();
 });
 
-/** Scrolls the grid so today's column is centered on screen. No-op if today isn't in the displayed period. */
-async function scrollToToday() {
-  await nextTick();
-  const container = containerRef.value;
-  if (!container || todayIdx.value < 0) return;
-  container.scrollLeft = todayLeft(container.clientWidth);
-}
-
 // The scroll position that centers today's column in a scroller `width` wide, or the one it
 // has now when today is not in the period.
 function todayLeft(width: number): number {
@@ -801,7 +814,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Scrolls the grid so the viewer's own row is centered in the rows on screen, or as near as
  * the grid's ends allow, and says whether it did. No-op if the row isn't in the grid. The
- * horizontal position is left alone: which day is in view is scrollToToday's business
+ * horizontal position is left alone: which day is in view is a find's business
  * (docs/decisions/0034). */
 async function scrollToMine(): Promise<boolean> {
   await nextTick();
@@ -820,31 +833,50 @@ async function scrollToMine(): Promise<boolean> {
   return true;
 }
 
-// The key of Find today's pulse, raised by each press and 0 once the pulse has run or any other
-// change of period has cut it short (placeNextPeriod), as Find me's is (minePulse): each press
-// starts it again, and nothing else does.
-const todayPulse = ref(0);
-// A Find today pressed while the period it asked for loads, waiting for the period's rows.
-let todayPulsePending = false;
+// What a find asked for, and the key of its pulse, raised by each find and 0 once the pulse
+// has run or a change of period has cut it short (placeNextPeriod), as Find me's is
+// (minePulse): each find starts it again, and nothing else does. Find today is a find of
+// today (docs/decisions/0042).
+const pulsed = ref<FoundDate | null>(null);
+const findPulse = ref(0);
+// A find made while the period it asked for loads, waiting for the period's rows.
+let pulsePending: FoundDate | null = null;
 
-/** Pulses today's column, header and body, once today's period is drawn with today in view
- * (docs/decisions/0041). Called by Find today just after it asks for that period, so the
- * render and the scroll to today come first. Not under reduced motion, as Find me's pulse
+// Where the pulse goes: a day's column, a month's label or the corner's year.
+const pulseDay = computed(() => {
+  if (pulsed.value?.kind !== "day") return -1;
+  const index = daysBetween(props.period.from, pulsed.value.first);
+  return index < days.value.length ? index : -1;
+});
+const pulseMonth = computed(() => {
+  const found = pulsed.value;
+  if (found?.kind !== "month") return null;
+  return monthGroups.value.find((group) => group.iso === found.first) ?? null;
+});
+
+/** Pulses what a find asked for, the day's column, header and body, the month's label or the
+ * corner's year, once its period is drawn with it in view (docs/decisions/0041,
+ * docs/decisions/0042). Called by HomeView just after it asks for that period, so the render
+ * and the scroll come first. Not under reduced motion, as Find me's pulse
  * (docs/decisions/0036). */
-async function pulseToday() {
+async function pulseFind(found: FoundDate) {
   await nextTick();
   // Pulsed behind the skeleton it would be over no rows at all, and done before they are.
   if (props.loading) {
-    todayPulsePending = true;
+    pulsePending = found;
     return;
   }
-  if (todayIdx.value >= 0 && !reducedMotion.matches) todayPulse.value++;
+  if (reducedMotion.matches) return;
+  pulsed.value = found;
+  findPulse.value++;
 }
 
 // The vertical position from before a period's load. The skeleton is a screen of rows tall,
-// which clamps the scroll to the top, so without this "Find today" from another period, a
-// find by Find date or an edge step would show the top of the team rather than the rows that
-// were on screen (docs/decisions/0036, docs/decisions/0039).
+// which clamps the scroll to the top, so without this a find from another period, Find today's
+// included, or an edge step would show the top of the team rather than the rows that were on
+// screen (docs/decisions/0036, docs/decisions/0039). Put back with a plain write, which in
+// Chrome stops a smooth scroll running, so no find scrolls smoothly: its scroll is written
+// with the render of its period, before any load can end (docs/decisions/0043).
 let topBeforeLoad: number | null = null;
 
 // Watched before the DOM updates, so the start of a load reads the position the rows had,
@@ -858,10 +890,11 @@ watch(
       if (topBeforeLoad === null) topBeforeLoad = containerRef.value?.scrollTop ?? null;
       return;
     }
-    // A Find today pressed during the load pulses once the rows are there.
-    if (todayPulsePending) {
-      todayPulsePending = false;
-      pulseToday();
+    // A find made during the load pulses once the rows are there.
+    if (pulsePending) {
+      const found = pulsePending;
+      pulsePending = null;
+      pulseFind(found);
     }
     // A Find me pressed during the load asked for a row of its own, unless the row is not
     // there to scroll to, when the position is put back as for any other load.
@@ -881,20 +914,7 @@ watch(
   },
 );
 
-/** Scrolls the grid to the period's first day, at the left edge of the day area. */
-async function scrollToStart() {
-  await nextTick();
-  if (containerRef.value) containerRef.value.scrollLeft = 0;
-}
-
-defineExpose({
-  scrollToToday,
-  scrollToDay,
-  scrollToMine,
-  scrollToStart,
-  placeNextPeriod,
-  pulseToday,
-});
+defineExpose({ scrollToDay, scrollToMine, placeNextPeriod, pulseFind });
 
 // Lets the arrow buttons stand in for the horizontal scrollbar, which a period's worth of
 // day columns pushes to the very bottom of the page - out of the way of the grid itself,
@@ -1012,9 +1032,8 @@ async function stepPeriod(direction: 1 | -1) {
 
 // Where the view goes when the period changes, said by HomeView just before it changes it:
 // "keep" the days in view where they were on screen, the scroll moving by the days the
-// period's start moved (an edge step, UI-23, which then scrolls on: stepPeriod); "start", its
-// first day at the left edge of the day area; "today", today's column in the middle (Find
-// today, UI-21); a day, centered or at the left edge (Find date, UI-27).
+// period's start moved (an edge step, UI-23, which then scrolls on: stepPeriod); or a day,
+// centered or at the left edge of the day area (a find, UI-27, Find today's included).
 let nextPlace: PeriodPlace = "keep";
 // The scroll position the new period is rendered for, between the two watchers below.
 let periodLeft: number | null = null;
@@ -1022,14 +1041,12 @@ let periodLeft: number | null = null;
 /** Where the view goes for the next change of period (see nextPlace). */
 function placeNextPeriod(place: PeriodPlace) {
   nextPlace = place;
-  // Any other change of period than Find today's leaves today's pulse unasked for: one waiting
-  // on a load is dropped, and one running is over, since a period without today would remove
-  // it before its end lowered the key, and the key would play it again once today was back
-  // (docs/decisions/0043).
-  if (place !== "today") {
-    todayPulsePending = false;
-    todayPulse.value = 0;
-  }
+  // A change of period leaves the last find's pulse unasked for: one waiting on a load is
+  // dropped, and one running is over, since a period without what it pulses would remove it
+  // before its end lowered the key, and the key would play it again once that was back
+  // (docs/decisions/0043). A find pulses again just after (pulseFind).
+  pulsePending = null;
+  findPulse.value = 0;
 }
 
 // A change of period renders once (docs/decisions/0040): the scroll position it goes to is
@@ -1045,9 +1062,7 @@ watch(
     if (!container) return;
     const width = container.clientWidth;
     let left = container.scrollLeft - daysBetween(prev.from, next.from) * COL_W;
-    if (place === "start") left = 0;
-    else if (place === "today") left = todayLeft(width);
-    else if (place !== "keep") left = dayLeft(daysBetween(next.from, place.day), place.at, width);
+    if (place !== "keep") left = dayLeft(daysBetween(next.from, place.day), place.at, width);
     periodLeft = Math.max(0, Math.min(left, nameW + days.value.length * COL_W - width));
     updateDayWindow(periodLeft, width);
   },
@@ -1579,12 +1594,13 @@ function emptyCellTitle(canAdd: boolean, holidayTitle: string): string {
   background: color-mix(in srgb, var(--color-ink) 4%, transparent);
 }
 
-/* Find me's pulse (docs/decisions/0036), and Find today's (docs/decisions/0041): the hover's
-   tint fading in and out twice in one second, under the three flashes a second WCAG 2.3.1
-   allows, and on a row or a column too small a share of the screen to count as a flash at
-   all. Removed when it ends; never started under reduced motion (scrollToMine, pulseToday). */
+/* Find me's pulse (docs/decisions/0036), and a find's (docs/decisions/0041,
+   docs/decisions/0042): the hover's tint fading in and out twice in one second, under the
+   three flashes a second WCAG 2.3.1 allows, and on a row, a column, a label or the corner's
+   year, too small a share of the screen to count as a flash at all. Removed when it ends;
+   never started under reduced motion (scrollToMine, pulseFind). */
 .calendar-mine-pulse,
-.calendar-today-pulse {
+.calendar-find-pulse {
   opacity: 0;
   animation: calendar-mine-pulse 1s ease-in-out;
 }

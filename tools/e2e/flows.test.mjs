@@ -2019,9 +2019,23 @@ async function typeDate(text) {
   await page.send("Input.insertText", { text });
 }
 
+// prettier-ignore
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The tooltip of the month label over the column `col`, which names its month and year. */
+const monthOver = (col) => `(() => {
+  const g = document.querySelector("[role=grid]");
+  const h = g.querySelector('[role=columnheader][aria-colindex="${col}"]').getBoundingClientRect();
+  const x = h.left + h.width / 2;
+  return [...g.querySelectorAll("[role=row]:first-child > div.absolute:not([role]):not(.border-today)")]
+    .find((l) => { const r = l.getBoundingClientRect(); return r.left <= x && x < r.right; })?.dataset.tooltip ?? null;
+})()`;
+
 /** Finds `text` with Find date and waits for the period around the day `first` to be shown,
  * that day at `at` of the view ("center", or "left" for the day area's left edge), and, unless
- * `loaded` is false, no skeleton left in the grid. */
+ * `loaded` is false, no skeleton left in the grid. Then checks the month over that day names
+ * its year: periods four years apart have the same shape, so the period's length and the
+ * day's place alone would take a find in another year for this one. */
 async function findDate(text, first, at, { loaded = true } = {}) {
   await typeDate(text);
   await press("Enter");
@@ -2031,9 +2045,12 @@ async function findDate(text, first, at, { loaded = true } = {}) {
     `document.querySelector("[role=grid]").getAttribute("aria-colcount") === "${days + 1}"${skeleton}`,
     { what: `the period around ${first} after a find of "${text}"` },
   );
-  await page.waitFor(`(() => { const p = ${dayPlace(colIn(first, start))}; return p !== null && Math.abs(p.${at}) < 2; })()`, {
+  const col = colIn(first, start);
+  await page.waitFor(`(() => { const p = ${dayPlace(col)}; return p !== null && Math.abs(p.${at}) < 2; })()`, {
     what: `${first} at the ${at} of the view after a find of "${text}"`,
   });
+  const [y, m] = first.split("-").map(Number);
+  assert.equal(await page.evaluate(monthOver(col)), `${MONTH_NAMES[m - 1]} ${y}`, `the month found by "${text}"`);
 }
 
 /** What Find date shows at its right: its shortcut while empty, and the preview of what Enter
@@ -2210,24 +2227,30 @@ test(
         ["2029", "2029-01-01", "left"],
         [" SEPTEMBER 2028 ", "2028-09-01", "left"],
         ["2029 Mar.", "2029-03-01", "left"],
+        // A month without a year is the one in the year in view, which the finds before have
+        // moved from today's.
         ["may", null, "left"],
       ];
       for (const [text, wanted, at] of forms) {
-        // A month without a year is the one in the year in view.
-        const first = wanted ?? `${(await page.evaluate(yearsShown)).year}-05-01`;
+        const inView = Number((await page.evaluate(yearsShown)).year);
+        if (!wanted) assert.notEqual(inView, new Date().getFullYear(), `the year in view before a find of "${text}"`);
+        const first = wanted ?? `${inView}-05-01`;
         await findDate(text, first, at);
         await page.frames(2);
         assert.equal(await page.evaluate(`${grid}.scrollTop`), top, `the grid's vertical position after a find of "${text}"`);
         // The text stays, and focusing the field again selects it.
         assert.equal(await page.evaluate(`${findField}.value`), text, `the field after a find of "${text}"`);
       }
+      // Focused again, the field selects its text, so typing replaces it: focused as a keyboard
+      // or a screen reader moves the focus, which places no caret, and by a click, which does.
+      const selection = `(() => { const f = ${findField}; return [f.selectionStart, f.selectionEnd]; })()`;
+      await page.evaluate(`document.activeElement.blur()`);
+      assert.deepEqual(await page.evaluate(selection), ["may".length, "may".length], "the caret after typing");
+      await focusOn('[data-perf="find-date"]');
+      assert.deepEqual(await page.evaluate(selection), [0, "may".length], "the field's text not selected when focused");
       await page.evaluate(`document.activeElement.blur()`);
       await page.click('[data-perf="find-date"]');
-      assert.deepEqual(
-        await page.evaluate(`(() => { const f = ${findField}; return [f.selectionStart, f.selectionEnd]; })()`),
-        [0, "may".length],
-        "the field's text not selected when clicked",
-      );
+      assert.deepEqual(await page.evaluate(selection), [0, "may".length], "the field's text not selected when clicked");
       await press("Escape");
       assert.equal(await page.evaluate(`${findField}.value`), "", "Escape did not clear the field");
 
@@ -2346,18 +2369,45 @@ test(
           const where = await pulsedWhere(first, parts[0]);
           assert.ok(where.target, `nothing to pulse for a find of "${text}"`);
           assert.deepEqual(where.pulses, parts.map(() => where.target), `where the pulse of a find of "${text}" is`);
+
+          // Found again, it pulses again: a new pulse, not the one running.
+          await page.evaluate(`document.querySelectorAll(".calendar-find-pulse").forEach((el) => (el.dataset.e2e = "first"))`);
+          await findDate(text, first, at);
+          await page.waitFor(`document.querySelector(".calendar-find-pulse:not([data-e2e])")`, { what: `the pulse of a second find of "${text}"` });
+          assert.deepEqual(await page.evaluate(findPulse), expected(parts), `the pulse of a second find of "${text}"`);
         }
 
         // In the period shown, a find only scrolls, and pulses: a day of today's month, whose
-        // period is today's, reads nothing and keeps the period.
-        await page.click("main button", { text: "Find today" });
-        await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && document.querySelector(".calendar-mine")`, {
-          what: "today's period loaded",
-        });
-        await page.waitFor(`${periodReads} >= 4`, { what: "today's period read" });
+        // period is today's, sets no period, so it reads nothing and keeps the period. Not
+        // even while the period's own reads are out, held in the network here, which a period
+        // set again would start over.
         const now = new Date();
         const other = new Date(now.getFullYear(), now.getMonth(), now.getDate() === 1 ? 28 : 1, 12);
         const day = isoOf(other);
+        const held = [];
+        const hold = ({ requestId }) => held.push(requestId);
+        page.on("Fetch.requestPaused", hold);
+        await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/absences*" }] });
+        try {
+          // The period around 1 January four years on shares no quarter with today's, so Find
+          // today reads all of its.
+          const paused = page.once("Fetch.requestPaused", { what: "a read of today's period" });
+          await page.click("main button", { text: "Find today" });
+          await paused;
+          await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}"`, { what: "today's period" });
+          await settle(NOTHING_HAPPENED_MS);
+          const reading = held.length;
+          await typeDate(`${other.getFullYear()}/${other.getMonth() + 1}/${other.getDate()}`);
+          await press("Enter");
+          await settle(NOTHING_HAPPENED_MS);
+          assert.equal(held.length, reading, `the reads after a find of ${day} in the period shown while it is read`);
+        } finally {
+          page.off("Fetch.requestPaused", hold);
+          for (const requestId of held) await page.send("Fetch.continueRequest", { requestId });
+          await page.send("Fetch.disable");
+        }
+        await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "today's period loaded" });
+        await page.waitFor(`${periodReads} >= 4`, { what: "today's period read" });
         const before = await page.evaluate(gridAt);
         await page.evaluate(`document.querySelectorAll(".calendar-find-pulse").forEach((el) => (el.dataset.e2e = "before"))`);
         const reads = await periodReadsDuring(async () => {
@@ -2373,6 +2423,17 @@ test(
         assert.deepEqual(where.pulses, [where.target, where.target], `where the pulse of a find of ${day} is`);
       } finally {
         await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
+      }
+
+      // Once run, a pulse is gone: the month's label's and the corner year's, as the day's
+      // (UI-21).
+      for (const [text, first] of [
+        [`${year + 3}/7`, `${year + 3}-07-01`],
+        [`${year + 4}`, `${year + 4}-01-01`],
+      ]) {
+        await findDate(text, first, "left");
+        await page.waitFor(`document.querySelector(".calendar-find-pulse")`, { what: `the pulse of a find of "${text}"` });
+        await page.waitFor(`!document.querySelector(".calendar-find-pulse")`, { what: `the pulse of a find of "${text}" gone once run` });
       }
     } finally {
       for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
@@ -2514,15 +2575,13 @@ test(
       await page.waitFor(`[...document.querySelectorAll(".calendar-find-pulse")].some((el) => !el.dataset.e2e)`, { what: "the pulse started again" });
       assert.deepEqual(await page.evaluate(dayPulse), expected, "the pulse pressed again");
 
-      // Cut short by a change of period, to one without today and back to one with it, it is
-      // over: only a press pulses (docs/decisions/0043). The period around 1 January two years
-      // on starts after today, and the one around 1 January of today's year holds it.
-      await goToYear(year + 2);
-      assert.deepEqual(await page.evaluate(dayPulse), [], "the pulse in a period without today");
-      await goToYear(year);
-      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: `the period around 1 January ${year} loaded` });
+      // Cut short by a change of period that is not a find, an edge step, it is over: only a
+      // press pulses (docs/decisions/0043). A find would start a pulse of its own, so it could
+      // not tell. The period a quarter on still holds today, where a pulse left running would
+      // still be drawn.
+      await stepPeriodLater();
       await page.frames(2);
-      assert.deepEqual(await page.evaluate(dayPulse), [], "a pulse cut short, back with no press");
+      assert.deepEqual(await page.evaluate(dayPulse), [], "the pulse after an edge step");
     } finally {
       await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
     }
@@ -2541,8 +2600,8 @@ test(
       await page.send("Emulation.setEmulatedMedia", { features: [] });
     }
 
-    // Pressed while today's period loads, and the period changed again before it has, by Find
-    // date there and back to a period with today, it does not pulse once that one has
+    // Pressed while today's period loads, and the period changed again before it has, by an
+    // edge step to a period that still holds today, it does not pulse once that one has
     // loaded: the press was for a period no longer shown (docs/decisions/0043). Every read of
     // absences is held in the network until then, so no load ends before.
     await goToYear(year - 2);
@@ -2562,12 +2621,11 @@ test(
       await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && !document.querySelector(".calendar-mine")`, {
         what: "today's period loading",
       });
-      await findDate(String(year + 2), `${year + 2}-01-01`, "left", { loaded: false });
-      await findDate(String(year), `${year}-01-01`, "left", { loaded: false });
-      assert.ok(await page.evaluate(`!document.querySelector(".calendar-mine")`), `the period around 1 January ${year} had loaded`);
+      await stepPeriodLater();
+      assert.ok(await page.evaluate(`!document.querySelector(".calendar-mine")`), "the period a quarter on had loaded");
       holding = false;
       for (const requestId of held) await page.send("Fetch.continueRequest", { requestId });
-      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: `the period around 1 January ${year} loaded` });
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "the period a quarter on loaded" });
       await page.frames(3);
       assert.deepEqual(await page.evaluate(dayPulse), [], "a pulse for a press another change of period followed");
     } finally {
@@ -2577,6 +2635,16 @@ test(
     }
   }),
 );
+
+/** Moves the period a quarter later with the button at its right end (UI-23): a change of
+ * period that is not a find. The button goes once the period has more days to its right. */
+async function stepPeriodLater() {
+  const later = `[data-perf="period-later"]`;
+  await scrollGridTo(1e7);
+  await page.waitFor(`document.querySelector('${later}')`, { what: "the button at the period's right end" });
+  await page.click(later);
+  await page.waitFor(`!document.querySelector('${later}')`, { what: "the period moved a quarter later" });
+}
 
 /** Adds `count` people named to sort before "E2E Member", so the grid can scroll down, and
  * returns their ids. */
@@ -2650,6 +2718,9 @@ test(
     try {
       await openCalendar();
       const grid = `document.querySelector("[role=grid]")`;
+      // The people paint from the cache first, which holds no one added since it was written:
+      // scrolled down before they are drawn, the grid would be too short to scroll.
+      await page.waitFor(`Number(${grid}.getAttribute("aria-rowcount")) > 60`, { what: "the people added" });
       const later = `[data-perf="period-later"]`;
       const earlier = `[data-perf="period-earlier"]`;
       const start = periodStart();
@@ -3341,10 +3412,9 @@ test(
         months.map((m) => dayIndexOf(isoOf(m))),
         "a label at the start of every month of the period",
       );
-      const NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
       const expected = months.map((m, i) => ({
-        text: i === 0 || m.getMonth() === 0 ? `${NAMES[m.getMonth()]} ${m.getFullYear()}` : NAMES[m.getMonth()],
-        tooltip: `${NAMES[m.getMonth()]} ${m.getFullYear()}`,
+        text: i === 0 || m.getMonth() === 0 ? `${MONTH_NAMES[m.getMonth()]} ${m.getFullYear()}` : MONTH_NAMES[m.getMonth()],
+        tooltip: `${MONTH_NAMES[m.getMonth()]} ${m.getFullYear()}`,
       }));
       assert.deepEqual(
         months.map((m) => seen.get(dayIndexOf(isoOf(m))).text),

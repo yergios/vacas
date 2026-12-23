@@ -751,10 +751,10 @@ function todayLeft(width: number): number {
 
 // A Find me pressed while a period loads, waiting for its rows (see scrollToMine).
 let mineScrollPending = false;
-// The key of Find me's pulse, raised by each press that scrolls, and 0 once the pulse has run:
-// the pulse lives inside the own row's overlay, which is built again whenever the row comes
-// back (a period loaded, a search cleared), and a key still raised then would pulse with no
-// press at all.
+// The key of Find me's pulse, raised by each press that scrolls, and 0 once the pulse has run
+// or its row has gone: the pulse lives inside the own row's overlay, which is built again
+// whenever the row comes back (a period loaded, a search cleared), and a key still raised then
+// would pulse with no press at all.
 const minePulse = ref(0);
 // Not asked of CSS alone: under reduced motion a pulse that never runs would never end, and
 // would play on the next rebuild once the setting changed (docs/decisions/0036).
@@ -781,8 +781,9 @@ async function scrollToMine(): Promise<boolean> {
   return true;
 }
 
-// The key of Find today's pulse, raised by each press and 0 once the pulse has run, as Find
-// me's is (minePulse): each press starts it again, and nothing else does.
+// The key of Find today's pulse, raised by each press and 0 once the pulse has run or any other
+// change of period has cut it short (placeNextPeriod), as Find me's is (minePulse): each press
+// starts it again, and nothing else does.
 const todayPulse = ref(0);
 // A Find today pressed while the period it asked for loads, waiting for the period's rows.
 let todayPulsePending = false;
@@ -967,8 +968,14 @@ let periodLeft: number | null = null;
 /** Where the view goes for the next change of period (see nextPlace). */
 function placeNextPeriod(place: PeriodPlace) {
   nextPlace = place;
-  // Any other change of period than Find today's leaves today's pulse unasked for.
-  if (place !== "today") todayPulsePending = false;
+  // Any other change of period than Find today's leaves today's pulse unasked for: one waiting
+  // on a load is dropped, and one running is over, since a period without today would remove
+  // it before its end lowered the key, and the key would play it again once today was back
+  // (docs/decisions/0043).
+  if (place !== "today") {
+    todayPulsePending = false;
+    todayPulse.value = 0;
+  }
 }
 
 // A change of period renders once (docs/decisions/0040): the scroll position it goes to is
@@ -1316,6 +1323,15 @@ const mineTop = computed(() => {
   const index = rows.value.findIndex((row) => row.isMine);
   return index === -1 ? null : rowY(index);
 });
+
+// Find me's pulse cut short by its row going, before its animation could end and lower the
+// key (minePulse, docs/decisions/0043): the own row's overlay is drawn on this condition.
+watch(
+  () => !props.loading && mineTop.value !== null,
+  (shown) => {
+    if (!shown) minePulse.value = 0;
+  },
+);
 
 // The hover overlays and tooltip are set imperatively from mouse/scroll events (see
 // setHover), so they don't react on their own when the data under a stationary pointer

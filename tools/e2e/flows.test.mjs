@@ -1818,6 +1818,23 @@ test(
       await page.frames(2);
       assert.equal(await page.evaluate(`!!document.querySelector(".calendar-mine-pulse")`), false, "a pulse with no press");
 
+      // Nor does a pulse cut short, its row hidden before it ended (docs/decisions/0043). Held
+      // paused, it cannot end on its own.
+      await page.send("Animation.setPlaybackRate", { playbackRate: 0 });
+      try {
+        await page.click("main button", { text: "Find me" });
+        await page.waitFor(`document.querySelector(".calendar-mine-pulse")`, { what: "the pulse" });
+        await focusOn("#personSearch");
+        await page.send("Input.insertText", { text: "Filler" });
+        await page.waitFor(`!document.querySelector(".calendar-mine")`, { what: "your row hidden as it pulses" });
+        await press("Escape");
+        await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your row back" });
+        await page.frames(2);
+        assert.equal(await page.evaluate(`!!document.querySelector(".calendar-mine-pulse")`), false, "a pulse cut short, back with no press");
+      } finally {
+        await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
+      }
+
       // Under reduced motion it scrolls and does not pulse.
       await page.send("Emulation.setEmulatedMedia", {
         features: [{ name: "prefers-reduced-motion", value: "reduce" }],
@@ -1992,24 +2009,33 @@ const todayPulse = `[...document.querySelectorAll(".calendar-today-pulse")].map(
 })`;
 
 // Find today pulses today's column, header and body, as Find me pulses a row: twice in one
-// second, once today's column is in view and the period has loaded, again on each press, and
-// not under reduced motion (docs/decisions/0036, docs/decisions/0041).
+// second, once today's column is in view and the period has loaded, again on each press and
+// only on a press, and not under reduced motion (docs/decisions/0036, docs/decisions/0041,
+// docs/decisions/0043).
 test(
-  "[UI-21] Find today pulses today's column, header and body, twice in a second once the period has loaded, again on each press, and not under reduced motion",
+  "[UI-21] Find today pulses today's column, header and body, twice in a second once the period has loaded, again on each press and only on a press, and not under reduced motion",
   flow(async () => {
     await openCalendar();
     const grid = `document.querySelector("[role=grid]")`;
     await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
     const year = Number((await page.evaluate(yearsShown)).control);
+    // The year control's previous or next, until the year it moved to is shown from 1 January.
+    const goToYear = async (hook, to) => {
+      await page.click(`[data-perf="${hook}"]`);
+      await page.waitFor(
+        `${grid}.scrollLeft === 0 && ${grid}.getAttribute("aria-colcount") === "${yearPeriodDays(to) + 1}" && ${yearsShown}.control === "${to}"`,
+        { what: `the period from 1 January ${to}` },
+      );
+    };
+    const emptyCache = () =>
+      page.evaluate(`Object.keys(localStorage)
+        .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)}))
+        .forEach((k) => localStorage.removeItem(k))`);
     // The year before's period shares no quarter with today's, so with the cache emptied,
     // today's period loads from the network, behind the skeleton.
-    await page.click('[data-perf="year-previous"]');
-    await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${yearPeriodDays(year - 1) + 1}" && document.querySelector(".calendar-mine")`, {
-      what: `the period from 1 January ${year - 1}`,
-    });
-    await page.evaluate(`Object.keys(localStorage)
-      .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)}))
-      .forEach((k) => localStorage.removeItem(k))`);
+    await goToYear("year-previous", year - 1);
+    await page.waitFor(`document.querySelector(".calendar-mine")`, { what: `the period from 1 January ${year - 1} loaded` });
+    await emptyCache();
     const [y, quarter] = periodQuarters()[0].split("-Q").map(Number);
     const firstRange = `${y}-${String((quarter - 1) * 3 + 1).padStart(2, "0")}-01`;
     const expected = [
@@ -2054,10 +2080,21 @@ test(
       await page.click("main button", { text: "Find today" });
       await page.waitFor(`[...document.querySelectorAll(".calendar-today-pulse")].some((el) => !el.dataset.e2e)`, { what: "the pulse started again" });
       assert.deepEqual(await page.evaluate(todayPulse), expected, "the pulse pressed again");
+
+      // Cut short by a change of period, to one without today and back to one with it, it is
+      // over: only a press pulses (docs/decisions/0043).
+      await goToYear("year-next", year + 1);
+      assert.deepEqual(await page.evaluate(todayPulse), [], "the pulse in a period without today");
+      await goToYear("year-previous", year);
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: `the period from 1 January ${year} loaded` });
+      await page.frames(2);
+      assert.deepEqual(await page.evaluate(todayPulse), [], "a pulse cut short, back with no press");
     } finally {
       await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
     }
     // Once it has run it is gone.
+    await page.click("main button", { text: "Find today" });
+    await page.waitFor(`document.querySelector(".calendar-today-pulse")`, { what: "the pulse" });
     await page.waitFor(`!document.querySelector(".calendar-today-pulse")`, { what: "the pulse gone once run" });
 
     // Under reduced motion it is not started.

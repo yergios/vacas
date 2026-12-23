@@ -1791,8 +1791,10 @@ test(
         const [animation] = el?.getAnimations() ?? [];
         if (!animation) return { element: !!el, animation: null };
         const opacities = animation.effect.getKeyframes().map((k) => Number(k.opacity));
-        const peaks = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
-        return { element: true, animation: { peaks, perSecond: peaks / (animation.effect.getTiming().duration / 1000) } };
+        const perRun = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
+        // Over all the animation's runs: a second run would pulse twice more.
+        const { iterations, duration } = animation.effect.getTiming();
+        return { element: true, animation: { peaks: perRun * iterations, perSecond: perRun / (duration / 1000) } };
       })()`;
       await page.send("Animation.enable");
       await page.send("Animation.setPlaybackRate", { playbackRate: 0 });
@@ -1997,15 +1999,16 @@ test(
 );
 
 /** Find today's pulse as it is running: each element of it, in the grid's header or its body,
- * with how many times its opacity peaks and how many peaks that is a second. Read paused, so
- * the one-second animation cannot end first. */
+ * with how many times its opacity peaks over all the animation's runs and how many peaks that
+ * is a second. Read paused, so the one-second animation cannot end first. */
 const todayPulse = `[...document.querySelectorAll(".calendar-today-pulse")].map((el) => {
   const [animation] = el.getAnimations();
   const part = el.closest(".calendar-body") ? "body" : el.closest("[role=grid] [role=row]") ? "header" : "elsewhere";
   if (!animation) return { part, peaks: 0, perSecond: 0, mark: el.dataset.e2e ?? null };
   const opacities = animation.effect.getKeyframes().map((k) => Number(k.opacity));
-  const peaks = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
-  return { part, peaks, perSecond: peaks / (animation.effect.getTiming().duration / 1000), mark: el.dataset.e2e ?? null };
+  const perRun = opacities.filter((o, i) => o > 0 && o > (opacities[i - 1] ?? 0) && o >= (opacities[i + 1] ?? 0)).length;
+  const { iterations, duration } = animation.effect.getTiming();
+  return { part, peaks: perRun * iterations, perSecond: perRun / (duration / 1000), mark: el.dataset.e2e ?? null };
 })`;
 
 // Find today pulses today's column, header and body, as Find me pulses a row: twice in one
@@ -2106,6 +2109,41 @@ test(
     } finally {
       await page.send("Emulation.setEmulatedMedia", { features: [] });
     }
+
+    // Pressed while today's period loads, and the period changed again before it has, by the
+    // year control there and back to a period with today, it does not pulse once that one
+    // has loaded: the press was for a period no longer shown (docs/decisions/0043). Every
+    // read of absences is held in the network until then, so no load ends before.
+    await goToYear("year-previous", year - 1);
+    await page.waitFor(`document.querySelector(".calendar-mine")`, { what: `the period from 1 January ${year - 1} loaded` });
+    await emptyCache();
+    const held = [];
+    let holding = true;
+    const hold = ({ requestId }) => {
+      if (holding) held.push(requestId);
+      else page.send("Fetch.continueRequest", { requestId }).catch(() => {});
+    };
+    page.on("Fetch.requestPaused", hold);
+    await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/absences*" }] });
+    await page.send("Animation.setPlaybackRate", { playbackRate: 0 });
+    try {
+      await page.click("main button", { text: "Find today" });
+      await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && !document.querySelector(".calendar-mine")`, {
+        what: "today's period loading",
+      });
+      await goToYear("year-next", year + 1);
+      await goToYear("year-previous", year);
+      assert.ok(await page.evaluate(`!document.querySelector(".calendar-mine")`), `the period from 1 January ${year} had loaded`);
+      holding = false;
+      for (const requestId of held) await page.send("Fetch.continueRequest", { requestId });
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: `the period from 1 January ${year} loaded` });
+      await page.frames(3);
+      assert.deepEqual(await page.evaluate(todayPulse), [], "a pulse for a press another change of period followed");
+    } finally {
+      page.off("Fetch.requestPaused", hold);
+      await page.send("Fetch.disable");
+      await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
+    }
   }),
 );
 
@@ -2175,7 +2213,7 @@ function quarterRead(months) {
 // the view where it was (docs/decisions/0039), and then scrolls on a page into the days it
 // added, as a click of the arrow does (docs/decisions/0041).
 test(
-  "[UI-23] [UI-21] [UI-1] [UI-22] at either end of the period its button moves it a quarter, keeping its length and the vertical position, renders once with the view kept, scrolls on a page, and reads only the quarter it adds",
+  "[UI-23] [UI-21] [UI-1] [UI-22] at either end of the period its button moves it a quarter, keeping its length and the vertical position, renders once with the view kept, scrolls on a page smoothly, and reads only the quarter it adds",
   flow(async () => {
     const created = await addFillers(60, "edge");
     try {
@@ -2238,15 +2276,17 @@ test(
           for (const r of records) window.e2eHeadersAdded.push(...[...r.addedNodes].filter((n) => n.nodeType === 1 && n.getAttribute("role") === "columnheader"));
         });
         window.e2eHeaders.observe(${grid}.querySelector("[role=row]"), { childList: true })`);
+      let laterView;
       const laterReads = await periodReadsDuring(async () => {
         await page.click(later);
+        // Read from the click, to see the scroll on in motion.
+        laterView = await gridScrollSettled();
         await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${daysMoved(3) + 1}"`, {
           what: "the period moved three months later",
         });
         await page.waitFor(`${periodReads} >= 6`, { what: "the quarter the step adds read" });
       });
       assert.deepEqual(laterReads, quarterRead(16 + 2), "what the step later read");
-      const laterView = await gridScrollSettled();
       const headersAdded = await page.evaluate(`(() => {
         window.e2eHeaders.disconnect();
         const added = window.e2eHeadersAdded;
@@ -2258,6 +2298,11 @@ test(
       // months nearer the period's start, then scrolled on.
       const movedLater = movedOn(beforeView, laterView, 1);
       assert.ok(Math.abs(movedLater.days - movedLater.page) * beforeView.day < 2, `the days in view moved on ${movedLater.days} days after the step later, not a page of ${movedLater.page}`);
+      // Smoothly, from where the step drew them.
+      assert.ok(
+        scrolledSmoothly(laterView, laterView.left - movedLater.page * beforeView.day),
+        `the step later did not scroll on smoothly: ${laterView.path}`,
+      );
       assert.equal(await page.evaluate(`${grid}.scrollTop`), before.top, "the grid's vertical position after the move later");
       assert.equal(await page.evaluate(`!!document.querySelector('${later}')`), false, "the button still offered once moved");
 
@@ -2271,16 +2316,22 @@ test(
         "Three months earlier",
         "the button at the left end",
       );
+      let earlierView;
       const earlierReads = await periodReadsDuring(async () => {
         await page.click(earlier);
+        earlierView = await gridScrollSettled();
         await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${daysMoved(0) + 1}"`, {
           what: "the period moved three months earlier",
         });
         await page.waitFor(`${periodReads} >= 8`, { what: "the quarter the step adds read" });
       });
       assert.deepEqual(earlierReads, quarterRead(0), "what the step earlier read");
-      const movedEarlier = movedOn(leftView, await gridScrollSettled(), -1);
+      const movedEarlier = movedOn(leftView, earlierView, -1);
       assert.ok(Math.abs(movedEarlier.days - movedEarlier.page) * leftView.day < 2, `the days in view moved on ${movedEarlier.days} days after the step earlier, not a page of ${movedEarlier.page}`);
+      assert.ok(
+        scrolledSmoothly(earlierView, earlierView.left - movedEarlier.page * leftView.day),
+        `the step earlier did not scroll on smoothly: ${earlierView.path}`,
+      );
       assert.equal(await page.evaluate(`${grid}.scrollTop`), before.top, "the grid's vertical position after the move earlier");
       await scrollGridTo(0);
       assert.equal(await page.evaluate(firstDay), "1", "the period's first day");
@@ -2350,20 +2401,32 @@ test(
 );
 
 /** Waits until the grid's horizontal scroll has held still for a few frames: a smooth scroll
- * has run to its end. Returns where it came to rest. */
+ * has run to its end. Returns where it came to rest, and the positions it was at on each frame
+ * till then: called as a scroll starts, a smooth one passes through positions between where
+ * it started and where it came to rest, and an instant one is there at once. */
 function gridScrollSettled() {
   return page.evaluate(`new Promise((resolve) => {
     const g = document.querySelector("[role=grid]");
+    const path = [];
     let last = Number.NaN;
     let still = 0;
     const tick = () => {
+      path.push(g.scrollLeft);
       if (g.scrollLeft === last) still++;
       else [last, still] = [g.scrollLeft, 0];
-      if (still >= 10) resolve({ left: g.scrollLeft, end: g.scrollLeft >= g.scrollWidth - g.clientWidth - 1 });
+      if (still >= 10) resolve({ left: g.scrollLeft, end: g.scrollLeft >= g.scrollWidth - g.clientWidth - 1, path });
       else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   })`);
+}
+
+/** Whether a scroll that came to rest at `rest` (gridScrollSettled) passed through a position
+ * strictly between `from` and there, as a smooth scroll does: a pixel off either, so the
+ * positions it starts and ends on do not count. */
+function scrolledSmoothly(rest, from) {
+  const [low, high] = from < rest.left ? [from, rest.left] : [rest.left, from];
+  return rest.path.some((left) => left > low + 1 && left < high - 1);
 }
 
 /** A double click at viewport coordinates, as a mouse makes one: the second press and release
@@ -2394,7 +2457,7 @@ function sideButton(side) {
 // period, and the second goes on to the new end (docs/decisions/0041). A click after a hold is
 // no double click (docs/decisions/0043).
 test(
-  "[UI-26] [UI-23] a click of an arrow pages, right after a hold too, a double click goes to that end of the period without moving it, and at an end moves it once and goes on to the new end",
+  "[UI-26] [UI-23] a click of an arrow pages, from the keyboard too and right after a hold, a double click goes smoothly to that end of the period without moving it, and at either end moves it once and goes on to the new end",
   flow(async () => {
     await openCalendar();
     const grid = `document.querySelector("[role=grid]")`;
@@ -2410,6 +2473,17 @@ test(
     await page.clickAt(arrow.x, arrow.y);
     const paged = await gridScrollSettled();
     assert.ok(Math.abs(paged.left - from.left - width * 0.9) < 2, `a click scrolled from ${from.left} to ${paged.left}, in a view ${width} px wide`);
+
+    // From the keyboard too, which counts no clicks: a page from the middle of the period,
+    // where a page and the end are apart.
+    const fromKeys = await middle();
+    await focusOn('button[aria-label="Scroll right"]');
+    await press("Enter");
+    const pagedByKeys = await gridScrollSettled();
+    assert.ok(
+      Math.abs(pagedByKeys.left - fromKeys.left - width * 0.9) < 2,
+      `a click from the keyboard scrolled from ${fromKeys.left} to ${pagedByKeys.left}, in a view ${width} px wide`,
+    );
 
     // A click right after a hold, which the browser counts as the second of a double click,
     // pages as a single click does: only two clicks with no hold before them go to the end
@@ -2429,11 +2503,12 @@ test(
     );
 
     for (const side of ["right", "left"]) {
-      await middle();
+      const before = await middle();
       const reads = await periodReadsDuring(async () => {
         await doubleClickAt(await sideButton(side));
         const rest = await gridScrollSettled();
         assert.ok(side === "right" ? rest.end : rest.left === 0, `a double click on the ${side} arrow came to rest at ${rest.left}`);
+        assert.ok(scrolledSmoothly(rest, before.left), `a double click on the ${side} arrow did not scroll smoothly: ${rest.path}`);
       });
       assert.deepEqual(reads, [], `what a double click on the ${side} arrow read`);
       assert.equal(await colCount(), period, `the period after a double click on the ${side} arrow`);
@@ -2454,6 +2529,20 @@ test(
     });
     assert.deepEqual(reads, quarterRead(16 + 2), "what a double click at the right end read");
     assert.equal(await colCount(), String(later + 1), "the period after a double click at the right end");
+
+    // The same at the left end, back to today's period: the quarter it adds read, at rest on
+    // its first day.
+    await scrollGridTo(0);
+    const earlierReads = await periodReadsDuring(async () => {
+      await doubleClickAt(await sideButton("left"));
+      await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}"`, { what: "the period moved three months earlier" });
+      const rest = await gridScrollSettled();
+      assert.equal(rest.left, 0, "a double click at the left end came to rest away from the new end");
+      await page.waitFor(`${periodReads} >= 8`, { what: "the quarter the step adds read" });
+      await settle(NOTHING_HAPPENED_MS);
+    });
+    assert.deepEqual(earlierReads, quarterRead(0), "what a double click at the left end read");
+    assert.equal(await colCount(), String(periodDays() + 1), "the period after a double click at the left end");
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
   }),
 );

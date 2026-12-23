@@ -2391,9 +2391,10 @@ function sideButton(side) {
 
 // The arrows beside the grid: a click pages, and the second click of a double click goes on to
 // that end of the period, smoothly, without moving it. At an end the first click moves the
-// period, and the second goes on to the new end (docs/decisions/0041).
+// period, and the second goes on to the new end (docs/decisions/0041). A click after a hold is
+// no double click (docs/decisions/0043).
 test(
-  "[UI-26] [UI-23] a click of an arrow pages, a double click goes to that end of the period without moving it, and at an end moves it once and goes on to the new end",
+  "[UI-26] [UI-23] a click of an arrow pages, right after a hold too, a double click goes to that end of the period without moving it, and at an end moves it once and goes on to the new end",
   flow(async () => {
     await openCalendar();
     const grid = `document.querySelector("[role=grid]")`;
@@ -2409,6 +2410,23 @@ test(
     await page.clickAt(arrow.x, arrow.y);
     const paged = await gridScrollSettled();
     assert.ok(Math.abs(paged.left - from.left - width * 0.9) < 2, `a click scrolled from ${from.left} to ${paged.left}, in a view ${width} px wide`);
+
+    // A click right after a hold, which the browser counts as the second of a double click,
+    // pages as a single click does: only two clicks with no hold before them go to the end
+    // (docs/decisions/0043).
+    const beforeHold = await middle();
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...arrow });
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...arrow, button: "left", clickCount: 1 });
+    await page.waitFor(`${grid}.scrollLeft > ${beforeHold.left + 100}`, { what: "the hold scrolling" });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...arrow, button: "left", clickCount: 1 });
+    const held = await gridScrollSettled();
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...arrow, button: "left", clickCount: 2 });
+    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...arrow, button: "left", clickCount: 2 });
+    const afterHold = await gridScrollSettled();
+    assert.ok(
+      Math.abs(afterHold.left - held.left - width * 0.9) < 2,
+      `a click after a hold scrolled from ${held.left} to ${afterHold.left}${afterHold.end ? ", the end" : ""}, in a view ${width} px wide`,
+    );
 
     for (const side of ["right", "left"]) {
       await middle();

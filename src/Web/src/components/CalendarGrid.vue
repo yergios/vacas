@@ -896,6 +896,10 @@ let holdFrame: number | null = null;
 // after - can tell it's just the tail end of that hold, not a fresh press, and skip
 // paging a second time.
 let holdEngaged = false;
+// Set by that click, and cleared by the next one, which the browser may count as the second
+// of a double click: it pages, since only two clicks with no hold before them go to the end
+// (docs/decisions/0043).
+let clickEndedHold = false;
 
 function startHold(direction: 1 | -1) {
   stopHold();
@@ -934,13 +938,16 @@ function stopHold() {
 // and never moves it twice (docs/decisions/0041). A click from the keyboard counts no clicks
 // and pages. The click that ends a hold is none of these, though the hold may have scrolled
 // to the end and the arrow become the period's button under the pointer: releasing it moves
-// nothing.
+// nothing, and the click after it is a single one (clickEndedHold).
 function sideClick(direction: 1 | -1, event: MouseEvent) {
   if (holdEngaged) {
     holdEngaged = false;
+    clickEndedHold = true;
     return;
   }
-  if (event.detail >= 2) scrollToEnd(direction);
+  const afterHold = clickEndedHold;
+  clickEndedHold = false;
+  if (event.detail >= 2 && !afterHold) scrollToEnd(direction);
   else if (direction === 1 ? canScrollRight.value : canScrollLeft.value) scrollByPage(direction);
   else stepPeriod(direction);
 }

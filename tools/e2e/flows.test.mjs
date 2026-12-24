@@ -2966,6 +2966,76 @@ function monthsBetween(from, to) {
   return (ty - fy) * 12 + tm - fm;
 }
 
+/** Where the left edge of the view is, in pixels from the day `origin` (a date at midday),
+ * whatever period holds the days in view: what a scroll moved them, the days a change of
+ * period added or dropped at its start taken out. */
+async function viewFrom(origin) {
+  const { day, into } = await viewStart();
+  const width = await page.evaluate(`document.querySelector("[role=grid]").querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width`);
+  const [y, m, d] = day.split("-").map(Number);
+  return Math.round((new Date(y, m - 1, d, 12) - origin) / 86_400_000) * width + into;
+}
+
+// A drag with the middle button is a scroll the grid makes itself, as a hold is
+// (docs/decisions/0047): it writes the scroll position at once, so the period may grow on the
+// left while it runs, and the days under the pointer stay there as it does. Chrome says the
+// scroll is at rest after each of the drag's writes; the drag is also made with those events
+// stopped, so the start moves for the drag itself.
+test(
+  "[UI-30] a drag with the middle button into the period's first months grows it on the left as it goes, the days staying under the pointer, and reaches as far back as it is dragged",
+  flow(async () => {
+    const grid = `document.querySelector("[role=grid]")`;
+    for (const rest of [true, false]) {
+      const how = rest ? "" : ", never at rest";
+      await openCalendar();
+      await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
+      const day = await page.evaluate(`${grid}.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width`);
+      // 75 days in, past the two months within which the period grows on the left.
+      await page.evaluate(`${grid}.scrollLeft = ${75 * day}`);
+      await gridScrollSettled();
+      await settle(100);
+      const opened = await shownPeriod();
+      assert.equal(opened.months, 16, "the months of the period opened on");
+      const from = await viewFrom(opened.start);
+      const box = await page.evaluate(`(() => {
+        const r = ${grid}.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 4), y: Math.round(r.top + r.height / 2) };
+      })()`);
+
+      // 3,000 px to the right, a move a frame: the days move right under the pointer, so the
+      // view goes 107 days back, past where the period opened.
+      const steps = 100;
+      const stride = 30;
+      const drag = async () => {
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...box });
+        await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...box, button: "middle", buttons: 4, clickCount: 1 });
+        try {
+          for (let i = 1; i <= steps; i++) {
+            await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x + i * stride, y: box.y, button: "middle", buttons: 4 });
+            await page.frames(1);
+          }
+          await page.frames(3);
+          const held = await shownPeriod();
+          const dragged = from - (await viewFrom(opened.start));
+          assert.ok(Math.abs(dragged - steps * stride) < 2, `a drag of ${steps * stride} px${how} moved the view ${dragged} px, to ${(await viewStart()).day}`);
+          // Grown twice on the left, as the view went into its first two months each time.
+          assert.equal(held.to, opened.to, `the period's last day after the drag${how}`);
+          assert.equal(monthsBetween(held.from, opened.from), 6, `the months the drag${how} added before ${opened.from}: from ${held.from}`);
+        } finally {
+          await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: box.x + steps * stride, y: box.y, button: "middle", buttons: 0, clickCount: 1 });
+        }
+        await gridScrollSettled();
+      };
+      await (rest ? drag() : withoutRest(drag));
+      await settle(NOTHING_HAPPENED_MS);
+      const released = from - (await viewFrom(opened.start));
+      assert.ok(Math.abs(released - steps * stride) < 2, `once let go, the view had moved ${released} px of a drag of ${steps * stride}${how}`);
+      assert.equal((await shownPeriod()).months, 22, `the months of the period once the drag${how} was let go`);
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+    }
+  }),
+);
+
 // The arrow beside the grid is the one button at its side wherever the view is: the focus
 // stays on it as it pages, so a keyboard can page on into the days the period adds as the
 // view nears its end (docs/decisions/0040, docs/decisions/0045).

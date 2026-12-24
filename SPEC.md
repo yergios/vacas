@@ -507,11 +507,13 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   the period's end moves nothing on screen and must be made at once; one at its start moves
   the scroll position, which can cut a gesture short, so it must wait for the scroll to rest,
   the period running meanwhile up to three months over 36, except in a scroll the grid makes
-  itself, an arrow's page or a hold (UI-26), where it must come before or between the
-  scroll's frames. A growth must show no skeleton and read only the quarter it adds; a
-  quarter being read must not be read again, and a quarter dropped and come back to must
-  read nothing while it is known
-  ([0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
+  itself, an arrow's page, a hold (UI-26) or a drag with the middle button, where it must
+  come before or between the scroll's frames; a drag must keep the days under the pointer as
+  the start moves, and reach as far as it is dragged. A growth must show no skeleton and read
+  only the quarter it adds; a quarter being read must not be read again, and a quarter
+  dropped and come back to must read nothing while it is known
+  ([0045](docs/decisions/0045-the-period-follows-the-scroll.md),
+  [0047](docs/decisions/0047-after-the-review-of-change-spec-0020.md)). `[test]`
 
 ## OBS: Telemetry
 

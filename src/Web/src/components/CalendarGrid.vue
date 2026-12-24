@@ -585,6 +585,12 @@ function endResize() {
 // cancelling the mousedown is what reliably keeps the browser from starting its own
 // middle-click autoscroll in its place. The release fires auxclick, not click, so it never
 // reaches handleClick as a click on a cell.
+//
+// A drag is a scroll the grid makes itself, as a hold is: each move writes the position at
+// once, so a change of period at its start cuts nothing, and panStartLeft moves with the
+// days when one does (the period watchers), or the next move would put the view back where
+// it was in the old period's days, a quarter on (docs/decisions/0047).
+let panning = false;
 let panStartX = 0;
 let panStartY = 0;
 let panStartLeft = 0;
@@ -595,6 +601,9 @@ function startPan(event: MouseEvent) {
   const container = containerRef.value;
   if (!container) return;
   event.preventDefault();
+  panning = true;
+  // The drag's own writes stop a page in flight where it is, as a hold's do.
+  pageTarget = null;
   panStartX = event.clientX;
   panStartY = event.clientY;
   panStartLeft = container.scrollLeft;
@@ -615,6 +624,7 @@ function handlePanMove(event: MouseEvent) {
 }
 
 function endPan() {
+  panning = false;
   window.removeEventListener("mousemove", handlePanMove);
   window.removeEventListener("mouseup", endPan);
   containerRef.value?.classList.remove("calendar-panning");
@@ -732,8 +742,8 @@ function isClickable(isMine: boolean, hasAbsence: boolean, dayIdx: number): bool
 
 function handleScroll() {
   watchForRest();
-  // A hold scrolls by script between its frames, so a change of its period never waits.
-  followScroll(holdFrame !== null);
+  // A hold and a drag scroll by script, so a change of their period never waits.
+  followScroll(holdFrame !== null || panning);
   updateWindow();
   updateDayWindow();
   updateViewYear();
@@ -1103,6 +1113,8 @@ watch(
     // Written only when it moves: a write stops a smooth scroll running, an arrow's page
     // among them, and a change on the right moves nothing.
     if (moved !== 0) container.scrollLeft = periodLeft;
+    // A drag goes on from where its days went.
+    if (panning) panStartLeft += moved;
     // A page in flight goes on to where it was going, in the new period's days, when they were
     // kept where they were; after a find it is over.
     if (pageTarget !== null && moved !== 0) {

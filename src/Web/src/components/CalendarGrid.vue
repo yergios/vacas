@@ -961,23 +961,28 @@ async function scrollByPage(direction: 1 | -1) {
   container.scrollTo({ left: pageTarget, behavior: "smooth" });
 }
 
-// Whether the browser says when a scroll has come to rest. Where it does not, a frame with no
-// scroll in it stands for the event: scroll events are dispatched before a frame's animation
-// callbacks, so a frame that saw none has seen the scroll stop.
+// Whether the browser says when a scroll has come to rest. Where it does not, frames with no
+// scroll in them stand for the event: scroll events are dispatched before a frame's animation
+// callbacks, so a frame that saw none has seen the scroll stop, or not start yet. A smooth
+// scroll started by script can move nothing in its first frames, more of them on a loaded
+// machine (CI took a page for at rest after one), so it takes a few in a row.
 const SCROLLEND = "onscrollend" in window;
+const QUIET_FRAMES = 3;
 let restFrame: number | null = null;
 let scrolledThisFrame = false;
 
 function watchForRest() {
   scrolledThisFrame = true;
-  if (!SCROLLEND) awaitQuietFrame();
+  if (!SCROLLEND) awaitQuietFrames();
 }
 
-function awaitQuietFrame() {
+function awaitQuietFrames() {
   if (restFrame !== null) return;
+  let quiet = 0;
   const check = () => {
-    if (scrolledThisFrame) {
-      scrolledThisFrame = false;
+    quiet = scrolledThisFrame ? 0 : quiet + 1;
+    scrolledThisFrame = false;
+    if (quiet < QUIET_FRAMES) {
       restFrame = requestAnimationFrame(check);
       return;
     }
@@ -991,12 +996,12 @@ function awaitQuietFrame() {
 // fires one after the grid's own write of the scroll position as the period changes before
 // or during a page, while the page's smooth scroll runs on from it. Taken for rest, it would
 // end the page, and a second click would page from where the first had got, not from where
-// it was going (docs/decisions/0047). A page cut short by the user is at rest at the first
-// frame with no scroll, as where the browser has no scrollend.
+// it was going (docs/decisions/0047). A page cut short by the user is at rest once frames
+// with no scroll say so, as where the browser has no scrollend.
 function scrollEnded() {
   const container = containerRef.value;
   if (container && pageTarget !== null && Math.abs(container.scrollLeft - pageTarget) >= 1) {
-    awaitQuietFrame();
+    awaitQuietFrames();
     return;
   }
   scrollRested();

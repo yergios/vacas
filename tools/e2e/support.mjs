@@ -411,12 +411,9 @@ export async function addFillers(count, prefix) {
   return created;
 }
 
-/** The period the grid shows, read from what it draws: its first day, from a month label's
- * tooltip and the day its left edge stands on, at midday, and how many days and months it
- * holds. */
-export async function shownPeriod() {
-  const labels = await page.evaluate(monthLabels);
-  const days = Number(await page.evaluate(`document.querySelector("[role=grid]").getAttribute("aria-colcount")`)) - 1;
+/** The period of what gridShown read: its first day, from a month label's tooltip and the day
+ * its left edge stands on, at midday, and how many days and months it holds. */
+function periodOf({ labels, days }) {
   const label = labels.find((l) => l.tooltip);
   const [name, year] = label.tooltip.split(" ");
   const start = new Date(Number(year), MONTH_NAMES.indexOf(name), 1 - label.index, 12);
@@ -426,16 +423,18 @@ export async function shownPeriod() {
   return { start, from: isoOf(start), to: last, days, months };
 }
 
+/** The period the grid shows, read from what it draws (periodOf). */
+export async function shownPeriod() {
+  return periodOf(await page.evaluate(gridShown));
+}
+
 /** The day at the left edge of the grid's day area, and how far into it the view starts, in
  * pixels: where the days in view are, whatever period holds them. */
 export async function viewStart() {
-  const period = await shownPeriod();
-  const { left, day } = await page.evaluate(`(() => {
-    const g = document.querySelector("[role=grid]");
-    return { left: g.scrollLeft, day: g.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width };
-  })()`);
+  const shown = await page.evaluate(gridShown);
+  const { start } = periodOf(shown);
+  const { left, day } = shown;
   const index = Math.floor(left / day + 1e-6);
-  const { start } = period;
   return { day: isoOf(new Date(start.getFullYear(), start.getMonth(), start.getDate() + index, 12)), into: Math.round(left - index * day) };
 }
 
@@ -526,6 +525,19 @@ export const monthLabels = `(() => {
     const index = Math.round((label.getBoundingClientRect().left - dayZero) / width);
     return { index, text: label.textContent.trim(), tooltip: label.dataset.tooltip ?? null };
   });
+})()`;
+
+/** What the grid draws of its period and its view, read in one evaluation: its month labels
+ * (monthLabels), its days, its scroll position and a day's width. Read apart, a change of
+ * period landing between two reads would pair one period's labels with another's days. */
+const gridShown = `(() => {
+  const g = document.querySelector("[role=grid]");
+  return {
+    labels: ${monthLabels},
+    days: Number(g.getAttribute("aria-colcount")) - 1,
+    left: g.scrollLeft,
+    day: g.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width,
+  };
 })()`;
 
 /** Runs `fn` with the grid's scroll never at rest as far as the app can tell: its scrollend

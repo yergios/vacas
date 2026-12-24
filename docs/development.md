@@ -158,8 +158,8 @@ its screenshot, console and violations. The performance results are uploaded eit
 
 - **.NET.** `tests/UnitTests` covers services, DTOs, configuration and migrations.
   `tests/IntegrationTests` runs the API in memory and covers every route. Both use xUnit.
-- **SPA.** Vitest, beside the code in `src/Web/src`, for the logic in `lib/` and the
-  stores.
+- **SPA.** Vitest, beside the code in `src/Web/src`, for the logic in `lib/` and
+  `composables/` and the stores.
 - **End to end.** `tools/e2e` runs the main flows in a real browser against the container,
   signing in through a stub OIDC provider. Its [README](../tools/e2e/README.md) covers the
   instances it needs and how to run it by hand.

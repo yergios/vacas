@@ -460,9 +460,8 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   outside 1900 to 2999 included. While it holds text it must show what Enter would find, in
   English, or why it would not, without announcing it; Enter on a refused text must mark the
   field invalid, make the reason its accessible description, announce the reason, and move
-  nothing, and Enter with no text in it, or white space alone, must do what "Find today" does
-  (UI-21).
-  Enter or Escape while an input method composes must do nothing to the field.
+  nothing, and Enter with no text in it, or white space alone, must do what "Find today"
+  does (UI-21). Enter or Escape while an input method composes must do nothing to the field.
   Ctrl+G (⌘G on a Mac) must focus it and select its text from anywhere on the page, except
   while a dialog is open; a press with Shift or Alt held is not the shortcut, and is left to
   the browser, and Caps Lock does not change it. A find is no filter: the Filter panel holds

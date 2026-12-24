@@ -7,41 +7,38 @@ an open region list closing only the list, where a confirmation's focus starts, 
 in the dialogs, the profile and the admin pages having a name, a required one's mark
 included, what a member with and without permissions is offered, choosing light or dark
 against either system mode, the header and toolbar holding still as the web font arrives,
-before a profile is set up and after, and the light and dark choice holding still in
-either face and fitting its labels in the web font, the app's icon before the deployment's name in the header, at its size in
-either face and at the address `appUrl()` gives it under the base, the toolbar's three
-controls at one width, its six on one row at 1366 px and at 1280 px, where search, Sort and
-Filter are icons that grow while used and mark a setting away from its default, and its
-right group wrapping whole to a second row at 600 px, form labels level with their fields, focus drawn at once, each
-search box and Find date easing to the surface on hover, their icons turning to ink without
-growing, each search box
-reached with Ctrl+K, "Find me" bringing your row back
-into view, the person dialog, the calendar page's edges at two window widths, the
-footer's attribution and its links in order, with `/LICENSE.txt` still served, a bank
-holiday's header in ink, each
-kind of absence as the calendar and "Off today" draw it, the calendar and the admin source
-list under forced colors, signing out, the API reference, the shell refusing an injected
-inline script, and signing in and out through an OIDC provider on another origin.
-`period.test.mjs` runs the flows of the calendar's period: the period it opens on, growing
-and shifting as the view nears an end, by a scroll, a drag or a find, reading only what it
-adds and again what failed, and staying across midnight, and the days and runs it renders as
-the view moves. `arrows.test.mjs` runs the arrows beside the grid: a click, a double click, a
-hold and the keyboard paging the view, near either end of the period and past it. These are
-the slowest flows, most of their time the app's own smooth scrolls and holds, so they are
-apart from the rest: `node --test` runs the three files at once, each in a process with a
-browser of its own, and each that changes data against an instance and a database of its
-own, so that no flow sees another file's data. What the files share, `flow()` and the browser
-included, is in `support.mjs`.
-The browser is given a mouse, which headless it has none of, so that the app's hover styles,
-which apply only where the pointer can hover, are there to check.
+before a profile is set up and after, and the light and dark choice holding still in either
+face and fitting its labels in the web font, the app's icon before the deployment's name in
+the header, at its size in either face and at the address `appUrl()` gives it under the
+base, the toolbar's three controls at one width, its six on one row at 1366 px and at 1280
+px, where search, Sort and Filter are icons that grow while used and mark a setting away
+from its default, and its right group wrapping whole to a second row at 600 px, form labels
+level with their fields, focus drawn at once, each search box and Find date easing to the
+surface on hover, their icons turning to ink without growing, each search box reached with
+Ctrl+K, "Find me" bringing your row back into view, the person dialog, the calendar page's
+edges at two window widths, the footer's attribution and its links in order, with
+`/LICENSE.txt` still served, a bank holiday's header in ink, each kind of absence as the
+calendar and "Off today" draw it, the calendar and the admin source list under forced
+colors, signing out, the API reference, the shell refusing an injected inline script, and
+signing in and out through an OIDC provider on another origin. `period.test.mjs` runs the
+flows of the calendar's period: the period it opens on, growing and shifting as the view
+nears an end, by a scroll, a drag or a find, reading only what it adds and again what
+failed, and staying across midnight, and the days and runs it renders as the view moves.
+`arrows.test.mjs` runs the arrows beside the grid: a click, a double click, a hold and the
+keyboard paging the view, near either end of the period and past it. These are the slowest
+flows, most of their time the app's own smooth scrolls and holds, so they are apart from
+the rest: `node --test` runs the three files at once, each in a process with a browser of
+its own, and each that changes data against an instance and a database of its own, so that
+no flow sees another file's data. What the files share, `flow()` and the browser included,
+is in `support.mjs`. The browser is given a mouse, which headless it has none of, so that
+the app's hover styles, which apply only where the pointer can hover, are there to check.
 Every flow fails on any uncaught exception and on any Content-Security-Policy violation it
 does not name as expected; a flow that expects one matches it by what was refused and
 where, so it cannot hide another
 ([0015](../../docs/decisions/0015-strict-content-security-policy.md)). The `[SEC-3]` test
-at the end of each file passes only when every flow of that file ran and passed, so it fails
-when run on its own.
-Dependency-free:
-`node:test` on the DevTools driver in `tools/browser`, shared with the performance harness
+at the end of each file passes only when every flow of that file ran and passed, so it
+fails when run on its own. Dependency-free: `node:test` on the DevTools driver in
+`tools/browser`, shared with the performance harness
 ([0016](../../docs/decisions/0016-own-devtools-driver-for-browser-checks.md)).
 
 Each test's name carries the requirement IDs it verifies in brackets, like the Vitest tests,

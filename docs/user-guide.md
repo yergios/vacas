@@ -18,7 +18,7 @@ Each row is a person, each column a day. The calendar opens on a period around t
 - A colored block in someone's row is an absence, and its color is its type: **blue** for Vacation, **green** for Part of the day, **gray** for Other.
 - A **solid** block is an absence for whole days: Vacation or Other. A **hatched** block is a Part of the day, with a start and end time.
 
-As you scroll toward either end of the period, the calendar adds the next three months that way, so you never reach the end of it. It holds up to three years at a time; scroll on past that and the months furthest behind you are let go, to be shown again, without waiting, if you come back to them. An absence that runs on past the months shown fades toward that end, and hovering it says it continues before or after the period shown.
+As you scroll toward either end of the period, the calendar adds the next three months that way. A long scroll may still reach the end of what is shown; the next one goes on, since the months are added by the time the scroll comes to rest. It holds up to three years at a time; scroll on past that and the months furthest behind you are let go. Those within a year of what you are looking at are shown again without waiting if you come back to them; farther ones load again. Months that fail to load are loaded again once your next scroll comes to rest. An absence that runs on past the months shown fades toward that end, and hovering it says it continues before or after the period shown.
 
 The arrows either side of the grid scroll it about a screen's width at a time: every click is a screen, so a double click scrolls two. Hold one down to keep scrolling until you let go.
 

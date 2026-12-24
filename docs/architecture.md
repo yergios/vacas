@@ -210,9 +210,14 @@ scroll: as the view comes within two months of an end, `CalendarGrid` asks for t
 `periodForView` gives, a quarter more that way, up to 36 months and then shifting
 ([0045](decisions/0045-the-period-follows-the-scroll.md)). A change at the end moves nothing on
 screen and is made at once; one at the start moves the scroll position by its width in the
-same frame, which stops a gesture in flight, so it waits for `scrollend`, except in the
-arrows' pages and holds, which make it themselves before or between their frames. Today moves
-to the next day at local midnight while the page is open, and the period stays the one opened
+same frame. Change spec 0020 measured that this write cuts a smooth `scrollBy` in flight,
+and did not cut synthesized wheel events, a wheel gesture or a touch fling, but could not
+make a real trackpad's, so it waits for the scroll to rest: `scrollend`, or three frames
+with no scroll where the browser has none or a page is still short of where it is going.
+The arrows' pages, holds and middle-button drags, which scroll by script, make it themselves
+before or between their frames, a page's target and a drag's start moving with the days
+([0047](decisions/0047-after-the-review-of-change-spec-0020.md)). Today moves to the next
+day at local midnight while the page is open, and the period stays the one opened
 (`composables/useToday.ts`, UI-29). `HomeView` keeps what it knows per quarter
 (`lib/quarterData.ts`, which merges the quarters into the lists the grid draws and patches
 them on a save or delete), paints the quarters it has, and reads the ones the network has

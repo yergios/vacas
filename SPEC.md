@@ -330,7 +330,7 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   the displayed period, not to a year, and the run nearest an edge of the period that cuts an
   absence fades toward that edge, and its accessible name and tooltip say the absence
   continues before or after the period shown. The period grows as the view nears an edge
-  (UI-30), so a fade is in view only until it has
+  (UI-30), so a fade is in view only until the period has grown past it
   ([0023](docs/decisions/0023-absence-types-by-color-part-days-by-pattern.md),
   [0039](docs/decisions/0039-a-period-around-today.md),
   [0040](docs/decisions/0040-after-the-review-of-change-spec-0017.md),

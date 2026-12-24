@@ -1957,8 +1957,10 @@ test(
     const [team] = await accessibility(`[document.querySelector("[role=grid] [role=columnheader]")]`);
     assert.equal(team.name, "Team", "the corner's column header's name");
 
-    // 1 January at the center of the view, then the day before it.
-    const newYear = new Date(start.getFullYear() + 1, 0, 1, 12);
+    // 1 January at the center of the view, then the day before it: the first at least three
+    // months into the period, away from its start, which at rest would grow the period (UI-30)
+    // and move the columns.
+    const newYear = new Date(start.getFullYear() + (start.getMonth() > 9 ? 2 : 1), 0, 1, 12);
     await showDay(isoOf(newYear));
     const at = await page.evaluate(corner);
     const shownAt = await page.evaluate(yearsShown);
@@ -2029,20 +2031,43 @@ const monthOver = (col) => `(() => {
     .find((l) => { const r = l.getBoundingClientRect(); return r.left <= x && x < r.right; })?.dataset.tooltip ?? null;
 })()`;
 
-/** Finds `text` with Find date and waits for the period around the day `first` to be shown,
- * that day at `at` of the view ("center", or "left" for the day area's left edge), and, unless
- * `loaded` is false, no skeleton left in the grid. Then checks the month over that day names
- * its year: periods four years apart have the same shape, so the period's length and the
- * day's place alone would take a find in another year for this one. */
+/** Finds `text` with Find date and waits for the day `first` to be shown at `at` of the view
+ * ("center", or "left" for the day area's left edge), and, unless `loaded` is false, no
+ * skeleton left in the grid: in the period shown if it holds that day, which it only scrolls,
+ * grown first if the view nears an end (UI-30), and otherwise in the period around that day
+ * (UI-27). Then checks the month over that day names its year: periods four years apart have
+ * the same shape, so the period's length and the day's place alone would take a find in
+ * another year for this one. */
 async function findDate(text, first, at, { loaded = true } = {}) {
+  const shown = await shownPeriod();
+  const inShown = shown.from <= first && first <= shown.to;
   await typeDate(text);
   await press("Enter");
-  const { start, days } = periodAroundDay(first);
   const skeleton = loaded ? ` && !document.querySelector("[role=grid] .animate-pulse")` : "";
-  await page.waitFor(
-    `document.querySelector("[role=grid]").getAttribute("aria-colcount") === "${days + 1}"${skeleton}`,
-    { what: `the period around ${first} after a find of "${text}"` },
-  );
+  let start;
+  if (inShown) {
+    // The period kept, or grown: never started again.
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      const now = await shownPeriod();
+      const kept = now.from <= shown.from && now.to >= shown.to;
+      const place = await page.evaluate(`(() => { const p = ${dayPlace(colIn(first, now.start))}; return p && p.${at}; })()`);
+      if (kept && place !== null && Math.abs(place) < 2 && (await page.evaluate(`true${skeleton}`))) {
+        start = now.start;
+        break;
+      }
+      if (Date.now() > deadline)
+        throw new Error(`timed out waiting for ${first} at the ${at} of the period shown after a find of "${text}": ${JSON.stringify({ shown, now, place })}`);
+      await settle(50);
+    }
+  } else {
+    const around = periodAroundDay(first);
+    start = around.start;
+    await page.waitFor(
+      `document.querySelector("[role=grid]").getAttribute("aria-colcount") === "${around.days + 1}"${skeleton}`,
+      { what: `the period around ${first} after a find of "${text}"` },
+    );
+  }
   const col = colIn(first, start);
   await page.waitFor(`(() => { const p = ${dayPlace(col)}; return p !== null && Math.abs(p.${at}) < 2; })()`, {
     what: `${first} at the ${at} of the view after a find of "${text}"`,
@@ -2215,7 +2240,8 @@ test(
       const todayPulse = `${findPulse}.filter((p) => p.part === "header" || p.part === "body").length === 2`;
       for (const text of ["", "  "]) {
         const what = text ? "an Enter on white space" : "an empty Enter";
-        await scrollGridTo(0);
+        // Away from today, and from either end of the period, which it would grow (UI-30).
+        await scrollGridTo(`(${grid}.scrollWidth - ${grid}.clientWidth) / 2`);
         await page.waitFor(`!document.querySelector(".calendar-find-pulse")`, { what: `no pulse before ${what}` });
         await typeDate(text);
         await press("Enter");
@@ -2345,7 +2371,7 @@ const pulsedAt = (col) => `(() => {
 // today's, and pulses what was asked once it is drawn there: a day's column, a month's label
 // or the corner's year, each as Find today pulses today's column (docs/decisions/0042).
 test(
-  "[UI-27] [UI-21] from another period, a find of a day, a month or a year shows the period around its first day, places it, pulses its column, label or the corner's year, and keeps the vertical position; in the period shown it only scrolls",
+  "[UI-27] [UI-21] from another period, a find of a day, a month or a year shows the period around its first day, places it, pulses its column, label or the corner's year, and keeps the vertical position; of a day the period shown holds, it only scrolls",
   flow(async () => {
     const created = await addFillers(60, "pulse");
     const grid = `document.querySelector("[role=grid]")`;
@@ -2353,7 +2379,7 @@ test(
     const expected = (parts) => parts.map((part) => ({ part, peaks: 2, perSecond: 2, mark: null }));
     // What a pulse found is drawn over, against the pulses there are.
     const pulsedWhere = async (first, part) => {
-      const at = await page.evaluate(pulsedAt(colIn(first, periodAroundDay(first).start)));
+      const at = await page.evaluate(pulsedAt(colIn(first, (await shownPeriod()).start)));
       return { pulses: at.pulses, target: part === "month" ? at.month : part === "year" ? at.year : at.day };
     };
     try {
@@ -2398,12 +2424,13 @@ test(
           assert.deepEqual(await page.evaluate(findPulse), expected(parts), `the pulse of a second find of "${text}"`);
         }
 
-        // In the period shown, a find only scrolls, and pulses: a day of today's month, whose
-        // period is today's, sets no period, so it reads nothing and keeps the period. Not
-        // even while the period's own reads are out, held in the network here, which a period
-        // set again would start over.
+        // In the period shown, a find only scrolls, and pulses: a day four months on, in today's
+        // period though the period around it starts three months later, sets no period, so it
+        // reads nothing and keeps the period (docs/decisions/0045). Not even while the
+        // period's own reads are out, held in the network here, which a period set again would
+        // start over.
         const now = new Date();
-        const other = new Date(now.getFullYear(), now.getMonth(), now.getDate() === 1 ? 28 : 1, 12);
+        const other = new Date(now.getFullYear(), now.getMonth() + 4, 15, 12);
         const day = isoOf(other);
         const held = [];
         const hold = ({ requestId }) => held.push(requestId);
@@ -2596,13 +2623,13 @@ test(
       await page.waitFor(`[...document.querySelectorAll(".calendar-find-pulse")].some((el) => !el.dataset.e2e)`, { what: "the pulse started again" });
       assert.deepEqual(await page.evaluate(dayPulse), expected, "the pulse pressed again");
 
-      // Cut short by a change of period that is not a find, an edge step, it is over: only a
-      // press pulses (docs/decisions/0043). A find would start a pulse of its own, so it could
-      // not tell. The period a quarter on still holds today, where a pulse left running would
-      // still be drawn.
-      await stepPeriodLater();
+      // Cut short by a change of period that is not a find, the period growing with the scroll
+      // (UI-30), it is over: only a press pulses (docs/decisions/0043). A find would start a
+      // pulse of its own, so it could not tell. The period grown a quarter still holds today,
+      // where a pulse left running would still be drawn.
+      await growPeriodLater();
       await page.frames(2);
-      assert.deepEqual(await page.evaluate(dayPulse), [], "the pulse after an edge step");
+      assert.deepEqual(await page.evaluate(dayPulse), [], "the pulse after the period grew");
     } finally {
       await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
     }
@@ -2621,8 +2648,8 @@ test(
       await page.send("Emulation.setEmulatedMedia", { features: [] });
     }
 
-    // Pressed while today's period loads, and the period changed again before it has, by an
-    // edge step to a period that still holds today, it does not pulse once that one has
+    // Pressed while today's period loads, and the period changed again before it has, grown
+    // with the scroll to a period that still holds today, it does not pulse once that one has
     // loaded: the press was for a period no longer shown (docs/decisions/0043). Every read of
     // absences is held in the network until then, so no load ends before.
     await goToYear(year - 2);
@@ -2642,11 +2669,11 @@ test(
       await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}" && !document.querySelector(".calendar-mine")`, {
         what: "today's period loading",
       });
-      await stepPeriodLater();
-      assert.ok(await page.evaluate(`!document.querySelector(".calendar-mine")`), "the period a quarter on had loaded");
+      await growPeriodLater();
+      assert.ok(await page.evaluate(`!document.querySelector(".calendar-mine")`), "the period grown a quarter had loaded");
       holding = false;
       for (const requestId of held) await page.send("Fetch.continueRequest", { requestId });
-      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "the period a quarter on loaded" });
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "the period grown a quarter loaded" });
       await page.frames(3);
       assert.deepEqual(await page.evaluate(dayPulse), [], "a pulse for a press another change of period followed");
     } finally {
@@ -2657,14 +2684,13 @@ test(
   }),
 );
 
-/** Moves the period a quarter later with the button at its right end (UI-23): a change of
- * period that is not a find. The button goes once the period has more days to its right. */
-async function stepPeriodLater() {
-  const later = `[data-perf="period-later"]`;
+/** Grows the period a quarter later by scrolling the grid to its right end (UI-30): a change
+ * of period that is not a find. */
+async function growPeriodLater() {
+  const grid = `document.querySelector("[role=grid]")`;
+  const days = await page.evaluate(`${grid}.getAttribute("aria-colcount")`);
   await scrollGridTo(1e7);
-  await page.waitFor(`document.querySelector('${later}')`, { what: "the button at the period's right end" });
-  await page.click(later);
-  await page.waitFor(`!document.querySelector('${later}')`, { what: "the period moved a quarter later" });
+  await page.waitFor(`${grid}.getAttribute("aria-colcount") !== "${days}"`, { what: "the period grown a quarter later" });
 }
 
 /** Adds `count` people named to sort before "E2E Member", so the grid can scroll down, and
@@ -2682,27 +2708,41 @@ async function addFillers(count, prefix) {
   return created;
 }
 
-/** The day header nearest the given edge of the grid's day area, with where it is, its date
- * from its column index, and the grid's scroll. */
-function edgeDay(edge) {
-  const start = periodStart();
-  return page.evaluate(`(() => {
+/** The period the grid shows, read from what it draws: its first day, from a month label's
+ * tooltip and the day its left edge stands on, at midday, and how many days and months it
+ * holds. */
+async function shownPeriod() {
+  const labels = await page.evaluate(monthLabels);
+  const days = Number(await page.evaluate(`document.querySelector("[role=grid]").getAttribute("aria-colcount")`)) - 1;
+  const label = labels.find((l) => l.tooltip);
+  const [name, year] = label.tooltip.split(" ");
+  const start = new Date(Number(year), MONTH_NAMES.indexOf(name), 1 - label.index, 12);
+  const after = new Date(start.getFullYear(), start.getMonth(), start.getDate() + days, 12);
+  const months = (after.getFullYear() - start.getFullYear()) * 12 + after.getMonth() - start.getMonth();
+  const last = isoOf(new Date(after.getFullYear(), after.getMonth(), after.getDate() - 1, 12));
+  return { start, from: isoOf(start), to: last, days, months };
+}
+
+/** The day at the left edge of the grid's day area, and how far into it the view starts, in
+ * pixels: where the days in view are, whatever period holds them. */
+async function viewStart() {
+  const period = await shownPeriod();
+  const { left, day } = await page.evaluate(`(() => {
     const g = document.querySelector("[role=grid]");
-    const [corner, ...headers] = g.querySelectorAll("[role=columnheader]");
-    const left = corner.getBoundingClientRect().right;
-    const right = g.getBoundingClientRect().left + g.clientLeft + g.clientWidth;
-    const inView = headers.filter((h) => {
-      const r = h.getBoundingClientRect();
-      return r.left >= left - 0.5 && r.right <= right + 0.5;
-    });
-    const h = ${edge === "right" ? "inView.at(-1)" : "inView[0]"};
-    return {
-      col: Number(h.getAttribute("aria-colindex")),
-      x: h.getBoundingClientRect().left,
-      colCount: Number(g.getAttribute("aria-colcount")),
-      top: g.scrollTop,
-    };
-  })()`).then((d) => ({ ...d, iso: isoOf(new Date(start.getFullYear(), start.getMonth(), start.getDate() + d.col - 2, 12)) }));
+    return { left: g.scrollLeft, day: g.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width };
+  })()`);
+  const index = Math.floor(left / day + 1e-6);
+  const { start } = period;
+  return { day: isoOf(new Date(start.getFullYear(), start.getMonth(), start.getDate() + index, 12)), into: Math.round(left - index * day) };
+}
+
+/** The calendar quarters a period touches, as the cache names them (lib/period.ts). */
+function quartersOfPeriod({ from, to }) {
+  const keys = [];
+  const [y, m] = from.split("-").map(Number);
+  for (const d = new Date(y, m - 1 - ((m - 1) % 3), 1, 12); isoOf(d) <= to; d.setMonth(d.getMonth() + 3))
+    keys.push(`${d.getFullYear()}-Q${d.getMonth() / 3 + 1}`);
+  return keys;
 }
 
 /** How many reads of absences and of holidays the page has had answered since it loaded: two
@@ -2719,157 +2759,218 @@ async function periodReadsDuring(fn) {
     .sort();
 }
 
-/** periodReadsDuring's account of reading the calendar quarter holding the month `months`
- * after the period's first, and nothing else. */
-function quarterRead(months) {
-  const start = periodStart();
-  const month = new Date(start.getFullYear(), start.getMonth() + months, 1, 12);
-  const from = new Date(month.getFullYear(), month.getMonth() - (month.getMonth() % 3), 1, 12);
+/** periodReadsDuring's account of reading the calendar quarter holding the day `iso`, and
+ * nothing else. */
+function quarterRead(iso) {
+  const [y, m] = iso.split("-").map(Number);
+  const from = new Date(y, m - 1 - ((m - 1) % 3), 1, 12);
   const range = `${isoOf(from)} ${isoOf(new Date(from.getFullYear(), from.getMonth() + 3, 0, 12))}`;
   return [`absences ${range}`, `bank-holidays/catalog ${range}`];
 }
 
-// At either end of the period a click of the arrow moves it a quarter that way, keeping its length, with
-// the view where it was (docs/decisions/0039), and then scrolls on a page into the days it
-// added, as a click of the arrow does (docs/decisions/0041).
+/** Polls the period the grid shows until `condition` holds of it, and returns it. */
+async function untilPeriod(condition, what, timeout = 5_000) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const period = await shownPeriod();
+    if (condition(period)) return period;
+    if (Date.now() > deadline) throw new Error(`timed out after ${timeout} ms waiting for ${what}: ${JSON.stringify(period)}`);
+    await settle(50);
+  }
+}
+
+// The period follows the scroll (docs/decisions/0045): as the days in view come within two
+// months of an end, the next quarter that way is added, reading only it, with the days in
+// view where they were. On the right that moves nothing on screen and is done at once; on the
+// left it moves the scroll position, which may cut a gesture short, so it waits for the scroll
+// to rest (change spec 0020's measurement). It grows to 36 months, then shifts.
 test(
-  "[UI-23] [UI-21] [UI-1] [UI-22] at either end of the period a click of the arrow there moves it a quarter, keeping its length and the vertical position, renders once with the view kept, scrolls on a page smoothly, and reads only the quarter it adds",
+  "[UI-30] [UI-21] [UI-22] near an end the period grows a quarter, on the left at rest, reading only it, the view and the vertical position kept, to 36 months, then shifts; a quarter come back to reads nothing; a hold goes past the end",
   flow(async () => {
-    const created = await addFillers(60, "edge");
+    const created = await addFillers(60, "follow");
     try {
       await openCalendar();
       const grid = `document.querySelector("[role=grid]")`;
       // The people paint from the cache first, which holds no one added since it was written:
       // scrolled down before they are drawn, the grid would be too short to scroll.
       await page.waitFor(`Number(${grid}.getAttribute("aria-rowcount")) > 60`, { what: "the people added" });
-      const later = `[data-perf="period-later"]`;
-      const earlier = `[data-perf="period-earlier"]`;
-      const start = periodStart();
-      // Days in the period moved by `months`: its length kept, in months.
-      const daysMoved = (months) =>
-        Math.round(
-          (new Date(start.getFullYear(), start.getMonth() + 16 + months, 1, 12) -
-            new Date(start.getFullYear(), start.getMonth() + months, 1, 12)) /
-            86_400_000,
-        );
-      const firstDay = `(() => {
-        const h = document.querySelector('[role=columnheader][aria-colindex="2"]');
-        return h ? h.firstElementChild.textContent.trim() : null;
-      })()`;
-      // The grid's scroll, its width and a day's.
-      const view = () => page.evaluate(`(() => {
-        const g = ${grid};
-        const day = g.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width;
-        return { left: g.scrollLeft, width: g.clientWidth, day };
-      })()`);
-      // The days the step moved the period's start, three months either way.
-      const quarterDays = Math.round((new Date(start.getFullYear(), start.getMonth() + 3, 1, 12) - start) / 86_400_000);
-      // Where the days in view came to rest, in days on from where they were before the step,
-      // against the page a click of the arrow scrolls: nearly the width of the view.
-      const movedOn = (before, after, direction) => ({
-        days: (after.left - before.left + direction * quarterDays * before.day) / before.day,
-        page: (direction * before.width * 0.9) / before.day,
-      });
-
-      // Away from either end, neither button is offered: the arrows scroll.
-      await scrollGridTo(1400);
-      assert.deepEqual(
-        await page.evaluate(`[!!document.querySelector('${later}'), !!document.querySelector('${earlier}')]`),
-        [false, false],
-        "a period button away from the ends",
-      );
-
-      await page.evaluate(`${grid}.scrollTop = 600`);
-      await scrollGridTo(1e7);
-      const before = await edgeDay("right");
-      const beforeView = await view();
-      assert.ok(before.top > 0, "the grid did not scroll down");
-      assert.equal(before.col, before.colCount, "the last day in view at the right end is not the period's last");
-      assert.equal(
-        await page.evaluate(`document.querySelector('${later}')?.getAttribute("aria-label")`),
-        "Scroll right",
-        "the arrow at the right end",
-      );
-      // Every quarter of the period confirmed by the network once the page has read it, a step
-      // reads only the quarter it adds (UI-22).
+      // Every quarter of the period confirmed by the network once the page has read it, a
+      // growth reads only the quarter it adds (UI-22).
       await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
-      // Rendered once, for where the view goes: no day header the step adds is taken away again.
-      await page.evaluate(`window.e2eHeadersAdded = [];
+      await page.evaluate(`${grid}.scrollTop = 600`);
+      await page.frames(2);
+      const top = await page.evaluate(`${grid}.scrollTop`);
+      assert.ok(top > 0, "the grid did not scroll down");
+      const opened = await shownPeriod();
+      assert.equal(opened.months, 16, "the months of the period opened on");
+      const day = await page.evaluate(`${grid}.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width`);
+      let reads = await page.evaluate(periodReads);
+
+      // Right: the view's last day put 40 days from the period's last, within two months of
+      // it, by a scroll the app did not make. The next three months are added at once.
+      await page.evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth - ${grid}.clientWidth - ${70 * day}`);
+      await page.frames(3);
+      await settle(100);
+      assert.deepEqual(await shownPeriod(), opened, "the period with the view 70 days from its end");
+      let grown;
+      let written;
+      const rightReads = await periodReadsDuring(async () => {
+        written = await page.evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth - ${grid}.clientWidth - ${40 * day}`);
+        grown = await untilPeriod((p) => p.months !== 16, "the period grown on the right");
+        reads += 2;
+        await page.waitFor(`${periodReads} >= ${reads}`, { what: "the quarter added on the right read" });
+      });
+      assert.equal(grown.from, opened.from, "the period's first day after it grew on the right");
+      assert.equal(grown.months, 19, "the months of the period grown on the right");
+      assert.deepEqual(rightReads, quarterRead(grown.to), "what the growth on the right read");
+      const right = Math.floor(written / day + 1e-6);
+      assert.deepEqual(
+        await viewStart(),
+        {
+          day: isoOf(new Date(opened.start.getFullYear(), opened.start.getMonth(), opened.start.getDate() + right, 12)),
+          into: Math.round(written - right * day),
+        },
+        "where the days in view were after the growth on the right",
+      );
+      const afterRight = grown;
+      assert.equal(await page.evaluate(`${grid}.scrollTop`), top, "the grid's vertical position after the growth on the right");
+
+      // Left: from 75 days after the period's first day, a wheel gesture that runs 40 days to
+      // the left, into the first two months. Nothing is added while it runs, and it runs its
+      // whole length; once it rests the three months before are added, the days in view kept
+      // where they came to rest, and rendered once: no day header drawn for the new period
+      // is taken away again.
+      await page.evaluate(`${grid}.scrollLeft = ${75 * day}`);
+      await gridScrollSettled();
+      await settle(100);
+      const box = await page.evaluate(`(() => {
+        const r = ${grid}.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), left: ${grid}.scrollLeft };
+      })()`);
+      await page.evaluate(`(() => {
+        const g = ${grid};
+        window.e2eDuring = new Set();
+        window.e2eRest = null;
+        window.e2eLast = null;
+        g.addEventListener("scroll", () => {
+          if (window.e2eRest !== null) return;
+          window.e2eDuring.add(g.getAttribute("aria-colcount"));
+          window.e2eLast = g.scrollLeft;
+        });
+        // Where the gesture came to rest is where its last scroll left the view: by the time
+        // a listener added here sees scrollend, the app's own may have moved it.
+        g.addEventListener("scrollend", () => { window.e2eRest ??= window.e2eLast; });
+        window.e2eHeadersAdded = [];
         window.e2eHeaders = new MutationObserver((records) => {
+          if (window.e2eRest === null) return;
           for (const r of records) window.e2eHeadersAdded.push(...[...r.addedNodes].filter((n) => n.nodeType === 1 && n.getAttribute("role") === "columnheader"));
         });
-        window.e2eHeaders.observe(${grid}.querySelector("[role=row]"), { childList: true })`);
-      let laterView;
-      const laterReads = await periodReadsDuring(async () => {
-        await page.click(later);
-        // Read from the click, to see the scroll on in motion.
-        laterView = await gridScrollSettled();
-        await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${daysMoved(3) + 1}"`, {
-          what: "the period moved three months later",
-        });
-        await page.waitFor(`${periodReads} >= 6`, { what: "the quarter the step adds read" });
+        window.e2eHeaders.observe(g.querySelector("[role=row]"), { childList: true });
+      })()`);
+      const leftReads = await periodReadsDuring(async () => {
+        // A positive distance scrolls left.
+        await page.send("Input.synthesizeScrollGesture", { x: box.x, y: box.y, xDistance: 40 * day, yDistance: 0, speed: 1500, gestureSourceType: "mouse" });
+        await page.waitFor(`window.e2eRest !== null`, { what: "the gesture at rest" });
+        grown = await untilPeriod((p) => p.months !== 19, "the period grown on the left");
+        reads += 2;
+        await page.waitFor(`${periodReads} >= ${reads}`, { what: "the quarter added on the left read" });
       });
-      assert.deepEqual(laterReads, quarterRead(16 + 2), "what the step later read");
-      const headersAdded = await page.evaluate(`(() => {
+      const gesture = await page.evaluate(`(() => {
         window.e2eHeaders.disconnect();
         const added = window.e2eHeadersAdded;
-        return { added: added.length, removed: added.filter((n) => !n.isConnected).length };
+        return { during: [...window.e2eDuring], rest: window.e2eRest, removed: added.filter((n) => !n.isConnected).length, added: added.length };
       })()`);
-      assert.ok(headersAdded.added > 0, "the step added no day header");
-      assert.equal(headersAdded.removed, 0, `day headers the step rendered and took away again, of ${headersAdded.added}`);
-      // The days in view a page later than before the step: rendered where they were, three
-      // months nearer the period's start, then scrolled on.
-      const movedLater = movedOn(beforeView, laterView, 1);
-      assert.ok(Math.abs(movedLater.days - movedLater.page) * beforeView.day < 2, `the days in view moved on ${movedLater.days} days after the step later, not a page of ${movedLater.page}`);
-      // Smoothly, from where the step drew them.
-      assert.ok(
-        scrolledSmoothly(laterView, laterView.left - movedLater.page * beforeView.day),
-        `the step later did not scroll on smoothly: ${laterView.path}`,
-      );
-      assert.equal(await page.evaluate(`${grid}.scrollTop`), before.top, "the grid's vertical position after the move later");
-      assert.equal(await page.evaluate(`!!document.querySelector('${later}')`), false, "the button still offered once moved");
+      assert.deepEqual(gesture.during, [String(afterRight.days + 1)], "the period's columns while the gesture ran");
+      assert.ok(Math.abs(box.left - gesture.rest - 40 * day) < 2, `the gesture ran ${box.left - gesture.rest} px of ${40 * day}`);
+      assert.equal(gesture.removed, 0, `day headers the growth on the left rendered and took away again, of ${gesture.added}`);
+      assert.equal(grown.to, afterRight.to, "the period's last day after it grew on the left");
+      assert.equal(grown.months, 22, "the months of the period grown on the left");
+      assert.equal(monthsBetween(grown.from, opened.from), 3, "the months added before the period's first day");
+      assert.deepEqual(leftReads, quarterRead(grown.from), "what the growth on the left read");
+      const restDay = isoOf(new Date(opened.start.getFullYear(), opened.start.getMonth(), opened.start.getDate() + Math.floor(gesture.rest / day + 1e-6), 12));
+      assert.equal((await viewStart()).day, restDay, "the day at the left of the view after the growth on the left");
+      assert.equal(await page.evaluate(`${grid}.scrollTop`), top, "the grid's vertical position after the growth on the left");
 
-      // The same at the left end, back where the period started.
-      await scrollGridTo(0);
-      const left = await edgeDay("left");
-      const leftView = await view();
-      assert.equal(left.col, 2, "the first day in view at the left end is not the period's first");
-      assert.equal(
-        await page.evaluate(`document.querySelector('${earlier}')?.getAttribute("aria-label")`),
-        "Scroll left",
-        "the arrow at the left end",
-      );
-      let earlierView;
-      const earlierReads = await periodReadsDuring(async () => {
-        await page.click(earlier);
-        earlierView = await gridScrollSettled();
-        await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${daysMoved(0) + 1}"`, {
-          what: "the period moved three months earlier",
+      // Held, the right arrow scrolls on past where the period ended, growing it as it goes,
+      // until let go; letting go pages nothing.
+      await page.evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth - ${grid}.clientWidth - ${64 * day}`);
+      await gridScrollSettled();
+      const ended = await page.evaluate(`${grid}.scrollWidth - ${grid}.clientWidth`);
+      const { x, y } = await sideButton("right");
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+      await page.waitFor(`${grid}.scrollLeft > ${ended + 2 * day}`, { what: "the hold past where the period ended", timeout: 10_000 });
+      await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+      const released = await page.evaluate(`${grid}.scrollLeft`);
+      const afterHold = await gridScrollSettled();
+      assert.ok(afterHold.left - released < day, `letting go of the hold scrolled on ${afterHold.left - released} px`);
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+      grown = await shownPeriod();
+      assert.equal(grown.months, 25, "the months of the period the hold grew");
+      reads += 2;
+      await page.waitFor(`${periodReads} >= ${reads}`, { what: "the quarter the hold added read" });
+
+      // To the right end again and again: a quarter at a time to 36 months, then a quarter on
+      // at the end drops one at the start, the length staying 36 months once at rest. Only the
+      // quarter added is read, and the days in view stay where they are.
+      const lengths = [];
+      for (let i = 0; i < 6; i++) {
+        const before = grown;
+        // The day the view's end puts at its left, before the scroll there grows anything.
+        const kept = await page.evaluate(`Math.floor((${grid}.scrollWidth - ${grid}.clientWidth) / ${day} + 1e-6)`)
+          .then((index) => isoOf(new Date(before.start.getFullYear(), before.start.getMonth(), before.start.getDate() + index, 12)));
+        const stepReads = await periodReadsDuring(async () => {
+          await page.evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth`);
+          grown = await untilPeriod((p) => p.to > before.to && p.months <= 36, `growth ${i + 1} at rest`);
+          reads += 2;
+          await page.waitFor(`${periodReads} >= ${reads}`, { what: `the quarter growth ${i + 1} added read` });
         });
-        await page.waitFor(`${periodReads} >= 8`, { what: "the quarter the step adds read" });
+        await gridScrollSettled();
+        lengths.push(grown.months);
+        assert.equal(monthsBetween(before.to, grown.to), 3, `the months growth ${i + 1} added at the end`);
+        assert.deepEqual(stepReads, quarterRead(grown.to), `what growth ${i + 1} read`);
+        assert.equal((await viewStart()).day, kept, `the day at the left of the view after growth ${i + 1}`);
+        assert.equal(await page.evaluate(`${grid}.scrollTop`), top, `the grid's vertical position after growth ${i + 1}`);
+      }
+      assert.deepEqual(lengths, [28, 31, 34, 36, 36, 36], "the months of the period as it grew");
+
+      // Back to the start: the quarter added before it was dropped by a shift, and is still
+      // known, so it reads nothing; the cache holds the period's quarters again, and only them.
+      const shifted = grown;
+      const backReads = await periodReadsDuring(async () => {
+        await page.evaluate(`${grid}.scrollLeft = 0`);
+        grown = await untilPeriod((p) => p.from < shifted.from, "the period grown back on the left");
+        await settle(NOTHING_HAPPENED_MS);
       });
-      assert.deepEqual(earlierReads, quarterRead(0), "what the step earlier read");
-      const movedEarlier = movedOn(leftView, earlierView, -1);
-      assert.ok(Math.abs(movedEarlier.days - movedEarlier.page) * leftView.day < 2, `the days in view moved on ${movedEarlier.days} days after the step earlier, not a page of ${movedEarlier.page}`);
-      assert.ok(
-        scrolledSmoothly(earlierView, earlierView.left - movedEarlier.page * leftView.day),
-        `the step earlier did not scroll on smoothly: ${earlierView.path}`,
+      assert.equal(grown.months, 36, "the months of the period grown back on the left");
+      assert.ok(!quartersOfPeriod(shifted).includes(quartersOfPeriod(grown)[0]), "the quarter come back to was not dropped");
+      assert.deepEqual(backReads, [], "what coming back to a quarter dropped read");
+      const absencesKeys = `Object.keys(localStorage).filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)})).sort()`;
+      await page.waitFor(`${absencesKeys}.length === ${quartersOfPeriod(grown).length}`, { what: "the period's quarters cached" });
+      assert.deepEqual(
+        await page.evaluate(absencesKeys),
+        quartersOfPeriod(grown).map((q) => `${STORAGE_PREFIX}absences:${q}.v4`).sort(),
+        "the absences cached at 36 months",
       );
-      assert.equal(await page.evaluate(`${grid}.scrollTop`), before.top, "the grid's vertical position after the move earlier");
-      await scrollGridTo(0);
-      assert.equal(await page.evaluate(firstDay), "1", "the period's first day");
+      assert.equal(await page.evaluate(`${grid}.scrollTop`), top, "the grid's vertical position after coming back");
     } finally {
       for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
     }
   }),
 );
 
-// The arrow beside the grid is the one button at its side wherever the view is, the period's
-// end included, where its click moves the period: the focus stays on it throughout, so a
-// keyboard can page on to the end and step on past it (docs/decisions/0040,
-// docs/decisions/0045).
+/** How many months from the month of `from` to that of `to`. */
+function monthsBetween(from, to) {
+  const [fy, fm] = from.split("-").map(Number);
+  const [ty, tm] = to.split("-").map(Number);
+  return (ty - fy) * 12 + tm - fm;
+}
+
+// The arrow beside the grid is the one button at its side wherever the view is: the focus
+// stays on it as it pages, so a keyboard can page on into the days the period adds as the
+// view nears its end (docs/decisions/0040, docs/decisions/0045).
 test(
-  "[UI-23] [UI-26] from the keyboard, the focus stays on the arrow at either end, named as it is everywhere, as the grid reaches it and as the period steps, and a hold that scrolls to the end moves nothing",
+  "[UI-26] [UI-30] from the keyboard, the focus stays on the arrow, named as it is everywhere, as it pages to where the period ended and on past it",
   flow(async () => {
     await openCalendar();
     const grid = `document.querySelector("[role=grid]")`;
@@ -2881,45 +2982,32 @@ test(
       const beside = ${side === "right" ? "r.left >= g.right" : "r.right <= g.left"};
       return e.tagName === "BUTTON" && beside ? e.getAttribute("aria-label") : null;
     })()`);
-    const atEnd = (side) => (side === "right" ? `${grid}.scrollLeft >= ${grid}.scrollWidth - ${grid}.clientWidth - 1` : `${grid}.scrollLeft === 0`);
-    const colCount = () => page.evaluate(`${grid}.getAttribute("aria-colcount")`);
 
     for (const [side, arrow] of [
       ["right", "Scroll right"],
       ["left", "Scroll left"],
     ]) {
-      // A page from the end, so one press of the arrow reaches it.
+      // Pressed until the view has gone past where the period ended when the presses began.
+      const opened = await shownPeriod();
       await page.evaluate(`${grid}.scrollLeft = ${side === "right" ? `${grid}.scrollWidth - ${grid}.clientWidth - 100` : 100}`);
-      await page.frames(3);
+      await gridScrollSettled();
       await focusOn(`button[aria-label="${arrow}"]`);
-      await press("Enter");
-      await page.waitFor(atEnd(side), { what: `the ${side} end reached` });
-      await gridScrollSettled();
-      assert.equal(await focusedAt(side), arrow, `the focus once the ${side} end is reached`);
-
-      // Stepped, the period's end is three months away, and the focus is on the arrow still.
-      await press("Enter");
-      await page.waitFor(`!(${atEnd(side)})`, { what: `the period stepped from the ${side} end` });
-      await gridScrollSettled();
-      assert.equal(await focusedAt(side), arrow, `the focus once the period has stepped from the ${side} end`);
+      for (let i = 0; i < 3; i++) {
+        await press("Enter");
+        await gridScrollSettled();
+        assert.equal(await focusedAt(side), arrow, `the focus after press ${i + 1} to the ${side}`);
+      }
+      // Grown that way, not moved: under 36 months the other end stays.
+      const view = await viewStart();
+      const grown = await shownPeriod();
+      if (side === "right") {
+        assert.ok(view.day > opened.to, `the view at ${view.day}, not past the period's last day, ${opened.to}`);
+        assert.equal(grown.from, opened.from, "the period's first day after paging past its last");
+      } else {
+        assert.ok(view.day < opened.from, `the view at ${view.day}, not before the period's first day, ${opened.from}`);
+        assert.equal(grown.to, opened.to, "the period's last day after paging past its first");
+      }
     }
-
-    // Held down, the arrow scrolls on to the end: letting go there moves nothing.
-    await page.evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth - ${grid}.clientWidth - 100`);
-    await page.frames(3);
-    const arrow = await page.evaluate(`(() => {
-      const r = document.querySelector('button[aria-label="Scroll right"]').getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    })()`);
-    const period = await colCount();
-    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...arrow });
-    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...arrow, button: "left", clickCount: 1 });
-    await page.waitFor(atEnd("right"), { what: "the hold scrolled to the end" });
-    await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...arrow, button: "left", clickCount: 1 });
-    await settle(NOTHING_HAPPENED_MS);
-    assert.equal(await colCount(), period, "releasing a hold at the end moved the period");
-    assert.ok(await page.evaluate(atEnd("right")), "releasing a hold at the end moved the view");
-    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
   }),
 );
 
@@ -3003,7 +3091,6 @@ test(
     const grid = `document.querySelector("[role=grid]")`;
     const colCount = () => page.evaluate(`${grid}.getAttribute("aria-colcount")`);
     await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
-    const period = await colCount();
     const middle = () => scrollGridTo(`(${grid}.scrollWidth - ${grid}.clientWidth) / 2`);
 
     // One chevron each, the same one, and one name, wherever the view is.
@@ -3059,6 +3146,8 @@ test(
     // smoothly, either way: never to the end, and reading nothing.
     for (const [side, direction] of [["right", 1], ["left", -1]]) {
       const before = await middle();
+      // The period as the scrolls to either end above grew it (UI-30).
+      const period = await colCount();
       const reads = await periodReadsDuring(async () => {
         await doubleClickAt(await sideButton(side));
         const rest = await gridScrollSettled();
@@ -3161,6 +3250,7 @@ test(
         width: headers[0].getBoundingClientRect().width,
         scrollLeft: g.scrollLeft,
         maxScroll: g.scrollWidth - g.clientWidth,
+        days: Number(g.getAttribute("aria-colcount")) - 1,
         headers: headers.map((h) => ({
           col: Number(h.getAttribute("aria-colindex")),
           day: h.firstElementChild.textContent.trim(),
@@ -3171,37 +3261,43 @@ test(
     })()`;
     const counts = [];
     let view;
-    // From the period's first day to its last, about seven weeks a step.
-    for (let at = 0; ; at += 1400) {
-      await page.evaluate(`${grid}.scrollLeft = ${at}`);
-      await page.frames(3);
-      view = await page.evaluate(seen);
-      const where = `scrolled to ${view.scrollLeft}`;
-      const { headers, width } = view;
-      counts.push(headers.length);
-      assert.ok(headers.length > 0, `no day header ${where}`);
-      headers.forEach((h, i) => {
-        assert.equal(h.col, headers[0].col + i, `the column indexes run on ${where}`);
-        const index = h.col - 2;
-        assert.ok(Math.abs(h.left - (view.dayZero + index * width)) < 1, `column ${h.col} is not where its index puts it ${where}`);
-        const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index, 12);
-        assert.equal(h.day, String(date.getDate()), `column ${h.col} is not ${isoOf(date)} ${where}`);
-      });
-      assert.ok(headers[0].left <= view.cornerRight, `the first day in view has no header ${where}`);
-      const last = headers.at(-1);
-      assert.ok(last.right >= view.right || last.col === days + 1, `the last day in view has no header ${where}`);
-      // A month beyond either edge of the view as well, so a scroll lands on days already
-      // there: from the 1st of the month before the first day in view to the last day of the
-      // month after the last, as far as the period goes.
-      const dateAt = (index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index, 12);
-      const firstInView = dateAt(Math.floor(view.scrollLeft / width));
-      const lastInView = dateAt(Math.min(days - 1, Math.floor((view.scrollLeft + view.right - view.cornerRight - 1) / width)));
-      const from = Math.max(0, dayIndexOf(isoOf(new Date(firstInView.getFullYear(), firstInView.getMonth() - 1, 1, 12))));
-      const to = Math.min(days - 1, dayIndexOf(isoOf(new Date(lastInView.getFullYear(), lastInView.getMonth() + 2, 0, 12))));
-      assert.ok(headers[0].col - 2 <= from, `the month before the view is not rendered ${where}: from column ${headers[0].col}`);
-      assert.ok(last.col - 2 >= to, `the month after the view is not rendered ${where}: to column ${last.col}`);
-      if (view.scrollLeft >= view.maxScroll - 1) break;
-    }
+    // From the period's first day to its last, about seven weeks a step, the scroll never at
+    // rest, so the period does not grow on the left and its days keep their columns; on the
+    // right it grows as the view nears the end (UI-30).
+    await withoutRest(async () => {
+      for (let at = 0; ; at += 1400) {
+        await page.evaluate(`${grid}.scrollLeft = ${at}`);
+        await page.frames(3);
+        view = await page.evaluate(seen);
+        const where = `scrolled to ${view.scrollLeft}`;
+        const { headers, width } = view;
+        counts.push(headers.length);
+        assert.ok(headers.length > 0, `no day header ${where}`);
+        headers.forEach((h, i) => {
+          assert.equal(h.col, headers[0].col + i, `the column indexes run on ${where}`);
+          const index = h.col - 2;
+          assert.ok(Math.abs(h.left - (view.dayZero + index * width)) < 1, `column ${h.col} is not where its index puts it ${where}`);
+          const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index, 12);
+          assert.equal(h.day, String(date.getDate()), `column ${h.col} is not ${isoOf(date)} ${where}`);
+        });
+        assert.ok(headers[0].left <= view.cornerRight, `the first day in view has no header ${where}`);
+        const last = headers.at(-1);
+        assert.ok(last.right >= view.right || last.col === view.days + 1, `the last day in view has no header ${where}`);
+        // A month beyond either edge of the view as well, so a scroll lands on days already
+        // there: from the 1st of the month before the first day in view to the last day of the
+        // month after the last, as far as the period goes.
+        const dateAt = (index) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + index, 12);
+        const firstInView = dateAt(Math.floor(view.scrollLeft / width));
+        const lastIndex = Math.min(view.days - 1, Math.floor((view.scrollLeft + view.right - view.cornerRight - 1) / width));
+        const lastInView = dateAt(lastIndex);
+        const from = Math.max(0, dayIndexOf(isoOf(new Date(firstInView.getFullYear(), firstInView.getMonth() - 1, 1, 12))));
+        const to = Math.min(view.days - 1, dayIndexOf(isoOf(new Date(lastInView.getFullYear(), lastInView.getMonth() + 2, 0, 12))));
+        assert.ok(headers[0].col - 2 <= from, `the month before the view is not rendered ${where}: from column ${headers[0].col}`);
+        assert.ok(last.col - 2 >= to, `the month after the view is not rendered ${where}: to column ${last.col}`);
+        // Once the last day of the period opened on is in view.
+        if (lastIndex >= days - 1 || view.scrollLeft >= view.maxScroll - 1) break;
+      }
+    });
     assert.ok(counts.length >= 4, `only ${counts.length} positions across the period`);
     // The months in view and one either side: never more than that, wherever the view is.
     const inView = Math.ceil((view.right - view.cornerRight) / view.width);
@@ -3222,6 +3318,18 @@ const monthLabels = `(() => {
     return { index, text: label.textContent.trim(), tooltip: label.dataset.tooltip ?? null };
   });
 })()`;
+
+/** Runs `fn` with the grid's scroll never at rest as far as the app can tell: its scrollend
+ * events are stopped on their way down, so the period does not grow or shift on the left
+ * (UI-30) while a flow reads the days of the period opened on by their columns. */
+async function withoutRest(fn) {
+  await page.evaluate(`window.e2eNoRest = (e) => e.stopPropagation(); window.addEventListener("scrollend", window.e2eNoRest, true)`);
+  try {
+    return await fn();
+  } finally {
+    await page.evaluate(`window.removeEventListener("scrollend", window.e2eNoRest, true)`);
+  }
+}
 
 /** Scrolls the grid to `left`, and back the position it reached. */
 async function scrollGridTo(left) {
@@ -3252,29 +3360,8 @@ test(
       String(periodDays() + 1),
       "the grid's column count: the names, then every day of the period",
     );
-    await scrollGridTo(0);
-    const first = await page.evaluate(`(() => {
-      const h = document.querySelector('[role=columnheader][aria-colindex="2"]');
-      return h && { day: h.firstElementChild.textContent.trim(), weekday: h.lastElementChild.textContent.trim() };
-    })()`);
-    const start = periodStart();
-    const weekday = await page.evaluate(`new Intl.DateTimeFormat(navigator.language, { weekday: "short" }).format(new Date(${start.getFullYear()}, ${start.getMonth()}, 1, 12))`);
-    assert.deepEqual(first, { day: "1", weekday }, "the period's first day");
-    const view = await scrollGridTo(1e7);
-    assert.ok(view.end, "the grid did not scroll to its end");
-    const last = await page.evaluate(`(() => {
-      const h = document.querySelector('[role=columnheader][aria-colindex="${periodDays() + 1}"]');
-      return h && h.firstElementChild.textContent.trim();
-    })()`);
-    const lastDay = new Date(periodEnd().getFullYear(), periodEnd().getMonth(), 0, 12);
-    assert.equal(last, String(lastDay.getDate()), `the period's last day, ${isoOf(lastDay)}`);
-    assert.equal(
-      await page.evaluate(`document.querySelector('[role=columnheader][aria-colindex="${periodDays() + 2}"]')`),
-      null,
-      "a day after the period's last",
-    );
-
-    // Each quarter of the period, and nothing else: the older year's key is swept.
+    // Each quarter of the period, and nothing else: the older year's key is swept. Read
+    // before the view goes near an end, where the period would grow (UI-30).
     const expected = periodQuarters();
     await page.waitFor(`${absencesKeys}.length === ${expected.length}`, { what: "the period's quarters cached" });
     assert.deepEqual(
@@ -3287,6 +3374,26 @@ test(
       expected.map((q) => `${STORAGE_PREFIX}holidays:${q}.v2`).sort(),
       "the holidays cached",
     );
+
+    // Its first day, by a scroll that never rests, so the period does not grow there first;
+    // and its last, which the period grows past at once.
+    const first = await withoutRest(async () => {
+      await scrollGridTo(0);
+      return page.evaluate(`(() => {
+        const h = document.querySelector('[role=columnheader][aria-colindex="2"]');
+        return h && { day: h.firstElementChild.textContent.trim(), weekday: h.lastElementChild.textContent.trim() };
+      })()`);
+    });
+    const start = periodStart();
+    const weekday = await page.evaluate(`new Intl.DateTimeFormat(navigator.language, { weekday: "short" }).format(new Date(${start.getFullYear()}, ${start.getMonth()}, 1, 12))`);
+    assert.deepEqual(first, { day: "1", weekday }, "the period's first day");
+    await scrollGridTo(`${periodDays() * 28}`);
+    const last = await page.evaluate(`(() => {
+      const h = document.querySelector('[role=columnheader][aria-colindex="${periodDays() + 1}"]');
+      return h && h.firstElementChild.textContent.trim();
+    })()`);
+    const lastDay = new Date(periodEnd().getFullYear(), periodEnd().getMonth(), 0, 12);
+    assert.equal(last, String(lastDay.getDate()), `the period's last day, ${isoOf(lastDay)}`);
   }),
 );
 
@@ -3388,12 +3495,17 @@ test(
 );
 
 // An absence is clamped to the period, not to a year: across 31 December it is one run, and
-// where the period's edge cuts it, it fades toward that edge (docs/decisions/0039).
+// where the period's edge cuts it, it fades toward that edge (docs/decisions/0039). The view
+// meets an edge only while the scroll runs, before the period grows past it (UI-30): at the
+// start, which waits for the scroll to rest, and at the end once the period is three months
+// over 36, as far as it grows before a rest.
 test(
   "[UI-2] [UI-3] [UI-13] an absence across 31 December is one run, and one the period's edge cuts fades toward that edge only, says so in its name and tooltip, and does not fade under forced colors",
   flow(async () => {
     const start = periodStart();
-    const end = periodEnd();
+    // The day after the period grown as far as it goes with the scroll never at rest: three
+    // months at a time from 16, to 37.
+    const end = new Date(start.getFullYear(), start.getMonth() + 37, 1, 12);
     const day = (base, offset) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset, 12);
     // The period's first 31 December, whatever its weekday: a period starts on the 1st of a
     // month and runs sixteen months, so it always holds one and the 1 January after it.
@@ -3417,76 +3529,92 @@ test(
       await page.waitFor(`document.querySelectorAll(".calendar-row [role=gridcell][class]").length >= 2`, {
         what: "the seeded absences drawn",
       });
-      // The period's first weekday and its last: the runs there are the ones cut.
-      const fade = "rgba(0, 0, 0, 0.2)";
-      const fades = (mask) => mask.split(fade).length - 1;
-      const first = (await drawnOn(isoOf(weekdayFrom(start, 1)))).run;
-      assert.ok(first, "nothing drawn on the period's first weekday");
-      assert.match(first.mask, /^linear-gradient\((to right|90deg),/, "the run cut by the period's start");
-      assert.equal(fades(first.mask), 1, `the run cut by the period's start fades at one end: ${first.mask}`);
-      const last = (await drawnOn(isoOf(weekdayFrom(day(end, -1), -1)))).run;
-      assert.ok(last, "nothing drawn on the period's last weekday");
-      assert.match(last.mask, /^linear-gradient\((to left|270deg),/, "the run cut by the period's end");
-      assert.equal(fades(last.mask), 1, `the run cut by the period's end fades at one end: ${last.mask}`);
-      // The run after the cut one, still the same absence, does not fade.
-      const inside = (await drawnOn(isoOf(weekdayFrom(day(start, 10), 1)))).run;
-      assert.equal(inside?.mask, "none", "a run of the cut absence away from the edge");
+      await withoutRest(async () => {
+        const grid = `document.querySelector("[role=grid]")`;
+        for (let columns = null; ; ) {
+          const now = await page.evaluate(`${grid}.getAttribute("aria-colcount")`);
+          if (now === columns) break;
+          columns = now;
+          await scrollGridTo(1e7);
+        }
+        assert.equal(
+          await page.evaluate(`${grid}.getAttribute("aria-colcount")`),
+          String(Math.round((end - start) / 86_400_000) + 1),
+          "the period grown with the scroll never at rest",
+        );
+        // The period's first read, in two ranges, and one for each quarter it grew by.
+        await page.waitFor(`${periodReads} >= ${2 * (2 + 7)}`, { what: "the quarters the period grew by read" });
+        // The period's first weekday and its last: the runs there are the ones cut.
+        const fade = "rgba(0, 0, 0, 0.2)";
+        const fades = (mask) => mask.split(fade).length - 1;
+        const first = (await drawnOn(isoOf(weekdayFrom(start, 1)))).run;
+        assert.ok(first, "nothing drawn on the period's first weekday");
+        assert.match(first.mask, /^linear-gradient\((to right|90deg),/, "the run cut by the period's start");
+        assert.equal(fades(first.mask), 1, `the run cut by the period's start fades at one end: ${first.mask}`);
+        const last = (await drawnOn(isoOf(weekdayFrom(day(end, -1), -1)))).run;
+        assert.ok(last, "nothing drawn on the period's last weekday");
+        assert.match(last.mask, /^linear-gradient\((to left|270deg),/, "the run cut by the period's end");
+        assert.equal(fades(last.mask), 1, `the run cut by the period's end fades at one end: ${last.mask}`);
+        // The run after the cut one, still the same absence, does not fade.
+        const inside = (await drawnOn(isoOf(weekdayFrom(day(start, 10), 1)))).run;
+        assert.equal(inside?.mask, "none", "a run of the cut absence away from the edge");
 
-      // What the fade says, said in words too: in a cut run's accessible name and tooltip.
-      const continues = (where) => `(continues ${where} the period shown)`;
-      const firstWeekday = isoOf(weekdayFrom(start, 1));
-      const lastWeekday = isoOf(weekdayFrom(day(end, -1), -1));
-      assert.ok(first.label.includes(continues("before")), `the cut run's accessible name: ${first.label}`);
-      assert.ok(!first.label.includes(continues("after")), `the cut run's accessible name: ${first.label}`);
-      assert.ok(last.label.includes(continues("after")), `the cut run's accessible name: ${last.label}`);
-      assert.ok(!inside.label.includes("continues"), `a run away from the edge: ${inside.label}`);
-      await showDay(firstWeekday);
-      const [read] = await accessibility(`[${runOn(firstWeekday)}]`);
-      assert.ok(read.name.includes(continues("before")), `the cut run as read: ${read.name}`);
-      for (const [iso, where] of [[firstWeekday, "before"], [lastWeekday, "after"]])
-        assert.ok((await tooltipOn(iso)).includes(continues(where)), `the tooltip on ${iso} does not say it continues ${where}`);
+        // What the fade says, said in words too: in a cut run's accessible name and tooltip.
+        const continues = (where) => `(continues ${where} the period shown)`;
+        const firstWeekday = isoOf(weekdayFrom(start, 1));
+        const lastWeekday = isoOf(weekdayFrom(day(end, -1), -1));
+        assert.ok(first.label.includes(continues("before")), `the cut run's accessible name: ${first.label}`);
+        assert.ok(!first.label.includes(continues("after")), `the cut run's accessible name: ${first.label}`);
+        assert.ok(last.label.includes(continues("after")), `the cut run's accessible name: ${last.label}`);
+        assert.ok(!inside.label.includes("continues"), `a run away from the edge: ${inside.label}`);
+        await showDay(firstWeekday);
+        const [read] = await accessibility(`[${runOn(firstWeekday)}]`);
+        assert.ok(read.name.includes(continues("before")), `the cut run as read: ${read.name}`);
+        for (const [iso, where] of [[firstWeekday, "before"], [lastWeekday, "after"]])
+          assert.ok((await tooltipOn(iso)).includes(continues(where)), `the tooltip on ${iso} does not say it continues ${where}`);
 
-      // Under forced colors no fade: the run is drawn whole in its system color.
-      await page.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
-      try {
-        for (const iso of [firstWeekday, lastWeekday])
-          assert.equal((await drawnOn(iso)).run?.mask, "none", `the cut run on ${iso} under forced colors`);
-      } finally {
-        await page.send("Emulation.setEmulatedMedia", { features: [] });
-      }
+        // Under forced colors no fade: the run is drawn whole in its system color.
+        await page.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
+        try {
+          for (const iso of [firstWeekday, lastWeekday])
+            assert.equal((await drawnOn(iso)).run?.mask, "none", `the cut run on ${iso} under forced colors`);
+        } finally {
+          await page.send("Emulation.setEmulatedMedia", { features: [] });
+        }
 
-      // Across 31 December, one run per stretch of weekdays or of weekend, as anywhere else,
-      // none faded: the year's end cuts nothing.
-      await showDay(isoOf(newYearsEve));
-      const indexes = [];
-      for (let i = dayIndexOf(acrossTheYear.startDate); i <= dayIndexOf(acrossTheYear.endDate); i++) indexes.push(i);
-      const weekend = (index) => [0, 6].includes(day(start, index).getDay());
-      const stretches = indexes.filter((i, k) => k === 0 || weekend(i) !== weekend(indexes[k - 1])).length;
-      const runs = await page.evaluate(`(() => {
-        const g = document.querySelector("[role=grid]");
-        const [corner, header] = g.querySelectorAll("[role=columnheader]");
-        const width = header.getBoundingClientRect().width;
-        const dayZero = corner.getBoundingClientRect().right - g.scrollLeft;
-        const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
-        const y = mine.top + mine.height / 2;
-        const cells = [...document.querySelectorAll(".calendar-row [role=gridcell]")];
-        const found = ${JSON.stringify(indexes)}.map((i) => {
-          const x = dayZero + (i + 0.5) * width;
-          return cells.find((e) => {
-            const b = e.getBoundingClientRect();
-            return b.left <= x && x <= b.right && b.top <= y && y <= b.bottom;
+        // Across 31 December, one run per stretch of weekdays or of weekend, as anywhere else,
+        // none faded: the year's end cuts nothing.
+        await showDay(isoOf(newYearsEve));
+        const indexes = [];
+        for (let i = dayIndexOf(acrossTheYear.startDate); i <= dayIndexOf(acrossTheYear.endDate); i++) indexes.push(i);
+        const weekend = (index) => [0, 6].includes(day(start, index).getDay());
+        const stretches = indexes.filter((i, k) => k === 0 || weekend(i) !== weekend(indexes[k - 1])).length;
+        const runs = await page.evaluate(`(() => {
+          const g = document.querySelector("[role=grid]");
+          const [corner, header] = g.querySelectorAll("[role=columnheader]");
+          const width = header.getBoundingClientRect().width;
+          const dayZero = corner.getBoundingClientRect().right - g.scrollLeft;
+          const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
+          const y = mine.top + mine.height / 2;
+          const cells = [...document.querySelectorAll(".calendar-row [role=gridcell]")];
+          const found = ${JSON.stringify(indexes)}.map((i) => {
+            const x = dayZero + (i + 0.5) * width;
+            return cells.find((e) => {
+              const b = e.getBoundingClientRect();
+              return b.left <= x && x <= b.right && b.top <= y && y <= b.bottom;
+            });
           });
-        });
-        const distinct = [...new Set(found)];
-        return {
-          missing: found.filter((e) => !e).length,
-          count: distinct.length,
-          masks: distinct.filter(Boolean).map((e) => getComputedStyle(e).maskImage),
-        };
-      })()`);
-      assert.equal(runs.missing, 0, `days from ${acrossTheYear.startDate} to ${acrossTheYear.endDate} with nothing drawn`);
-      assert.equal(runs.count, stretches, `the absence across 31 December is not one run per stretch of days: ${runs.count}, not ${stretches}`);
-      assert.deepEqual(runs.masks, Array(stretches).fill("none"), "a run of the absence across 31 December fades");
+          const distinct = [...new Set(found)];
+          return {
+            missing: found.filter((e) => !e).length,
+            count: distinct.length,
+            masks: distinct.filter(Boolean).map((e) => getComputedStyle(e).maskImage),
+          };
+        })()`);
+        assert.equal(runs.missing, 0, `days from ${acrossTheYear.startDate} to ${acrossTheYear.endDate} with nothing drawn`);
+        assert.equal(runs.count, stretches, `the absence across 31 December is not one run per stretch of days: ${runs.count}, not ${stretches}`);
+        assert.deepEqual(runs.masks, Array(stretches).fill("none"), "a run of the absence across 31 December fades");
+      });
     } finally {
       for (const id of seeded) await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
     }
@@ -3511,14 +3639,24 @@ test(
       const start = periodStart();
       const seen = new Map();
       const weekdays = new Set();
-      for (let at = 0; ; at += 1400) {
-        const view = await scrollGridTo(at);
-        for (const label of await page.evaluate(monthLabels)) seen.set(label.index, label);
-        for (const weekday of await page.evaluate(`[...document.querySelectorAll("[role=grid] [role=columnheader][aria-colindex]")]
-          .filter((h) => h.getAttribute("aria-colindex") !== "1").map((h) => h.lastElementChild.textContent.trim())`))
-          weekdays.add(weekday);
-        if (view.end) break;
-      }
+      // Across the period opened on, to its last day, the scroll never at rest, so the period
+      // does not grow on the left and its days keep their columns (UI-30). The months it grows
+      // by on the right are not counted.
+      const lastShown = `(() => {
+        const h = document.querySelector('[role=columnheader][aria-colindex="${periodDays() + 1}"]');
+        const g = document.querySelector("[role=grid]");
+        return !!h && h.getBoundingClientRect().right <= g.getBoundingClientRect().left + g.clientLeft + g.clientWidth + 0.5;
+      })()`;
+      await withoutRest(async () => {
+        for (let at = 0; ; at += 1400) {
+          const view = await scrollGridTo(at);
+          for (const label of await page.evaluate(monthLabels)) if (label.index < periodDays()) seen.set(label.index, label);
+          for (const weekday of await page.evaluate(`[...document.querySelectorAll("[role=grid] [role=columnheader][aria-colindex]")]
+            .filter((h) => h.getAttribute("aria-colindex") !== "1").map((h) => h.lastElementChild.textContent.trim())`))
+            weekdays.add(weekday);
+          if (view.end || (await page.evaluate(lastShown))) break;
+        }
+      });
       const months = [];
       for (const d = new Date(start); d < periodEnd(); d.setMonth(d.getMonth() + 1)) months.push(new Date(d));
       assert.deepEqual(
@@ -3770,9 +3908,10 @@ test(
   "[UI-13] a bank holiday's day header is written in ink, today's included, and today keeps its outline",
   flow(async () => {
     const today = new Date();
-    // Another day of the period, months before today, so a holiday that is not today is
-    // looked at too.
-    const other = new Date(periodStart().getFullYear(), periodStart().getMonth() + 1, 2, 12);
+    // Another day of the period, months after today, so a holiday that is not today is
+    // looked at too: away from either end, which the period would grow from (UI-30) and move
+    // the day's column with it.
+    const other = new Date(today.getFullYear(), today.getMonth() + 4, 2, 12);
     const created = [];
     // A holiday can be added only in a region someone in the team is in.
     await setOwnRegion("FR");
@@ -3817,13 +3956,14 @@ async function addOwnAbsence(absence) {
   return body.id;
 }
 
-/** `count` weekdays from the period's second month, two days apart or more and none of them
- * today: dates for seeded absences that each come out as a run of its own. */
+/** `count` weekdays from the period's fourth month, two days apart or more and none of them
+ * today: dates for seeded absences that each come out as a run of its own. Away from the
+ * period's start, which shown at rest would grow the period (UI-30) and move their columns. */
 function spacedWeekdays(count) {
   const today = isoOf(new Date());
   const found = [];
   const start = periodStart();
-  for (const d = new Date(start.getFullYear(), start.getMonth() + 1, 1, 12); found.length < count; d.setDate(d.getDate() + 2))
+  for (const d = new Date(start.getFullYear(), start.getMonth() + 3, 1, 12); found.length < count; d.setDate(d.getDate() + 2))
     if (d.getDay() !== 0 && d.getDay() !== 6 && isoOf(d) !== today) found.push(isoOf(d));
   return found;
 }

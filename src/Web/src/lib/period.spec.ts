@@ -3,13 +3,15 @@ import { describe, expect, it } from "vitest";
 import { forAll } from "@/lib/propertyTesting";
 
 import {
+  LEAD_MONTHS,
+  MAX_MONTHS,
   MAX_RANGE_DAYS,
   type Period,
   type Quarter,
   periodAround,
+  periodForView,
   quartersOf,
   requestRanges,
-  shiftPeriod,
 } from "./period";
 
 /** Days from `from` to `to`, both included. UTC, so a DST change in between counts no hour. */
@@ -61,30 +63,113 @@ describe("periodAround", () => {
   });
 });
 
-describe("shiftPeriod", () => {
-  it("[UI-23] moves the period three months later per quarter", () => {
-    expect(shiftPeriod({ from: "2026-09-01", to: "2027-12-31" }, 1)).toEqual({
-      from: "2026-12-01",
-      to: "2028-03-31",
-    });
+describe("periodForView", () => {
+  // Sixteen months, from September 2026 to December 2027, as a period opened in December
+  // 2026 is.
+  const opened: Period = { from: "2026-09-01", to: "2027-12-31" };
+  // A view about two months wide, its first day `first`.
+  const viewFrom = (first: string): [string, string] => {
+    const [y, m, d] = first.split("-").map(Number);
+    const last = new Date(Date.UTC(y!, m! - 1, d! + 58));
+    return [first, last.toISOString().slice(0, 10)];
+  };
+
+  it("[UI-30] needs nothing while the view is more than two months from either end", () => {
+    expect(LEAD_MONTHS).toBe(2);
+    expect(periodForView(opened, ...viewFrom("2027-03-01"), false)).toBe(opened);
+    expect(periodForView(opened, ...viewFrom("2027-03-01"), true)).toBe(opened);
   });
 
-  it("[UI-23] moves the period three months earlier per quarter back", () => {
-    expect(shiftPeriod({ from: "2026-09-01", to: "2027-12-31" }, -1)).toEqual({
+  it("[UI-30] adds the next three months at the end once the view is within two months of it, the start kept, at rest or not", () => {
+    // Its last day in October, the third month from the end: not yet.
+    expect(periodForView(opened, "2027-09-01", "2027-10-31", false)).toBe(opened);
+    // Its last day in November, within two months of the end.
+    for (const startMayMove of [false, true])
+      expect(periodForView(opened, "2027-09-03", "2027-11-01", startMayMove)).toEqual({
+        from: "2026-09-01",
+        to: "2028-03-31",
+      });
+  });
+
+  it("[UI-30] adds the three months before the start once the view is within two months of it, only when the start may move", () => {
+    // Its first day in November, the third month of the period: not yet.
+    expect(periodForView(opened, ...viewFrom("2026-11-01"), true)).toBe(opened);
+    // In October, within two months of the start: while the scroll runs, nothing.
+    expect(periodForView(opened, ...viewFrom("2026-10-31"), false)).toBe(opened);
+    expect(periodForView(opened, ...viewFrom("2026-10-31"), true)).toEqual({
       from: "2026-06-01",
-      to: "2027-09-30",
+      to: "2027-12-31",
     });
   });
 
-  it("[UI-23] keeps the length either way, and a step back undoes a step forward", () => {
+  it("[UI-30] grows a quarter at a time to 36 months, then shifts, the length staying 36 months", () => {
+    forAll(
+      100,
+      (gen) => ({ today: anyDay(gen), steps: gen.between(8, 16) }),
+      ({ today, steps }) => {
+        let period = periodAround(today);
+        const lengths: number[] = [];
+        for (let i = 0; i < steps; i++) {
+          const next = periodForView(period, period.to, period.to, true);
+          // Always three months more at the end; the start moves only past the cap.
+          expect(monthsIn({ from: period.from, to: next.to }) - monthsIn(period)).toBe(3);
+          period = next;
+          lengths.push(monthsIn(period));
+        }
+        expect(lengths.slice(0, 6)).toEqual([19, 22, 25, 28, 31, 34]);
+        expect(lengths.slice(6)).toEqual(Array(steps - 6).fill(MAX_MONTHS));
+      },
+    );
+  });
+
+  it("[UI-30] at the cap, going left adds before the start and drops at the end, at once", () => {
+    const capped: Period = { from: "2026-09-01", to: "2029-08-31" };
+    expect(monthsIn(capped)).toBe(MAX_MONTHS);
+    expect(periodForView(capped, ...viewFrom("2026-09-15"), true)).toEqual({
+      from: "2026-06-01",
+      to: "2029-05-31",
+    });
+  });
+
+  it("[UI-30] at the cap, while the scroll runs, going right runs a quarter over it and no more, and drops the start once at rest", () => {
+    const capped: Period = { from: "2026-09-01", to: "2029-08-31" };
+    const over = periodForView(capped, "2029-06-03", "2029-08-01", false);
+    expect(over).toEqual({ from: "2026-09-01", to: "2029-11-30" });
+    expect(monthsIn(over)).toBe(MAX_MONTHS + 3);
+    // Still running, near the new end: no further.
+    expect(periodForView(over, "2029-09-03", "2029-11-01", false)).toBe(over);
+    // At rest, wherever the view is, the start drops what is over the cap.
+    expect(periodForView(over, ...viewFrom("2028-01-01"), true)).toEqual({
+      from: "2026-12-01",
+      to: "2029-11-30",
+    });
+    // And near the new end at rest, both at once.
+    expect(periodForView(over, "2029-09-03", "2029-11-01", true)).toEqual({
+      from: "2027-03-01",
+      to: "2030-02-28",
+    });
+  });
+
+  it("[UI-30] keeps whole months, never runs over a quarter past the cap, and needs nothing again once grown, wherever the view", () => {
     forAll(
       300,
-      (gen) => ({ today: anyDay(gen), quarters: gen.between(-8, 8) }),
-      ({ today, quarters }) => {
-        const period = periodAround(today);
-        const moved = shiftPeriod(period, quarters);
-        expect(monthsIn(moved)).toBe(monthsIn(period));
-        expect(shiftPeriod(moved, -quarters)).toEqual(period);
+      (gen) => {
+        const period = periodAround(anyDay(gen));
+        const length = monthsIn(period);
+        const from = gen.between(0, length * 30);
+        return { period, from, startMayMove: gen.between(0, 1) === 1, grow: gen.between(0, 8) };
+      },
+      ({ period, from, startMayMove, grow }) => {
+        let p = period;
+        for (let i = 0; i < grow; i++) p = periodForView(p, p.to, p.to, true);
+        const [y, m] = p.from.split("-").map(Number);
+        const first = new Date(Date.UTC(y!, m! - 1, 1 + from)).toISOString().slice(0, 10);
+        const [, last] = viewFrom(first);
+        const next = periodForView(p, first, last <= p.to ? last : p.to, startMayMove);
+        expect(next.from.endsWith("-01")).toBe(true);
+        expect(monthsIn(next)).toBeLessThanOrEqual(MAX_MONTHS + 3);
+        if (next !== p)
+          expect(periodForView(next, first, last <= p.to ? last : p.to, startMayMove)).toBe(next);
       },
     );
   });

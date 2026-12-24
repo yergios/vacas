@@ -1,16 +1,11 @@
 <template>
   <div class="flex gap-1.5 flex-1 min-h-0">
-    <!-- The arrow that scrolls the grid, one chevron and one name wherever the view is
-         (docs/decisions/0045). At the period's first day its click moves the period a quarter
-         earlier (docs/decisions/0039), on the same element, so the focus stays on it as the
-         grid reaches the end and as the period steps (docs/decisions/0040); a hold to scroll
-         never runs on into a move (sideClick). data-perf names the step for the performance
-         harness. -->
+    <!-- The arrow that scrolls the grid, one chevron and one name wherever the view is: the
+         period follows the scroll, so the arrow never meets its end (docs/decisions/0045). -->
     <button
       type="button"
       :class="EDGE_BUTTON_CLASS"
       aria-label="Scroll left"
-      :data-perf="canScrollLeft ? undefined : 'period-earlier'"
       @click="sideClick(-1)"
       @mousedown="startHold(-1)"
       @mouseup="stopHold"
@@ -355,13 +350,11 @@
       </div>
     </div>
 
-    <!-- The same at the right, where at the period's last day a click moves it a quarter
-         later. -->
+    <!-- The same at the right. -->
     <button
       type="button"
       :class="EDGE_BUTTON_CLASS"
       aria-label="Scroll right"
-      :data-perf="canScrollRight ? undefined : 'period-later'"
       @click="sideClick(1)"
       @mousedown="startHold(1)"
       @mouseup="stopHold"
@@ -411,7 +404,7 @@ import {
   dayX,
   rowY,
 } from "@/lib/gridGeometry";
-import type { DayPlace, Period, PeriodPlace } from "@/lib/period";
+import { type DayPlace, type Period, type PeriodPlace, periodForView } from "@/lib/period";
 import { sameList } from "@/lib/reconcile";
 import { hideTooltipOf, showTooltip } from "@/lib/tooltip";
 import { useConfigStore } from "@/stores/config";
@@ -446,8 +439,9 @@ const emit = defineEmits<{
   "edit-holiday": [holiday: BankHolidayDto];
   "add-holiday": [date: string];
   reorder: [personId: number, targetPersonId: number];
-  /** Move the period by this many quarters, later when positive (lib/period.ts). */
-  "move-period": [quarters: 1 | -1];
+  /** The period the view needs as it nears an end of the one shown (lib/period.ts,
+   * periodForView), to be drawn with the days in view where they are. */
+  "change-period": [period: Period];
   /** The year of the day at the center of the day area in view, when it changes. */
   "view-year": [year: number];
 }>();
@@ -581,9 +575,7 @@ function endResize() {
   window.removeEventListener("pointermove", handleResizeMove);
   window.removeEventListener("pointerup", endResize);
   window.removeEventListener("pointercancel", endResize);
-  // The content box grew or shrank with the column, so how far the grid can scroll - and
-  // whether the arrow buttons are live - changed with it, and so did which days are in view.
-  updateScrollButtons();
+  // The content box grew or shrank with the column, so which days are in view changed with it.
   updateDayWindow();
   updateViewYear();
 }
@@ -740,7 +732,8 @@ function isClickable(isMine: boolean, hasAbsence: boolean, dayIdx: number): bool
 
 function handleScroll() {
   watchForRest();
-  updateScrollButtons();
+  // A hold scrolls by script between its frames, so a change of its period never waits.
+  followScroll(holdFrame !== null);
   updateWindow();
   updateDayWindow();
   updateViewYear();
@@ -756,7 +749,6 @@ onMounted(() => {
 
   updateRowCapacity();
   updateWindow();
-  updateScrollButtons();
   if (containerRef.value) {
     resizeObserver = new ResizeObserver(scheduleRowCapacityUpdate);
     resizeObserver.observe(containerRef.value);
@@ -800,9 +792,15 @@ async function scrollToDay(place: DayPlace) {
   await nextTick();
   const container = containerRef.value;
   if (!container) return;
+  const left = () =>
+    dayLeft(daysBetween(props.period.from, place.day), place.at, container.clientWidth);
+  // The period first follows where the view goes, so a day near an end is put where it was
+  // asked for rather than where the end clamps the scroll. That change of period comes before
+  // the find's pulse starts, which waits for the same tick (pulseFind), so it cuts nothing.
+  if (followScroll(true, left())) await nextTick();
   const index = daysBetween(props.period.from, place.day);
   if (index < 0 || index >= days.value.length) return;
-  container.scrollLeft = dayLeft(index, place.at, container.clientWidth);
+  container.scrollLeft = left();
 }
 
 // A Find me pressed while a period loads, waiting for its rows (see scrollToMine).
@@ -877,8 +875,8 @@ async function pulseFind(found: FoundDate) {
 
 // The vertical position from before a period's load. The skeleton is a screen of rows tall,
 // which clamps the scroll to the top, so without this a find from another period, Find today's
-// included, or an edge step would show the top of the team rather than the rows that were on
-// screen (docs/decisions/0036, docs/decisions/0039). Put back with a plain write, which in
+// included, would show the top of the team rather than the rows that were on screen
+// (docs/decisions/0036, docs/decisions/0039). Put back with a plain write, which in
 // Chrome stops a smooth scroll running, so no find scrolls smoothly: its scroll is written
 // with the render of its period, before any load can end (docs/decisions/0043).
 let topBeforeLoad: number | null = null;
@@ -920,35 +918,29 @@ watch(
 
 defineExpose({ scrollToDay, scrollToMine, placeNextPeriod, pulseFind });
 
-// Lets the arrow buttons stand in for the horizontal scrollbar, which a period's worth of
-// day columns pushes to the very bottom of the page - out of the way of the grid itself,
-// and easy to miss. Scrolls by nearly a full viewport width rather than a fixed number of
-// days, so a click always advances a useful amount regardless of window size; the 10%
-// overlap leaves a sliver of the previous view in frame as an anchor.
-const canScrollLeft = ref(false);
-const canScrollRight = ref(false);
-
-function updateScrollButtons() {
-  const container = containerRef.value;
-  if (!container) return;
-  canScrollLeft.value = container.scrollLeft > 0;
-  // A pixel of slack: without it, subpixel scroll positions can leave this true forever,
-  // a hair short of the max scrollLeft a browser actually reports at full scroll.
-  canScrollRight.value = container.scrollLeft < container.scrollWidth - container.clientWidth - 1;
-}
-
 // Where the page in flight is going, until the scroll comes to rest: a click while one runs
 // pages on from there, so each click is a page, a double click two (docs/decisions/0045).
 // Chrome starts a smooth scrollBy from where the view is at that moment, which would make
 // the second click of a double click page only as far as the first had got.
 let pageTarget: number | null = null;
 
-function scrollByPage(direction: 1 | -1) {
+// Lets the arrow buttons stand in for the horizontal scrollbar, which a period's worth of
+// day columns pushes to the very bottom of the page - out of the way of the grid itself,
+// and easy to miss. Scrolls by nearly a full viewport width rather than a fixed number of
+// days, so a click always advances a useful amount regardless of window size; the 10%
+// overlap leaves a sliver of the previous view in frame as an anchor.
+async function scrollByPage(direction: 1 | -1) {
   const container = containerRef.value;
   if (!container) return;
+  const page = direction * container.clientWidth * 0.9;
+  // The period follows where the page goes before the page starts: a change on the left
+  // during it would write the scroll position, which stops a smooth scroll, and a page set
+  // going toward the right end is clamped to it before the period can grow past it (change
+  // spec 0020's measurement).
+  if (followScroll(true, (pageTarget ?? container.scrollLeft) + page)) await nextTick();
   const from = pageTarget ?? container.scrollLeft;
   const end = container.scrollWidth - container.clientWidth;
-  pageTarget = Math.max(0, Math.min(end, from + direction * container.clientWidth * 0.9));
+  pageTarget = Math.max(0, Math.min(end, from + page));
   container.scrollTo({ left: pageTarget, behavior: "smooth" });
 }
 
@@ -975,8 +967,34 @@ function watchForRest() {
   restFrame = requestAnimationFrame(check);
 }
 
+// At rest, a change of period that moves the scroll position no longer cuts anything short
+// (docs/decisions/0045).
 function scrollRested() {
   pageTarget = null;
+  followScroll(true);
+}
+
+// A change of period asked of HomeView that the props do not hold yet: another ask, worked out
+// from the period before it, would add the same quarter twice.
+let periodAsked = false;
+
+/** Asks for the period the view at `left`, the grid's own scroll by default, needs as it nears
+ * an end (UI-30, lib/period.ts's periodForView), and says whether it asked. Its start, which
+ * moves the scroll position, moves only when `startMayMove`: at rest, or in a scroll the grid
+ * makes itself (docs/decisions/0045). */
+function followScroll(startMayMove: boolean, left?: number): boolean {
+  const container = containerRef.value;
+  const all = days.value;
+  if (!container || periodAsked || all.length === 0) return false;
+  left ??= container.scrollLeft;
+  const day = (x: number) => all[Math.min(all.length - 1, Math.max(0, Math.floor(x / COL_W)))]!;
+  const first = day(left).iso;
+  const last = day(left + container.clientWidth - nameW - 1).iso;
+  const next = periodForView(props.period, first, last, startMayMove);
+  if (next === props.period) return false;
+  periodAsked = true;
+  emit("change-period", next);
+  return true;
 }
 
 // A plain click still does the one-page jump above (bound via @click, so it also covers
@@ -997,17 +1015,15 @@ let holdEngaged = false;
 function startHold(direction: 1 | -1) {
   stopHold();
   holdEngaged = false;
-  // At the period's end the button moves the period, on its click alone.
-  if (direction === 1 ? !canScrollRight.value : !canScrollLeft.value) return;
   holdTimeout = setTimeout(() => {
     holdEngaged = true;
     // The hold's own writes stop a page in flight where it is.
     pageTarget = null;
+    // On until released, across where the period ended: it follows the scroll
+    // (handleScroll).
     const step = () => {
       const container = containerRef.value;
-      // Stops itself at either end rather than spinning uselessly against the clamped
-      // scroll position until the button is finally released.
-      if (!container || (direction === 1 ? !canScrollRight.value : !canScrollLeft.value)) return;
+      if (!container) return;
       container.scrollLeft += direction * HOLD_SPEED_PX_PER_FRAME;
       holdFrame = requestAnimationFrame(step);
     };
@@ -1026,37 +1042,24 @@ function stopHold() {
   }
 }
 
-// A click on either side's arrow: a page that way while the grid can scroll there, and at
-// the period's end a move of the period a quarter that way. Every click, whatever the
-// browser counts it as: there is no double click to the end (docs/decisions/0045). The click
-// that ends a hold is none of these, though the hold may have scrolled to the end: releasing
-// it moves nothing.
+// A click on either side's arrow pages that way, every click, whatever the browser counts it
+// as: there is no double click to the end (docs/decisions/0045). The click that ends a hold
+// is not one: releasing it moves nothing.
 function sideClick(direction: 1 | -1) {
   if (holdEngaged) {
     holdEngaged = false;
     return;
   }
-  if (direction === 1 ? canScrollRight.value : canScrollLeft.value) scrollByPage(direction);
-  else stepPeriod(direction);
-}
-
-// At the period's end: the period moves a quarter that way and renders with the days in view
-// where they were (docs/decisions/0040), then the grid scrolls on a page into the days it
-// added, as a click of the arrow does anywhere else, rather than a click that loads three
-// months and shows nothing new (docs/decisions/0041). The page is the arrow's own, so the two
-// never drift apart. nextTick waits for the new period's render and the scroll written after
-// it (the period watchers below).
-async function stepPeriod(direction: 1 | -1) {
-  emit("move-period", direction);
-  await nextTick();
   scrollByPage(direction);
 }
 
 // Where the view goes when the period changes, said by HomeView just before it changes it:
 // "keep" the days in view where they were on screen, the scroll moving by the days the
-// period's start moved (an edge step, UI-23, which then scrolls on: stepPeriod); or a day,
-// centered or at the left edge of the day area (a find, UI-27, Find today's included).
+// period's start moved (the period following the scroll, UI-30); or a day, centered or at the
+// left edge of the day area (a find, UI-27, Find today's included).
 let nextPlace: PeriodPlace = "keep";
+// Whether the change of period between the two watchers below keeps the days in view.
+let periodKept = false;
 // The scroll position the new period is rendered for, between the two watchers below.
 let periodLeft: number | null = null;
 
@@ -1078,8 +1081,10 @@ function placeNextPeriod(place: PeriodPlace) {
 watch(
   () => props.period,
   (next, prev) => {
+    periodAsked = false;
     const place = nextPlace;
     nextPlace = "keep";
+    periodKept = place === "keep";
     const container = containerRef.value;
     if (!container) return;
     const width = container.clientWidth;
@@ -1094,14 +1099,22 @@ watch(
   () => {
     const container = containerRef.value;
     if (!container || periodLeft === null) return;
-    container.scrollLeft = periodLeft;
-    // A page in flight was going somewhere in the old period's days.
-    pageTarget = null;
+    const moved = periodLeft - container.scrollLeft;
+    // Written only when it moves: a write stops a smooth scroll running, an arrow's page
+    // among them, and a change on the right moves nothing.
+    if (moved !== 0) container.scrollLeft = periodLeft;
+    // A page in flight goes on to where it was going, in the new period's days, when they were
+    // kept where they were; after a find it is over.
+    if (pageTarget !== null && moved !== 0) {
+      if (periodKept) {
+        pageTarget += moved;
+        container.scrollTo({ left: pageTarget, behavior: "smooth" });
+      } else {
+        pageTarget = null;
+      }
+    }
     updateViewYear(periodLeft, container.clientWidth);
     periodLeft = null;
-    // The content box changed width with the period, whether or not the scroll moved, and a
-    // scroll that did not move fires no event to say so.
-    updateScrollButtons();
   },
   { flush: "post" },
 );
@@ -1235,8 +1248,8 @@ const renderedDays = computed(() => {
 // The year in view, shown in the grid's corner (UI-28) and told to HomeView, where a month
 // Find date is given without a year is in it (UI-25): that of the day at the center of the day
 // area in view. Set and emitted only when it changes, which a scroll seldom does, so the grid
-// renders again only then. Not the year last found: a period spans two years, and after Find
-// today or an edge step the find no longer describes the view (docs/decisions/0039).
+// renders again only then. Not the year last found: a period spans two years or more, and
+// after Find today or a scroll the find no longer describes the view (docs/decisions/0039).
 const viewYear = ref(Number(todayIso.value.slice(0, 4)));
 
 // For the view at `left` in a scroller `width` wide, the grid's own by default.
@@ -1468,9 +1481,6 @@ function scheduleRowCapacityUpdate() {
     updateWindow();
     updateDayWindow();
     updateViewYear();
-    // Piggybacks on the same pass: a resize changes how far the grid can scroll without
-    // necessarily moving scrollLeft, which the scroll listener alone wouldn't catch.
-    updateScrollButtons();
   });
 }
 

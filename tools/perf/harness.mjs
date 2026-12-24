@@ -447,16 +447,20 @@ async function measureOnce(traceFile) {
       6,
     );
 
-    // Horizontal sweep across the months, from the grid's first day: the day headers and
-    // columns are rendered for the months in view and one either side, so each month
-    // boundary crossing the view's edge swaps a month of them (docs/decisions/0039). Held to
-    // the scroll baseline.
-    await evaluate(`document.querySelector('.overflow-auto').scrollLeft = 0`);
+    // Horizontal sweep across the months, from 70 days after the grid's first day: the day
+    // headers and columns are rendered for the months in view and one either side, so each
+    // month boundary crossing the view's edge swaps a month of them (docs/decisions/0039).
+    // Held to the scroll baseline. Kept away from either end of the period by more than its
+    // lead, two months, at most 62 days, so no growth of the period, measured below, falls
+    // in it (docs/decisions/0045).
+    const sweepFrom = 70 * 28;
+    await evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${sweepFrom}`);
     await frames(3);
+    await settle(100);
     await measure(
       "scroll-horizontal-months",
       async () => {
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 30; i++) {
           await send("Input.dispatchMouseEvent", {
             type: "mouseWheel",
             x: box.x,
@@ -470,39 +474,35 @@ async function measureOnce(traceFile) {
       6,
     );
     // Under about four months, it measured too few month boundaries to say anything.
-    const swept = await evaluate(`document.querySelector('.overflow-auto').scrollLeft`);
+    const swept = (await evaluate(`document.querySelector('.overflow-auto').scrollLeft`)) - sweepFrom;
     if (swept < 120 * 28)
       problems.push(`the horizontal sweep moved ${swept} px, not across several months`);
 
-    // The edge steps: scrolled to the period's last day, its button moves the period a
-    // quarter later, then from its first day a quarter earlier, back where it was. Only the
-    // new quarter is read; the grid renders with the days in view where they were, then
-    // scrolls on a page smoothly (docs/decisions/0041). The window is the step's, from the
-    // click, with as much of that scroll as falls in it; the rest is waited out after it, so
-    // the next interaction starts from a grid at rest. Held to the DOM budget only, like a
-    // find of a year.
-    const scrollSettled = () =>
-      evaluate(`new Promise((resolve) => {
-        const g = document.querySelector('.overflow-auto');
-        let last = NaN, still = 0;
-        const tick = () => {
-          if (g.scrollLeft === last) still++;
-          else [last, still] = [g.scrollLeft, 0];
-          if (still >= 10) resolve();
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      })`);
-    async function edgeStep(name, scrollLeft, hook) {
-      await evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${scrollLeft}`);
+    // A growth of the period at either end (docs/decisions/0045): the view put 70 days from
+    // an end, outside its lead of two months, at most 62 days, then moved 15 days nearer in the
+    // window, into the lead: at the last day's end the next quarter is added at once, at the
+    // first day's once the scroll rests, which an instant scroll does at once. Only the new
+    // quarter is read, its absences drawn in the window. Held to the DOM budget only, as the
+    // edge step these replace was.
+    const columns = () => evaluate(`Number(document.querySelector('.overflow-auto').getAttribute('aria-colcount'))`);
+    async function growth(name, end) {
+      // The scroll that puts the view's last day, or its first, that many days from the end.
+      const at = (daysFromEnd) =>
+        end === "later"
+          ? `(()=>{const g=document.querySelector('.overflow-auto');const names=document.querySelector('[role=columnheader]').getBoundingClientRect().width;const days=Number(g.getAttribute('aria-colcount'))-1;return (days-1-${daysFromEnd})*28-(g.clientWidth-names)+28})()`
+          : `${daysFromEnd * 28}`;
+      await evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${await evaluate(at(70))}`);
       await frames(3);
-      await measure(name, () => clickHook(hook), 30);
-      await scrollSettled();
+      await settle(200);
+      const before = await columns();
+      const into = await evaluate(at(55));
+      await measure(name, () => evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${into}`), 30);
+      if ((await columns()) === before) problems.push(`${name} added no quarter to the period`);
       if ((await segmentCount()) === 0)
         problems.push(`no absence segment is drawn after ${name}, so it measured an empty grid`);
     }
-    await edgeStep("edge-step-later", 1e7, "period-later");
-    await edgeStep("edge-step-earlier", 0, "period-earlier");
+    await growth("period-grow-later", "later");
+    await growth("period-grow-earlier", "earlier");
 
     // Region filter: pick the first region (shows skeleton, then applies), then unpick. A
     // region's own checkbox, not "All", which only ever clears the filter.
@@ -629,7 +629,7 @@ async function measureOnce(traceFile) {
 // baseline.json holds the "after, 1000 people" column of README.md. Each interaction is
 // held to the baseline whose key its name starts with, the longest such key: every
 // search keystroke to "search-type", every sort mode to "sort", and so on. An interaction
-// with no baseline (a find of a year, the edge steps) is held to the DOM budget only.
+// with no baseline (a find of a year, a growth of the period) is held to the DOM budget only.
 const baseline = JSON.parse(
   readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json"), "utf8"),
 );
@@ -658,8 +658,8 @@ const EXPECTED = [
   "scroll-vertical-20-ticks",
   "scroll-horizontal-20-ticks",
   "scroll-horizontal-months",
-  "edge-step-later",
-  "edge-step-earlier",
+  "period-grow-later",
+  "period-grow-earlier",
   "region-filter-on",
   "region-filter-off",
   "find-date-prev-year",

@@ -162,7 +162,7 @@
       @edit-holiday="openEditHoliday"
       @add-holiday="openAddBankHoliday"
       @reorder="handleReorder"
-      @move-period="(quarters) => setPeriod(shiftPeriod(period, quarters))"
+      @change-period="followScroll"
       @view-year="(year) => (viewYear = year)"
     />
 
@@ -266,10 +266,10 @@ import {
   periodAround,
   quartersOf,
   requestRanges,
-  shiftPeriod,
 } from "@/lib/period";
 import {
   type KnownQuarters,
+  type QuarterData,
   confirmQuarters,
   dropAbsence,
   dropHoliday,
@@ -314,7 +314,8 @@ const regionGroups = computed(() => groupRegions(regionLabels.value));
 // Today as the page shows it, moving at midnight (UI-29): what the "Off today first" sort
 // ranks by. The period does not follow it: it is the one opened, around the day it was opened.
 const todayIso = useToday();
-// The period around today on every visit, whatever was shown last (docs/decisions/0039).
+// The period around today on every visit, whatever was shown last (docs/decisions/0039),
+// which then follows the scroll (followScroll).
 const period = ref<Period>(periodAround(todayIso.value));
 // Only when it is another: a new object for the same days would reload them for nothing.
 // The grid is told first where its view goes, so it renders the new period once, already
@@ -327,6 +328,18 @@ function setPeriod(next: Period, place: PeriodPlace = "keep") {
   }
   grid?.placeNextPeriod(place);
   period.value = next;
+}
+// Whether the next load keeps what is known of the quarters outside its period: set for a
+// period that grew or shifted, so scrolling back to a quarter it dropped reads nothing new
+// while it is known (docs/decisions/0045). A period started again, by a visit or a find,
+// forgets them, as a save does, which patches only the period's quarters.
+let keepOtherQuarters = false;
+
+// The period the grid's view needs as it nears an end (UI-30), drawn with the days in view
+// where they are.
+function followScroll(next: Period) {
+  keepOtherQuarters = true;
+  setPeriod(next);
 }
 // The year of the day at the center of the grid's view, which the grid reports as it
 // scrolls: the year of a month Find date is given without one (UI-25).
@@ -593,11 +606,14 @@ function findToday() {
   findDate({ kind: "day", first: today() });
 }
 
-// The period around the first day of what was asked: a day centered, a month or a year from
-// its first day at the left edge of the day area, then the day's column, the month's label or
-// the corner's year pulsed (UI-27, docs/decisions/0042).
+// The first day of what was asked, in the period shown if it holds that day, or else in the
+// period around it, started again (docs/decisions/0045): a day centered, a month or a year
+// from its first day at the left edge of the day area, then the day's column, the month's
+// label or the corner's year pulsed (UI-27, docs/decisions/0042).
 function findDate(found: FoundDate) {
-  setPeriod(periodAround(found.first), {
+  const shown = period.value;
+  const inShown = shown.from <= found.first && found.first <= shown.to;
+  setPeriod(inShown ? shown : periodAround(found.first), {
     day: found.first,
     at: found.kind === "day" ? "center" : "left",
   });
@@ -626,11 +642,43 @@ const HOLIDAYS_CACHE_GROUP = "holidays:";
 const absencesCacheKey = (q: Quarter) => `${ABSENCES_CACHE_GROUP}${q.key}.v4`;
 const holidaysCacheKey = (q: Quarter) => `${HOLIDAYS_CACHE_GROUP}${q.key}.v2`;
 
-// What is known of each quarter of the period (lib/quarterData.ts), and which quarters the
-// network has confirmed since the page loaded. Plain, not reactive: what the grid draws is
-// the merged lists below.
+// What is known of each quarter of the period, and of those it grew or shifted past
+// (keepOtherQuarters, lib/quarterData.ts), and which quarters the network has confirmed since
+// the page loaded. Plain, not reactive: what the grid draws is the merged lists below.
 const quarterData: KnownQuarters = new Map();
 const confirmed = new Set<string>();
+// The quarters of the period last loaded, to tell a quarter the period has just added.
+let loadedKeys = new Set<string>();
+// The read in flight for each quarter being read. A change of period while a quarter is read,
+// as when a growth on the right is followed by a shift once the scroll rests, waits for that
+// read rather than reading the quarter again.
+const reading = new Map<string, Promise<QuarterData>>();
+
+/** Reads `quarters` in the fewest ranges, the absences and holidays of all of them together. */
+function readQuarters(quarters: readonly Quarter[]): Promise<QuarterData> {
+  const read = Promise.all(
+    requestRanges(quarters).map(({ from, to }) =>
+      Promise.all([getAbsences(from, to), getCatalogHolidays(from, to)]),
+    ),
+  ).then((responses) => ({
+    absences: responses.flatMap(([a]) => a.absences),
+    holidays: responses.flatMap(([, h]) => h.holidays),
+  }));
+  for (const q of quarters) reading.set(q.key, read);
+  const done = () => {
+    for (const q of quarters) if (reading.get(q.key) === read) reading.delete(q.key);
+  };
+  read.then(done, done);
+  return read;
+}
+
+function forgetQuartersOutside(keys: ReadonlySet<string>) {
+  for (const key of [...quarterData.keys()]) {
+    if (keys.has(key)) continue;
+    quarterData.delete(key);
+    confirmed.delete(key);
+  }
+}
 
 // The quarters' lists as one each. A shallowRef set to the array it holds triggers nothing,
 // and mergeQuarters hands back the arrays it was given when nothing changed.
@@ -664,11 +712,12 @@ async function loadPeriod() {
   const isCurrent = isLatestLoad();
   const quarters = quartersOf(period.value);
   const keys = new Set(quarters.map((q) => q.key));
-  for (const key of [...quarterData.keys()]) {
-    if (keys.has(key)) continue;
-    quarterData.delete(key);
-    confirmed.delete(key);
-  }
+  if (keepOtherQuarters) keepOtherQuarters = false;
+  else forgetQuartersOutside(keys);
+  // A quarter dropped and added again, known still: the sweep took it out of the cache when it
+  // was dropped, and nothing read will put it back.
+  const remembered = quarters.filter((q) => !loadedKeys.has(q.key) && quarterData.has(q.key));
+  loadedKeys = keys;
 
   // Paint from what is known and revalidate behind it: no skeleton unless nothing of the
   // period is known at all. A quarter only the network can give shows empty until it does.
@@ -681,22 +730,23 @@ async function loadPeriod() {
   }
   if (quarters.some((q) => quarterData.has(q.key))) paint(quarters);
   else loading.value = true;
+  if (remembered.length > 0) writePeriodCache(remembered);
 
   // Every quarter not confirmed since the page loaded, cached or not, is read: a visit
-  // revalidates all of them (UI-7), a move by a quarter only the new one.
+  // revalidates all of them (UI-7), a growth or a shift only the quarter it adds, unless it
+  // knows it still.
   const stale = quarters.filter((q) => !confirmed.has(q.key));
+  const unread = stale.filter((q) => !reading.has(q.key));
+  const reads = new Set(stale.filter((q) => reading.has(q.key)).map((q) => reading.get(q.key)!));
+  if (unread.length > 0) reads.add(readQuarters(unread));
   try {
-    const responses = await Promise.all(
-      requestRanges(stale).map(({ from, to }) =>
-        Promise.all([getAbsences(from, to), getCatalogHolidays(from, to)]),
-      ),
-    );
+    const responses = await Promise.all(reads);
     if (!isCurrent()) return;
     // A revalidation that confirms the cache keeps every object and array as it was, so
     // it re-renders nothing: the grid's segment cache and v-memo compare these identities.
     const changed = confirmQuarters(quarterData, stale, {
-      absences: responses.flatMap(([a]) => a.absences),
-      holidays: responses.flatMap(([, h]) => h.holidays),
+      absences: responses.flatMap((r) => r.absences),
+      holidays: responses.flatMap((r) => r.holidays),
     });
     for (const q of stale) confirmed.add(q.key);
     paint(quarters);
@@ -735,9 +785,12 @@ function resetAbsenceModal() {
 }
 
 // The merged lists and the cache, after a save or delete patched the known quarters of the
-// period (lib/quarterData.ts): `changed`, the quarters it changed.
+// period (lib/quarterData.ts): `changed`, the quarters it changed. Those outside the period
+// were not patched, so they are forgotten, and read again if the period comes back to them.
 function repaint(changed: readonly Quarter[]) {
-  paint(quartersOf(period.value));
+  const quarters = quartersOf(period.value);
+  forgetQuartersOutside(new Set(quarters.map((q) => q.key)));
+  paint(quarters);
   writePeriodCache(changed);
 }
 

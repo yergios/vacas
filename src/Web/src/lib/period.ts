@@ -31,7 +31,8 @@ export interface DayPlace {
 }
 
 /** Where the calendar's view goes when its period changes: the days in view kept where they
- * are on screen (an edge step), or a day found (Find date, and Find today, a find of today). */
+ * are on screen (the period following the scroll, periodForView), or a day found (Find date,
+ * and Find today, a find of today). */
 export type PeriodPlace = "keep" | DayPlace;
 
 /** A from..to read from the API, both ends included. */
@@ -45,6 +46,17 @@ export interface DateRange {
 export const MONTHS_BEFORE = 3;
 export const MONTHS_AFTER = 12;
 const PERIOD_MONTHS = MONTHS_BEFORE + 1 + MONTHS_AFTER;
+
+// The most the period grows to as the view nears its ends, before it shifts instead: three
+// years, so the absence runs of a row stay within the DOM budget (docs/decisions/0045).
+export const MAX_MONTHS = 36;
+// How near an end the days in view come before the next quarter that way is added. Two
+// months: a growth on the right is drawn in under 40 ms, in which the fastest fling measured
+// covers a fortnight at most (change spec 0020's measurement).
+export const LEAD_MONTHS = 2;
+// What the period grows or shifts by: a quarter, three months, so its quarters, which the
+// cache holds, change one at a time.
+const QUARTER_MONTHS = 3;
 
 /** The most days one read may span: the API's ReadRange.MaxDays, which refuses more. */
 export const MAX_RANGE_DAYS = 366;
@@ -86,11 +98,41 @@ export function periodAround(today: string): Period {
   return months(monthNumber(today) - MONTHS_BEFORE, PERIOD_MONTHS);
 }
 
-/** The same period moved by three months per quarter, later for a positive count and
- * earlier for a negative one, keeping its length. */
-export function shiftPeriod(period: Period, quarters: number): Period {
-  const first = monthNumber(period.from);
-  return months(first + quarters * 3, monthNumber(period.to) - first + 1);
+/**
+ * The period a view showing the days `first` to `last` needs (docs/decisions/0045): three
+ * months more at an end the view has come within LEAD_MONTHS of, and the months that take it
+ * past MAX_MONTHS dropped at the other end, so past the cap it shifts. `period` itself when
+ * it needs nothing.
+ *
+ * Moving the period's start moves every day right or left, and the scroll position with them,
+ * which may cut a gesture short, so the start moves only when `startMayMove`: when the scroll
+ * is at rest, or the app moves it itself. Until then a growth on the left waits, and one on
+ * the right keeps the start, running the period up to a quarter over the cap, whose months are
+ * dropped once the start may move.
+ */
+export function periodForView(
+  period: Period,
+  first: string,
+  last: string,
+  startMayMove: boolean,
+): Period {
+  const from = monthNumber(period.from);
+  const to = monthNumber(period.to);
+  let start = from;
+  let end = to;
+  if (monthNumber(last) > to - LEAD_MONTHS) {
+    // A quarter over the cap is as far as it runs while its start waits.
+    if (startMayMove || to - from + 1 <= MAX_MONTHS) end += QUARTER_MONTHS;
+  } else if (monthNumber(first) < from + LEAD_MONTHS && startMayMove) {
+    start -= QUARTER_MONTHS;
+  }
+  const over = end - start + 1 - MAX_MONTHS;
+  if (over > 0) {
+    // Dropped at the end that did not grow: the end moves nothing on screen.
+    if (start < from) end -= over;
+    else if (startMayMove) start += over;
+  }
+  return start === from && end === to ? period : months(start, end - start + 1);
 }
 
 /** Every calendar quarter the period touches, in order. */

@@ -327,10 +327,12 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   cell; it is in the cell's accessible name and its tooltip (UI-3). Absences are clamped to
   the displayed period, not to a year, and the run nearest an edge of the period that cuts an
   absence fades toward that edge, and its accessible name and tooltip say the absence
-  continues before or after the period shown
+  continues before or after the period shown. The period grows as the view nears an edge
+  (UI-30), so a fade is in view only until it has
   ([0023](docs/decisions/0023-absence-types-by-color-part-days-by-pattern.md),
   [0039](docs/decisions/0039-a-period-around-today.md),
-  [0040](docs/decisions/0040-after-the-review-of-change-spec-0017.md)). `[test]`
+  [0040](docs/decisions/0040-after-the-review-of-change-spec-0017.md),
+  [0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
 - **UI-3** Hovering a cell must list every absence on it, its own or not, with time ranges
   for time-based ones labelled with `Team:HomeTimeZone`. `[test]`
 - **UI-4** A member must be able to add an absence from any empty weekday in their own row,
@@ -419,25 +421,26 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   Once that column is in view, and the period has loaded if it had to, it must pulse
   today's column, header and body, twice, at most three times a second, and not under reduced
   motion; each press starts the pulse again, and nothing else does: any other change of
-  period ends a pulse running and drops one waiting on a load. A change of period, by it, by
-  Find date (UI-27) or by a click of an arrow at an end (UI-23), must leave the grid's
-  vertical position where it was once the period has loaded
+  period, the period growing or shifting with the scroll (UI-30) among them, ends a pulse
+  running and drops one waiting on a load. A change of period, by it, by Find date (UI-27) or
+  by the period following the scroll (UI-30), must leave the grid's vertical position where
+  it was once the period has loaded
   ([0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md),
   [0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),
   [0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md),
-  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
+  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md),
+  [0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
 - **UI-22** The calendar must open, on every visit, on the period around today: from the 1st
   of the month three months before today's month to the last day of the twelfth month after
-  it. Its absences and holidays are cached per calendar quarter, and the quarters missing
-  are read in the fewest ranges of at most `ReadRange.MaxDays` days
-  ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
-- **UI-23** Scrolled to either end of the period, a click of the arrow at that end (UI-26) must
-  move the period a quarter that way, keeping its length and the grid's vertical position.
-  The new period must be drawn with the days in view at the same place on screen, and the
-  grid must then scroll smoothly that way by the page a click of the arrow scrolls
+  it, which then grows and shifts with the scroll (UI-30). Its absences and holidays are
+  cached per calendar quarter, the quarters of the period shown alone, and the quarters
+  missing are read in the fewest ranges of at most `ReadRange.MaxDays` days
   ([0039](docs/decisions/0039-a-period-around-today.md),
-  [0041](docs/decisions/0041-arrows-year-control-find-today.md)). `[test]`
+  [0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
+- **UI-23** *Retired* by change spec 0020: the period no longer moves by a click of an arrow
+  at its end, it follows the scroll (UI-30)
+  ([0045](docs/decisions/0045-the-period-follows-the-scroll.md)).
 - **UI-24** A month's label in the grid's header must name its year on each January and on
   the period's first month, and on no other. Every label must name its month and year in its
   tooltip. The labels, their tooltips and the day header's weekdays must be in English, the
@@ -470,19 +473,21 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   whatever the browser counts it as: a double click scrolls two pages, its second from where
   the first is going. Each arrow must have one chevron and one name, "Scroll left" and
   "Scroll right", and no tooltip, wherever the view is. Held down, the arrow must scroll on
-  until it is released or the period's end is reached, and the click that ends a hold must
-  do nothing
+  until it is released, past where the period ended as it follows the scroll (UI-30), and
+  the click that ends a hold must do nothing
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),
   [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md),
   [0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
-- **UI-27** A find by Find date (UI-25) must show the period around the first day of what
-  was asked (UI-22): a day with its column in the middle of the view, a month or a year with
-  its first day at the left edge of the day area. A find whose period is the one shown must
-  only scroll. It must then pulse what was asked as "Find today" pulses today's column
-  (UI-21): the day's column, header and body, the month's label, or the year in the grid's
-  corner (UI-28). "Find today" is a find of today
-  ([0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
+- **UI-27** A find by Find date (UI-25) must show the first day of what was asked: a day with
+  its column in the middle of the view, a month or a year with its first day at the left
+  edge of the day area. A find of a day the period shown holds must only scroll there, the
+  period growing first if the view nears an end (UI-30); any other must show the period
+  around that day (UI-22). It must then pulse what was asked as "Find today" pulses today's
+  column (UI-21): the day's column, header and body, the month's label, or the year in the
+  grid's corner (UI-28). "Find today" is a find of today
+  ([0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md),
+  [0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
 - **UI-28** The grid's corner, above the names, must show the year of the day at the center
   of the grid's day area in view, following the scroll, level with the month labels and in a
   fixed width, with "Team" under it level with the day header. The year must be no part of
@@ -493,6 +498,18 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   the new day at local midnight, within a minute of the computer waking if it slept then, or as
   soon as the page is shown again if it was hidden then. The period shown must stay as it was
   (UI-22). A dialog reads today as it opens. `[test]`
+- **UI-30** As the days in view come within two months of either end of the period, by any
+  scroll, the three months beyond that end must be added, up to 36 months; at 36 months,
+  three months added at one end must drop as many at the other. The days in view must stay
+  where they are on screen, and the grid's vertical position with them (UI-21). A change at
+  the period's end moves nothing on screen and must be made at once; one at its start moves
+  the scroll position, which can cut a gesture short, so it must wait for the scroll to rest,
+  the period running meanwhile up to three months over 36, except in a scroll the grid makes
+  itself, an arrow's page or a hold (UI-26), where it must come before or between the
+  scroll's frames. A growth must show no skeleton and read only the quarter it adds; a
+  quarter being read must not be read again, and a quarter dropped and come back to must
+  read nothing while it is known
+  ([0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
 
 ## OBS: Telemetry
 

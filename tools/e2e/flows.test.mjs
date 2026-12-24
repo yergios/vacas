@@ -3168,9 +3168,10 @@ test(
   "[UI-21] [UI-25] a year's read answered after Find today changes nothing of today's period",
   flow(async () => {
     // In today's period, months after the period found ends: the one around 1 January two
-    // years before, which ends that January.
+    // years before, which ends that January. A week from today, in the months rendered where
+    // the calendar opens and where Find today goes, as a row's runs are (UI-1).
     const today = new Date();
-    const date = isoOf(weekdayFrom(new Date(today.getFullYear(), today.getMonth() + 6, 15, 12), 1));
+    const date = isoOf(weekdayFrom(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7, 12), 1));
     const id = await addOwnAbsence({ startDate: date, endDate: date, type: "Other" });
     const grid = `document.querySelector("[role=grid]")`;
     const drawn = `(() => {
@@ -3303,6 +3304,40 @@ test(
     const inView = Math.ceil((view.right - view.cornerRight) / view.width);
     const most = (Math.ceil(inView / 28) + 3) * 31;
     assert.ok(Math.max(...counts) <= most, `day headers at each position: ${counts}, more than ${most}`);
+  }),
+);
+
+// A row's runs are windowed by month as the days are: it holds those of the months rendered,
+// not of the whole period, so the DOM stays within its budget as the period grows to 36
+// months (change spec 0020's measurement, docs/decisions/0045).
+test(
+  "[UI-1] a row holds the runs of the months in view and one either side, not every run of the period, and draws each one as the view reaches it",
+  flow(async () => {
+    const start = periodStart();
+    // A one-day absence on a weekday in each month of the period from its fourth, away from
+    // its start, where the view at rest would grow it (UI-30).
+    const dates = [];
+    for (let month = 3; month < 16; month++)
+      dates.push(isoOf(weekdayFrom(new Date(start.getFullYear(), start.getMonth() + month, 10, 12), 1)));
+    const seeded = [];
+    try {
+      for (const date of dates) seeded.push(await addOwnAbsence({ startDate: date, endDate: date, type: "Other" }));
+      await openCalendar();
+      // The runs drawn in your own row, and the months rendered.
+      const held = `(() => {
+        const mine = document.querySelector(".calendar-mine").getBoundingClientRect();
+        const row = [...document.querySelectorAll(".calendar-row")].find((r) => Math.abs(r.getBoundingClientRect().top - mine.top) < 1);
+        return { runs: row ? row.querySelectorAll("[role=gridcell].absence-other").length : 0, months: ${monthLabels}.length };
+      })()`;
+      for (const date of dates) {
+        const { run } = await drawnOn(date);
+        assert.ok(run?.classes.includes("absence-other"), `the run on ${date} not drawn once in view`);
+        const { runs, months } = await page.evaluate(held);
+        assert.ok(runs >= 1 && runs <= months, `your row holds ${runs} runs with ${months} months rendered, shown ${date}`);
+      }
+    } finally {
+      for (const id of seeded) await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+    }
   }),
 );
 
@@ -3526,9 +3561,8 @@ test(
     try {
       for (const absence of absences) seeded.push(await addOwnAbsence(absence));
       await openCalendar();
-      await page.waitFor(`document.querySelectorAll(".calendar-row [role=gridcell][class]").length >= 2`, {
-        what: "the seeded absences drawn",
-      });
+      // Read, though drawn only once their months are rendered (UI-1).
+      await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
       await withoutRest(async () => {
         const grid = `document.querySelector("[role=grid]")`;
         for (let columns = null; ; ) {

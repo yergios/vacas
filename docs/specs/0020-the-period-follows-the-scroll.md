@@ -198,6 +198,11 @@ about 1,700 px. The added quarter's absences come with its read, after the days.
 over the 5,000 budget everywhere. The runs of the rows in view are drawn for the whole
 period, so the absence runs are windowed by month as the days are.
 
+Once they were (step D), the same build measured the same way, three runs alike: 1,629 to
+1,670 nodes at 16 months, where the build before D drew 3,230 to 3,307 (about 730 runs in
+the DOM rather than 2,400); 1,453 to 1,710 at 36 months, grown with the scroll; and 1,635 to
+1,682 at 39 months, the most it runs before a rest.
+
 ## Open questions
 
 None. The owner chose on 2026-12-24: the period follows any scroll, grows to three years

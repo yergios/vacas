@@ -1212,8 +1212,7 @@ const monthOfDay = computed(() =>
 // one either side, so that the number of days shown costs the DOM nothing
 // (docs/decisions/0039). Months rather than days, like the row window's overscan: a scroll
 // re-renders nothing until a month boundary crosses the edge of the view, and then the
-// window moves a month. The rows' segments are not windowed by day: a run is one element
-// however long, where a day is a header cell and a column.
+// window moves a month. The rows' runs follow the same window (windowedSegments).
 const firstMonth = ref(0);
 const lastMonth = ref(0);
 
@@ -1366,6 +1365,39 @@ function segmentsFor(personId: number, homeCity: string | null): AbsenceSegment[
   return segments;
 }
 
+// A row's runs over the months rendered (renderedMonths), as the day headers and columns are:
+// drawn for the whole period, the runs of the rows in view took the grid over its DOM budget
+// at 36 months (change spec 0020's measurement). A run reaching past the window is drawn
+// whole. Cached per person, so a row keeps the same array, which its v-memo compares, until
+// its runs change or a month boundary changes which of them are in the window.
+interface WindowedEntry {
+  segments: AbsenceSegment[];
+  from: number;
+  to: number;
+  windowed: AbsenceSegment[];
+}
+const windowedCache = new Map<number, WindowedEntry>();
+// Dropped with the segment cache, so neither pins the previous period's absences.
+watch(days, () => windowedCache.clear(), { flush: "sync" });
+
+function windowedSegments(personId: number, segments: AbsenceSegment[]): AbsenceSegment[] {
+  const months = renderedMonths.value;
+  if (months.length === 0 || segments.length === 0) return NO_SEGMENTS;
+  const from = months[0]!.start;
+  const to = months.at(-1)!.start + months.at(-1)!.span - 1;
+  const entry = windowedCache.get(personId);
+  if (entry && entry.segments === segments && entry.from === from && entry.to === to)
+    return entry.windowed;
+  const inWindow = segments.filter((s) => s.end >= from && s.start <= to);
+  // The same runs as before the window moved keep their array, so the row renders nothing.
+  const windowed =
+    entry && entry.segments === segments && sameList(entry.windowed, inWindow)
+      ? entry.windowed
+      : inWindow;
+  windowedCache.set(personId, { segments, from, to, windowed });
+  return windowed;
+}
+
 const personById = computed(() => new Map(props.people.map((person) => [person.id, person])));
 
 // Every row in display order, without their segments: index math and two map lookups per
@@ -1420,7 +1452,7 @@ const visibleRows = computed(() => {
     const row = all[i]!;
     result.push({
       ...row,
-      segments: segmentsFor(row.person.id, row.person.homeCity),
+      segments: windowedSegments(row.person.id, segmentsFor(row.person.id, row.person.homeCity)),
       top: rowY(i),
     });
   }

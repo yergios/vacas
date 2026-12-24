@@ -21,7 +21,7 @@ const spec = `# Spec
 
 /** Runs the script on a repository holding SPEC.md above, A-2 on the gap list, and the
  * given test sources: .NET, Vitest, end-to-end and a script's node:test suite. */
-function check({ cs = "", ts = "", e2e = "", scriptTest = "", gaps = "A-2  needs a test\n" } = {}) {
+function check({ cs = "", ts = "", e2e = "", e2eFile = "flows.test.mjs", scriptTest = "", gaps = "A-2  needs a test\n" } = {}) {
   const repo = mkdtempSync(path.join(tmpdir(), "spec-trace-"));
   try {
     mkdirSync(path.join(repo, "scripts"));
@@ -33,7 +33,7 @@ function check({ cs = "", ts = "", e2e = "", scriptTest = "", gaps = "A-2  needs
     writeFileSync(path.join(repo, "tests", "Tests.cs"), cs);
     writeFileSync(path.join(repo, "src", "Web", "src", "tests.spec.ts"), ts);
     mkdirSync(path.join(repo, "tools", "e2e"), { recursive: true });
-    writeFileSync(path.join(repo, "tools", "e2e", "flows.test.mjs"), e2e);
+    writeFileSync(path.join(repo, "tools", "e2e", e2eFile), e2e);
     mkdirSync(path.join(repo, "scripts", "hooks"), { recursive: true });
     writeFileSync(path.join(repo, "scripts", "hooks", "hook.test.mjs"), scriptTest);
 
@@ -128,6 +128,11 @@ test("still counts a test after a skipped one", () => {
 
 test("reads end-to-end test names in tools/e2e", () => {
   assert.ok(check({ e2e: 'test("[A-1] does it in a browser", flow(async () => {}));' }).ok);
+});
+
+// The suite is split into files that run at once (tools/e2e/README.md): every one counts.
+test("reads end-to-end test names in every test file in tools/e2e, not only flows.test.mjs", () => {
+  assert.ok(check({ e2e: 'test("[A-1] does it in a browser", flow(async () => {}));', e2eFile: "period.test.mjs" }).ok);
 });
 
 test("ignores end-to-end tests skipped or left todo by node:test's options", () => {

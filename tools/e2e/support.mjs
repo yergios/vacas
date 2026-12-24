@@ -66,8 +66,8 @@ function slug(name) {
   return name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
 }
 
-/** How many flows there are, and how many ran to the end with nothing unexpected: what
- * the [SEC-3] summary at the end reads, through assertEveryFlowPassed(). */
+/** How many flows the file has, and how many ran to the end with nothing unexpected: what
+ * the file's [SEC-3] summary at its end reads, through assertEveryFlowPassed(). */
 let flowCount = 0;
 let flowsPassed = 0;
 
@@ -109,6 +109,18 @@ export function flow(fn, { expected = [] } = {}) {
  * [SEC-3] summary checks. */
 export function assertEveryFlowPassed() {
   assert.equal(flowsPassed, flowCount, "flows that did not run, or did not pass");
+}
+
+/** Sets up the dev identity's profile as onboarding does, for a file whose flows need your
+ * own row but are not about setting it up. A rerun against the same database starts from no
+ * profile too. */
+export async function createProfile() {
+  await api(APP_URL, "api/people/me", { method: "DELETE" });
+  const { status } = await api(APP_URL, "api/people", {
+    method: "POST",
+    body: JSON.stringify({ displayName: "E2E Member", homeCity: null }),
+  });
+  assert.equal(status, 201, "setting up the profile");
 }
 
 /** The calendar with the signed-in member's own row in it. */

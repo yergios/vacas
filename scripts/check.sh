@@ -8,13 +8,14 @@
 #   scripts/check.sh --list   print the steps
 #
 # The browser steps need a chrome-headless-shell (tools/perf/README.md#setup). They run the
-# production build the way CI runs the container: five API instances on this machine, in
+# production build the way CI runs the container: seven API instances on this machine, in
 # Development with holidays off, each with a database of its own in a temporary directory,
-# and the stub OIDC provider the end-to-end suite starts. Ports 18080-18084 and
+# and the stub OIDC provider the end-to-end suite starts. Ports 18080-18086 and
 # 19000-19001, away from the 8080 and 9000 a hand-started container or suite uses, so the
-# check runs beside them. Every process it starts is stopped on exit, failure included;
-# the temporary directory, with the instances' logs and the suite's failure screenshots,
-# is kept when a step fails and its path printed, until a later run replaces it.
+# check runs beside them; the end-to-end files run at once, each against instances of its
+# own. Every process it starts is stopped on exit, failure included; the temporary
+# directory, with the instances' logs and the suite's failure screenshots, is kept when a
+# step fails and its path printed, until a later run replaces it.
 #
 # One check runs at a time per repository, worktrees included, since they share the ports
 # and a worktree its build outputs: a second run waits for the first, saying so. Without
@@ -63,8 +64,9 @@ browser="${CHROME_HEADLESS_SHELL:-$HOME/.cache/chrome-headless-shell/chrome-head
 ci_chrome_version="$(grep -oP 'CHROME_HEADLESS_SHELL_VERSION: \K\S+' .github/workflows/ci.yml)"
 
 # Ports of the instances, in the order of APP_URL, APP_URL_NO_PERMISSIONS, APP_URL_OIDC,
-# APP_URL_OIDC_SPLIT and APP_URL_OIDC_SPLIT_EXTRA_ORIGIN, and of the stub provider.
-app_ports=(18080 18081 18082 18083 18084)
+# APP_URL_OIDC_SPLIT, APP_URL_OIDC_SPLIT_EXTRA_ORIGIN, APP_URL_PERIOD and APP_URL_ARROWS, and
+# of the stub provider.
+app_ports=(18080 18081 18082 18083 18084 18085 18086)
 stub_port=19000
 stub_token_port=19001
 
@@ -247,7 +249,7 @@ EOF
       local port
       for port in "${app_ports[@]}" "$stub_port" "$stub_token_port"; do
         if ! port_free "$port"; then
-          echo "port $port is in use; the check needs 18080-18084 and 19000-19001" >&2
+          echo "port $port is in use; the check needs 18080-18086 and 19000-19001" >&2
           return 1
         fi
       done
@@ -258,6 +260,9 @@ EOF
       start_instance "${app_ports[3]}" "${oidc[@]}" Auth__Authority="http://localhost:$stub_port/split"
       start_instance "${app_ports[4]}" "${oidc[@]}" Auth__Authority="http://localhost:$stub_port/split" \
         Auth__ExtraOrigins__0="http://localhost:$stub_token_port"
+      # The period's and the arrows' end-to-end files, as the first, with a database each.
+      start_instance "${app_ports[5]}" Auth__Provider=None
+      start_instance "${app_ports[6]}" Auth__Provider=None
       for port in "${app_ports[@]}"; do wait_healthy "$port" || return 1; done
       # CI's smoke test: the shell is served, with its base href.
       curl --fail --silent --show-error "http://localhost:${app_ports[0]}/" | grep -q '<base href=' || {
@@ -266,14 +271,19 @@ EOF
       }
       ;;
     e2e)
+      # Every file at once, each in a process with a browser of its own: they mostly wait
+      # on the app's own timing, so even fewer cores than files gain from it.
+      local files=(tools/e2e/*.test.mjs)
       APP_URL="http://localhost:${app_ports[0]}/" \
         APP_URL_NO_PERMISSIONS="http://localhost:${app_ports[1]}/" \
         APP_URL_OIDC="http://localhost:${app_ports[2]}/" \
         APP_URL_OIDC_SPLIT="http://localhost:${app_ports[3]}/" \
         APP_URL_OIDC_SPLIT_EXTRA_ORIGIN="http://localhost:${app_ports[4]}/" \
+        APP_URL_PERIOD="http://localhost:${app_ports[5]}/" \
+        APP_URL_ARROWS="http://localhost:${app_ports[6]}/" \
         OIDC_STUB_PORT="$stub_port" OIDC_STUB_TOKEN_PORT="$stub_token_port" \
         E2E_OUT="$work/e2e" CHROME_HEADLESS_SHELL="$browser" \
-        node --test --test-timeout=120000 --test-reporter=spec tools/e2e/flows.test.mjs
+        node --test --test-concurrency="${#files[@]}" --test-timeout=120000 --test-reporter=spec "${files[@]}"
       ;;
     perf)
       local recorded=""

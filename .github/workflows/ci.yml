@@ -200,6 +200,25 @@ jobs:
           done
           curl --fail --silent --show-error http://localhost:8081/healthchecks | grep -q '"Healthy"'
 
+      # Two more instances as the first, each with a database of its own, for the end-to-end
+      # files that run beside flows.test.mjs and change data: period.test.mjs and
+      # arrows.test.mjs. Apart, no flow sees another file's people, absences or profile.
+      - name: Start instances for the period and the arrows
+        run: |
+          for port in 8085 8086; do
+            docker run --detach --name "app-$port" --publish "$port:8080" \
+              --env ASPNETCORE_ENVIRONMENT=Development \
+              --env Holidays__Source=None \
+              vacas:ci
+          done
+          for port in 8085 8086; do
+            for _ in $(seq 1 30); do
+              if curl --fail --silent "http://localhost:$port/healthchecks"; then break; fi
+              sleep 1
+            done
+            curl --fail --silent --show-error "http://localhost:$port/healthchecks" | grep -q '"Healthy"'
+          done
+
       # Three instances that sign in through the stub OIDC provider the end-to-end suite
       # starts on ports 9000 and 9001 (tools/e2e/oidc-stub.mjs): its own-origin tenant, and
       # its tenant whose token endpoint is on the second origin, without and with that
@@ -263,7 +282,9 @@ jobs:
 
       # The main flows in a real browser, signing in through a stub provider among them,
       # failing on any Content-Security-Policy violation a flow does not expect
-      # (SEC-1, SEC-3, SEC-4, UI-4, UI-10, AUTH-1, AUTH-8, UI-9).
+      # (SEC-1, SEC-3, SEC-4, UI-4, UI-10, AUTH-1, AUTH-8, UI-9). Every file at once, each
+      # in a process with a browser of its own: they mostly wait on the app's own timing,
+      # so even a runner with fewer cores than files gains from it.
       - name: End-to-end tests
         env:
           APP_URL: http://localhost:8080/
@@ -271,6 +292,8 @@ jobs:
           APP_URL_OIDC: http://localhost:8082/
           APP_URL_OIDC_SPLIT: http://localhost:8083/
           APP_URL_OIDC_SPLIT_EXTRA_ORIGIN: http://localhost:8084/
+          APP_URL_PERIOD: http://localhost:8085/
+          APP_URL_ARROWS: http://localhost:8086/
           E2E_OUT: ${{ runner.temp }}/e2e
         # The failing tests and their errors become annotations on the run, so what broke
         # reads on its summary page without opening the log.
@@ -278,7 +301,8 @@ jobs:
           mkdir --parents "$E2E_OUT"
           set -o pipefail
           # A flow that hangs fails on its own after two minutes, rather than the job's.
-          node --test --test-timeout=120000 --test-reporter=spec tools/e2e/flows.test.mjs 2>&1 | tee "$E2E_OUT/output.txt" || {
+          files=(tools/e2e/*.test.mjs)
+          node --test --test-concurrency="${#files[@]}" --test-timeout=120000 --test-reporter=spec "${files[@]}" 2>&1 | tee "$E2E_OUT/output.txt" || {
             grep -E '^\s*(✖|\w*Error)' "$E2E_OUT/output.txt" | head -n 20 |
               while IFS= read -r line; do echo "::error title=End-to-end::$line"; done
             exit 1
@@ -339,7 +363,7 @@ jobs:
         if: failure()
         run: |
           docker logs app
-          for name in app-no-permissions app-oidc app-oidc-split app-oidc-split-extra; do
+          for name in app-no-permissions app-8085 app-8086 app-oidc app-oidc-split app-oidc-split-extra; do
             echo "---- $name"
             docker logs "$name" || true
           done

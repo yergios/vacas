@@ -418,15 +418,15 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   right edge, from the header to the footer, with the section's content inside the page's
   padding
   ([0035](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)). `[test]`
-- **UI-21** "Find today" must show the period around today (UI-22) with today's column in
-  view, and clear Find date's text (UI-25), with its invalid mark and the reason it gives.
-  Once that column is in view, and the period has loaded if it had to, it must pulse
-  today's column, header and body, twice, at most three times a second, and not under reduced
-  motion; each press starts the pulse again, and nothing else does: any other change of
-  period, the period growing or shifting with the scroll (UI-30) among them, ends a pulse
-  running and drops one waiting on a load. A change of period, by it, by Find date (UI-27) or
-  by the period following the scroll (UI-30), must leave the grid's vertical position where
-  it was once the period has loaded
+- **UI-21** "Find today" must show today's column in view, in the period shown if it holds
+  today and otherwise in the period around today (UI-22, UI-27), and clear Find date's text
+  (UI-25), with its invalid mark and the reason it gives. Once that column is in view, and
+  the period has loaded if it had to, it must pulse today's column, header and body, twice,
+  at most three times a second, and not under reduced motion; each press starts the pulse
+  again, and nothing else does: any other change of period, the period growing or shifting
+  with the scroll (UI-30) among them, ends a pulse running and drops one waiting on a load.
+  A change of period, by it, by Find date (UI-27) or by the period following the scroll
+  (UI-30), must leave the grid's vertical position where it was once the period has loaded
   ([0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md),
   [0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),

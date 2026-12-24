@@ -3232,6 +3232,77 @@ test(
   }),
 );
 
+// Near an end the period grows as an arrow's page goes (UI-30), before the page, so a page
+// is not clamped where the period ended; at the start that moves the scroll position, which
+// stops a smooth scroll in Chrome and is followed by a scrollend, and at 36 months so does a
+// growth at the end, which drops a quarter at the start. A page still goes a page, and a
+// double click two, the second from where the first was going (docs/decisions/0047).
+test(
+  "[UI-26] [UI-30] near either end, a click of an arrow pages a whole page and a double click two, whether the first page or the second takes the period on, at the start and at the end of 36 months",
+  flow(async () => {
+    await openCalendar();
+    const grid = `document.querySelector("[role=grid]")`;
+    await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
+    const day = await page.evaluate(`${grid}.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width`);
+    const pageWidth = (await page.evaluate(`${grid}.clientWidth`)) * 0.9;
+    const origin = (await shownPeriod()).start;
+    const wrong = [];
+    // The width of the two months at the period's end on `side`, within which it grows that way.
+    const leadOf = async (side) => {
+      const { from, to } = await shownPeriod();
+      const [y, m] = (side === "left" ? from : to).split("-").map(Number);
+      const [start, end] = side === "left" ? [new Date(y, m - 1, 1, 12), new Date(y, m + 1, 1, 12)] : [new Date(y, m - 2, 1, 12), new Date(y, m, 1, 12)];
+      return Math.round((end - start) / 86_400_000) * day;
+    };
+    // The view put `distance` px from the end on `side`, the scroll's rest kept from the app, so
+    // the period does not take it on before the click.
+    const place = (side, distance) =>
+      withoutRest(async () => {
+        await page.evaluate(`${grid}.scrollLeft = ${side === "left" ? distance : `${grid}.scrollWidth - ${grid}.clientWidth - ${distance}`}`);
+        await gridScrollSettled();
+      });
+
+    for (const side of ["left", "right"]) {
+      if (side === "right") {
+        // Grown to 36 months, where a growth at the end drops a quarter at the start.
+        for (let i = 0; i < 8 && (await shownPeriod()).months < 36; i++) {
+          await page.evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth`);
+          await gridScrollSettled();
+          await settle(200);
+        }
+        await untilPeriod((p) => p.months === 36, "the period grown to 36 months");
+      }
+      const direction = side === "right" ? 1 : -1;
+      const { x, y } = await sideButton(side);
+      for (const [what, distance, clicks, gap] of [
+        ["a click whose page would end past the period's end", () => 0.6 * pageWidth, 1, 0],
+        ["a double click whose first page nears the end", async () => (await leadOf(side)) + 0.3 * pageWidth, 2, 0],
+        ["a double click 150 ms apart whose first page nears the end", async () => (await leadOf(side)) + 0.3 * pageWidth, 2, 150],
+        ["a double click whose second page nears the end", async () => (await leadOf(side)) + 1.5 * pageWidth, 2, 0],
+      ]) {
+        const months = (await shownPeriod()).months;
+        await place(side, await distance());
+        const before = await viewFrom(origin);
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+        for (let clickCount = 1; clickCount <= clicks; clickCount++) {
+          if (clickCount > 1 && gap > 0) await settle(gap);
+          await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount });
+          await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount });
+        }
+        await gridScrollSettled();
+        await settle(200);
+        await gridScrollSettled();
+        const after = await shownPeriod();
+        const pages = ((await viewFrom(origin)) - before) / (direction * pageWidth);
+        const where = `on the ${side} arrow, at ${months} months, to ${after.from}..${after.to}`;
+        if (Math.abs(pages - clicks) * pageWidth >= 2) wrong.push(`${what} ${where} scrolled ${pages.toFixed(3)} pages, not ${clicks}`);
+      }
+    }
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+    assert.deepEqual(wrong, [], "the pages near either end");
+  }),
+);
+
 // A period's read answered after the period has changed again is dropped: drawn, it would
 // show the absences of a period no longer on screen (docs/decisions/0039).
 test(

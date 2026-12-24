@@ -473,14 +473,16 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **UI-26** A click of the arrow on either side of the grid, from the keyboard too, must scroll
   it smoothly that way by nearly the width of the view, every click a page of its own,
   whatever the browser counts it as: a double click scrolls two pages, its second from where
-  the first is going. Each arrow must have one chevron and one name, "Scroll left" and
-  "Scroll right", and no tooltip, wherever the view is. Held down, the arrow must scroll on
-  until it is released, past where the period ended as it follows the scroll (UI-30), and
-  the click that ends a hold must do nothing
+  the first is going, near either end of the period too, as it grows or shifts (UI-30). Each
+  arrow must have one chevron and one name, "Scroll left" and "Scroll right", and no
+  tooltip, wherever the view is. Held down, the arrow must scroll on until it is released,
+  past where the period ended as it follows the scroll (UI-30), and the click that ends a
+  hold must do nothing
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),
   [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md),
-  [0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
+  [0045](docs/decisions/0045-the-period-follows-the-scroll.md),
+  [0047](docs/decisions/0047-after-the-review-of-change-spec-0020.md)). `[test]`
 - **UI-27** A find by Find date (UI-25) must show the first day of what was asked: a day with
   its column in the middle of the view, a month or a year with its first day at the left
   edge of the day area. A find of a day the period shown holds must only scroll there, the

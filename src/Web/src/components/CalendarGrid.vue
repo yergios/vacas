@@ -41,7 +41,7 @@
       @mousemove="handleMouseMove"
       @mouseleave="handleMouseLeave"
       @scroll="handleScroll"
-      @scrollend="scrollRested"
+      @scrollend="scrollEnded"
       @click="handleClick"
     >
       <div class="relative" :style="{ width: contentWidth }">
@@ -962,8 +962,11 @@ let restFrame: number | null = null;
 let scrolledThisFrame = false;
 
 function watchForRest() {
-  if (SCROLLEND) return;
   scrolledThisFrame = true;
+  if (!SCROLLEND) awaitQuietFrame();
+}
+
+function awaitQuietFrame() {
   if (restFrame !== null) return;
   const check = () => {
     if (scrolledThisFrame) {
@@ -977,9 +980,28 @@ function watchForRest() {
   restFrame = requestAnimationFrame(check);
 }
 
+// A page short of where it is going has not come to rest, whatever scrollend says: Chrome
+// fires one after the grid's own write of the scroll position as the period changes before
+// or during a page, while the page's smooth scroll runs on from it. Taken for rest, it would
+// end the page, and a second click would page from where the first had got, not from where
+// it was going (docs/decisions/0047). A page cut short by the user is at rest at the first
+// frame with no scroll, as where the browser has no scrollend.
+function scrollEnded() {
+  const container = containerRef.value;
+  if (container && pageTarget !== null && Math.abs(container.scrollLeft - pageTarget) >= 1) {
+    awaitQuietFrame();
+    return;
+  }
+  scrollRested();
+}
+
 // At rest, a change of period that moves the scroll position no longer cuts anything short
 // (docs/decisions/0045).
 function scrollRested() {
+  if (restFrame !== null) {
+    cancelAnimationFrame(restFrame);
+    restFrame = null;
+  }
   pageTarget = null;
   followScroll(true);
 }

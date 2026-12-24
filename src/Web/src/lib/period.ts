@@ -57,6 +57,11 @@ export const LEAD_MONTHS = 2;
 // What the period grows or shifts by: a quarter, three months, so its quarters, which the
 // cache holds, change one at a time.
 const QUARTER_MONTHS = 3;
+// How far either side of the period the quarters it grew or shifted past stay in memory, so
+// scrolling back to them shows them at once. Farther ones are let go and read again if the
+// view comes back to them: a page open all day holds the period and at most a year either
+// side, however far it was scrolled (docs/decisions/0047).
+export const KEEP_MONTHS = 12;
 
 /** The most days one read may span: the API's ReadRange.MaxDays, which refuses more. */
 export const MAX_RANGE_DAYS = 366;
@@ -145,6 +150,13 @@ export function quartersOf(period: Period): Quarter[] {
     quarters.push({ key: `${Math.floor(start / 12)}-Q${(start % 12) / 3 + 1}`, from, to });
   }
   return quarters;
+}
+
+/** The quarters within KEEP_MONTHS of the period, its own among them: what is kept in memory
+ * of the quarters a period that grew or shifted has left. */
+export function quartersKept(period: Period): Quarter[] {
+  const first = monthNumber(period.from) - KEEP_MONTHS;
+  return quartersOf(months(first, monthNumber(period.to) + KEEP_MONTHS - first + 1));
 }
 
 /**

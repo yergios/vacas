@@ -264,6 +264,7 @@ import {
   type PeriodPlace,
   type Quarter,
   periodAround,
+  quartersKept,
   quartersOf,
   requestRanges,
 } from "@/lib/period";
@@ -329,9 +330,10 @@ function setPeriod(next: Period, place: PeriodPlace = "keep") {
   grid?.placeNextPeriod(place);
   period.value = next;
 }
-// Whether the next load keeps what is known of the quarters outside its period: set for a
-// period that grew or shifted, so scrolling back to a quarter it dropped reads nothing new
-// while it is known (docs/decisions/0045). A period started again, by a visit or a find,
+// Whether the next load keeps what is known of the quarters outside its period, those within
+// a year of it (lib/period.ts, quartersKept): set for a period that grew or shifted, so
+// scrolling back to a quarter it dropped reads nothing new while it is known
+// (docs/decisions/0045, docs/decisions/0047). A period started again, by a visit or a find,
 // forgets them, as a save does, which patches only the period's quarters.
 let keepOtherQuarters = false;
 
@@ -642,9 +644,9 @@ const HOLIDAYS_CACHE_GROUP = "holidays:";
 const absencesCacheKey = (q: Quarter) => `${ABSENCES_CACHE_GROUP}${q.key}.v4`;
 const holidaysCacheKey = (q: Quarter) => `${HOLIDAYS_CACHE_GROUP}${q.key}.v2`;
 
-// What is known of each quarter of the period, and of those it grew or shifted past
-// (keepOtherQuarters, lib/quarterData.ts), and which quarters the network has confirmed since
-// the page loaded. Plain, not reactive: what the grid draws is the merged lists below.
+// What is known of each quarter of the period, and of those within a year of it that it grew
+// or shifted past (keepOtherQuarters, lib/quarterData.ts), and which quarters the network has
+// confirmed since the page loaded. Plain, not reactive: what the grid draws is the merged lists below.
 const quarterData: KnownQuarters = new Map();
 const confirmed = new Set<string>();
 // The quarters of the period last loaded, to tell a quarter the period has just added.
@@ -712,8 +714,12 @@ async function loadPeriod() {
   const isCurrent = isLatestLoad();
   const quarters = quartersOf(period.value);
   const keys = new Set(quarters.map((q) => q.key));
-  if (keepOtherQuarters) keepOtherQuarters = false;
-  else forgetQuartersOutside(keys);
+  if (keepOtherQuarters) {
+    keepOtherQuarters = false;
+    forgetQuartersOutside(new Set(quartersKept(period.value).map((q) => q.key)));
+  } else {
+    forgetQuartersOutside(keys);
+  }
   // A quarter dropped and added again, known still: the sweep took it out of the cache when it
   // was dropped, and nothing read will put it back.
   const remembered = quarters.filter((q) => !loadedKeys.has(q.key) && quarterData.has(q.key));

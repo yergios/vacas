@@ -2829,7 +2829,7 @@ async function untilPeriod(condition, what, timeout = 5_000) {
 // left it moves the scroll position, which may cut a gesture short, so it waits for the scroll
 // to rest (change spec 0020's measurement). It grows to 36 months, then shifts.
 test(
-  "[UI-30] [UI-21] [UI-22] near an end the period grows a quarter, on the left at rest, reading only it, the view and the vertical position kept, to 36 months, then shifts; a quarter come back to reads nothing; a hold goes past the end",
+  "[UI-30] [UI-21] [UI-22] near an end the period grows a quarter, on the left at rest, reading only it, keeping the view and the rows, to 36 months, then shifts; a quarter come back to is read again only from over a year away; a hold goes past the end",
   flow(async () => {
     const created = await addFillers(60, "follow");
     try {
@@ -2929,6 +2929,7 @@ test(
       assert.equal(gesture.removed, 0, `day headers the growth on the left rendered and took away again, of ${gesture.added}`);
       assert.equal(grown.to, afterRight.to, "the period's last day after it grew on the left");
       assert.equal(grown.months, 22, "the months of the period grown on the left");
+      const afterLeft = grown;
       assert.equal(monthsBetween(grown.from, opened.from), 3, "the months added before the period's first day");
       assert.deepEqual(leftReads, quarterRead(grown.from), "what the growth on the left read");
       const restDay = isoOf(new Date(opened.start.getFullYear(), opened.start.getMonth(), opened.start.getDate() + Math.floor(gesture.rest / day + 1e-6), 12));
@@ -2956,9 +2957,10 @@ test(
 
       // To the right end again and again: a quarter at a time to 36 months, then a quarter on
       // at the end drops one at the start, the length staying 36 months once at rest. Only the
-      // quarter added is read, and the days in view stay where they are.
+      // quarter added is read, and the days in view stay where they are. Five shifts, so the
+      // first quarter dropped ends more than a year before the period's first day.
       const lengths = [];
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 8; i++) {
         const before = grown;
         // The day the view's end puts at its left, before the scroll there grows anything.
         const kept = await page.evaluate(`Math.floor((${grid}.scrollWidth - ${grid}.clientWidth) / ${day} + 1e-6)`)
@@ -2976,19 +2978,42 @@ test(
         assert.equal((await viewStart()).day, kept, `the day at the left of the view after growth ${i + 1}`);
         assert.equal(await page.evaluate(`${grid}.scrollTop`), top, `the grid's vertical position after growth ${i + 1}`);
       }
-      assert.deepEqual(lengths, [28, 31, 34, 36, 36, 36], "the months of the period as it grew");
+      assert.deepEqual(lengths, [28, 31, 34, 36, 36, 36, 36, 36], "the months of the period as it grew");
 
-      // Back to the start: the quarter added before it was dropped by a shift, and is still
-      // known, so it reads nothing; the cache holds the period's quarters again, and only them.
+      // Back to the start, a quarter at a time: a quarter dropped by a shift is still known
+      // while it is within a year of the period, so coming back to it reads nothing; one that
+      // ended more than a year before the period's first day was let go, and is read again
+      // (docs/decisions/0047). The cache holds the period's quarters again, and only them.
       const shifted = grown;
-      const backReads = await periodReadsDuring(async () => {
-        await page.evaluate(`${grid}.scrollLeft = 0`);
-        grown = await untilPeriod((p) => p.from < shifted.from, "the period grown back on the left");
-        await settle(NOTHING_HAPPENED_MS);
-      });
-      assert.equal(grown.months, 36, "the months of the period grown back on the left");
-      assert.ok(!quartersOfPeriod(shifted).includes(quartersOfPeriod(grown)[0]), "the quarter come back to was not dropped");
-      assert.deepEqual(backReads, [], "what coming back to a quarter dropped read");
+      const [sy, sm] = shifted.from.split("-").map(Number);
+      const yearBefore = isoOf(new Date(sy - 1, sm - 1, 1, 12));
+      const cameBack = [];
+      const letGo = [];
+      while (grown.from > afterLeft.from) {
+        const before = grown;
+        const backReads = await periodReadsDuring(async () => {
+          await page.evaluate(`${grid}.scrollLeft = 0`);
+          grown = await untilPeriod((p) => p.from < before.from, `the period grown back on the left from ${before.from}`);
+          await settle(NOTHING_HAPPENED_MS);
+        });
+        assert.equal(grown.months, 36, `the months of the period grown back to ${grown.from}`);
+        const [quarter] = quartersOfPeriod(grown);
+        assert.ok(!quartersOfPeriod(before).includes(quarter), `the quarter come back to, ${quarter}, was not dropped`);
+        const [qy, qm] = grown.from.split("-").map(Number);
+        const quarterEnd = isoOf(new Date(qy, qm - 1 - ((qm - 1) % 3) + 3, 0, 12));
+        if (quarterEnd < yearBefore) letGo.push(quarter);
+        cameBack.push({ quarter, reads: backReads });
+        if (backReads.length > 0) {
+          reads += 2;
+          await page.waitFor(`${periodReads} >= ${reads}`, { what: `the quarter ${quarter} read again` });
+        }
+      }
+      assert.ok(letGo.length > 0 && letGo.length < cameBack.length, `the quarters come back to, ${cameBack.map((c) => c.quarter)}, of which more than a year away: ${letGo}`);
+      assert.deepEqual(
+        cameBack,
+        cameBack.map(({ quarter }) => ({ quarter, reads: letGo.includes(quarter) ? quarterRead(`${quarter.slice(0, 4)}-${String((Number(quarter.at(-1)) - 1) * 3 + 1).padStart(2, "0")}-01`) : [] })),
+        "what coming back to the quarters dropped read",
+      );
       const absencesKeys = `Object.keys(localStorage).filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)})).sort()`;
       await page.waitFor(`${absencesKeys}.length === ${quartersOfPeriod(grown).length}`, { what: "the period's quarters cached" });
       assert.deepEqual(

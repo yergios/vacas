@@ -513,7 +513,8 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   come before or between the scroll's frames; a drag must keep the days under the pointer as
   the start moves, and reach as far as it is dragged. A growth must show no skeleton and read
   only the quarter it adds; a quarter being read must not be read again, and a quarter
-  dropped and come back to must read nothing while it is known
+  dropped must be kept in memory while it is within a year of the period, so that come back
+  to it reads nothing, and let go once it is farther, to be read again if come back to
   ([0045](docs/decisions/0045-the-period-follows-the-scroll.md),
   [0047](docs/decisions/0047-after-the-review-of-change-spec-0020.md)). `[test]`
 

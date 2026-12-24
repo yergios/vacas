@@ -10,6 +10,7 @@ import {
   type Quarter,
   periodAround,
   periodForView,
+  quartersKept,
   quartersOf,
   requestRanges,
 } from "./period";
@@ -195,6 +196,38 @@ describe("quartersOf", () => {
       expect(quarters.at(-1)!.to >= period.to).toBe(true);
       for (let i = 1; i < quarters.length; i++)
         expect(daysIn({ from: quarters[i - 1]!.to, to: quarters[i]!.from })).toBe(2);
+    });
+  });
+});
+
+describe("quartersKept", () => {
+  it("[UI-30] holds the period's quarters and those within a year either side of it", () => {
+    expect(quartersKept({ from: "2026-08-01", to: "2027-11-30" }).map((q) => q.key)).toEqual([
+      "2025-Q3",
+      "2025-Q4",
+      "2026-Q1",
+      "2026-Q2",
+      ...quartersOf({ from: "2026-08-01", to: "2027-11-30" }).map((q) => q.key),
+      "2028-Q1",
+      "2028-Q2",
+      "2028-Q3",
+      "2028-Q4",
+    ]);
+  });
+
+  it("[UI-30] holds, quarters end to end, every day from a year before the period's first month to a year after its last, and no quarter wholly outside that", () => {
+    forAll(300, anyDay, (today) => {
+      const period = periodAround(today);
+      const [fy, fm] = period.from.split("-").map(Number);
+      const [ty, tm] = period.to.split("-").map(Number);
+      const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+      const yearBefore = iso(Date.UTC(fy! - 1, fm! - 1, 1));
+      const yearAfter = iso(Date.UTC(ty! + 1, tm!, 0));
+      const kept = quartersKept(period);
+      expect(kept[0]!.from <= yearBefore && yearBefore <= kept[0]!.to).toBe(true);
+      expect(kept.at(-1)!.from <= yearAfter && yearAfter <= kept.at(-1)!.to).toBe(true);
+      for (let i = 1; i < kept.length; i++)
+        expect(daysIn({ from: kept[i - 1]!.to, to: kept[i]!.from })).toBe(2);
     });
   });
 });

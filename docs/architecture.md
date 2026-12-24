@@ -218,9 +218,11 @@ to the next day at local midnight while the page is open, and the period stays t
 them on a save or delete), paints the quarters it has, and reads the ones the network has
 not confirmed since the page loaded in the fewest ranges of at most `ReadRange.MaxDays`
 days, so a growth reads one quarter, and a quarter already being read is not read again. It
-keeps the quarters a growth or a shift dropped, so coming back to them reads nothing, and
-forgets them when the period starts again or a save patches only the period's. The API is
-unchanged.
+keeps the quarters a growth or a shift dropped while they are within a year of the period
+(`quartersKept`), so coming back to them reads nothing, lets farther ones go, so a page open
+all day holds at most a year either side however far it was scrolled
+([0047](decisions/0047-after-the-review-of-change-spec-0020.md)), and forgets them all when
+the period starts again or a save patches only the period's. The API is unchanged.
 
 `tools/perf/harness.mjs` measures both against a running build; its README holds the
 baseline, and CI holds every build to it (see [Checks](#checks)).

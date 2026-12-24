@@ -3,6 +3,13 @@ import { type EffectScope, effectScope } from "vue";
 
 import { useToday } from "./useToday";
 
+// Zurich, set before anything in this file reads the clock (vi.hoisted runs ahead of the
+// imports): CI's zone is UTC, where the clocks never change, so a midnight found by adding
+// 24 hours, or found in UTC, would pass there.
+vi.hoisted(() => {
+  vi.stubEnv("TZ", "Europe/Zurich");
+});
+
 /** Node has no document: an event target that says whether the page is shown is all
  * useToday reads of it. */
 function stubDocument() {
@@ -95,6 +102,38 @@ describe("useToday", () => {
     expect(today.value).toBe("2026-12-24");
     vi.advanceTimersByTime(60 * 60 * 1000);
     expect(today.value).toBe("2026-12-25");
+  });
+
+  // In Zurich the clocks go forward an hour in the night to Sunday 28 March 2027, and back an
+  // hour in the night to Sunday 31 October 2027: those Sundays are 23 and 25 hours long.
+  it("[UI-29] finds the midnight after a change of the clocks, after a day of 23 hours and one of 25", () => {
+    // So that the test cannot pass in a zone without the change.
+    expect(new Date(2027, 2, 27, 12).getTimezoneOffset()).toBe(-60);
+    expect(new Date(2027, 2, 28, 12).getTimezoneOffset()).toBe(-120);
+    expect(new Date(2027, 9, 31, 12).getTimezoneOffset()).toBe(-60);
+
+    for (const [month, date, sunday, monday] of [
+      [2, 28, "2027-03-28", "2027-03-29"],
+      [9, 31, "2027-10-31", "2027-11-01"],
+    ] as const) {
+      const at = (day: number, hours: number, minutes = 0, seconds = 0) =>
+        new Date(2027, month, date + day, hours, minutes, seconds);
+      // Read from the Saturday's noon, its timers running on through the night of the change.
+      vi.setSystemTime(at(-1, 12));
+      const { today, stop } = read();
+      vi.advanceTimersByTime(at(0, 12).getTime() - at(-1, 12).getTime());
+      expect(today.value).toBe(sunday);
+
+      // Shown again half a minute before midnight, off the minutes the timer has been
+      // keeping, so what is waited for is midnight itself rather than the next minute.
+      vi.setSystemTime(at(0, 23, 59, 30));
+      setVisible(page, true);
+      vi.advanceTimersByTime(30 * 1000 - 1);
+      expect(today.value).toBe(sunday);
+      vi.advanceTimersByTime(1);
+      expect(today.value).toBe(monday);
+      stop();
+    }
   });
 
   it("[UI-29] shares one timer among its readers, and stops it and listening with the last", () => {

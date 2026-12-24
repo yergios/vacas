@@ -297,6 +297,29 @@ or a search cleared replayed it with no press. The flow now pauses animations th
 DevTools `Animation` domain to read the pulse, lets it run out, and checks it does not come
 back when the row is hidden and shown again.
 
+### Flows that only scrolled from the middle
+
+Change spec 0020 made the period grow as the scroll nears an end. Every flow passed and
+every rule the spec named had a test that bit. The independent review still found two
+defects and a test gap. Each was at an end of the period, where the flows never acted:
+
+- **A middle-button pan near the start ran away into the past.** Chrome fires `scrollend`
+  after each of the pan's instant writes, so the period grew on the left mid-pan. The pan's
+  start position stayed where it was, so every mouse move landed back near the start. A
+  700 px drag ended four years back.
+- **A double click near an end paged 1.2 times.** The growth the second page needed cut the
+  first page's smooth scroll. The carry-over written for that case was never reached in
+  Chrome, so removing it failed nothing.
+- **A find near an end had no flow.** The fix agent wrote one, and it found a third defect,
+  one the review had missed. In the same tick, a growth reset the pulse's key and the find
+  raised it, so the key came back to its old value. A pulse already running was kept rather
+  than restarted. The key is now a count of finds.
+
+The double-click flow then failed once in CI, at 1.13 pages. On a loaded machine, the first
+frame of a smooth scroll can move nothing, and one quiet frame had been taken for rest.
+Running the flow with the CPU throttled 4 and 8 times reproduced it, and rest now needs
+three quiet frames. Running a timing flow throttled is now part of checking one.
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

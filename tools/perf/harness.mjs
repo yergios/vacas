@@ -485,12 +485,12 @@ async function measureOnce(traceFile) {
     // quarter is read, its absences drawn in the window. Held to the DOM budget only, as the
     // edge step these replace was.
     const columns = () => evaluate(`Number(document.querySelector('.overflow-auto').getAttribute('aria-colcount'))`);
+    // The scroll that puts the view's last day that many days from the period's last.
+    const fromLast = (n) =>
+      `(()=>{const g=document.querySelector('.overflow-auto');const names=document.querySelector('[role=columnheader]').getBoundingClientRect().width;const days=Number(g.getAttribute('aria-colcount'))-1;return (days-1-${n})*28-(g.clientWidth-names)+28})()`;
     async function growth(name, end) {
       // The scroll that puts the view's last day, or its first, that many days from the end.
-      const at = (daysFromEnd) =>
-        end === "later"
-          ? `(()=>{const g=document.querySelector('.overflow-auto');const names=document.querySelector('[role=columnheader]').getBoundingClientRect().width;const days=Number(g.getAttribute('aria-colcount'))-1;return (days-1-${daysFromEnd})*28-(g.clientWidth-names)+28})()`
-          : `${daysFromEnd * 28}`;
+      const at = (daysFromEnd) => (end === "later" ? fromLast(daysFromEnd) : `${daysFromEnd * 28}`);
       await evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${await evaluate(at(70))}`);
       await frames(3);
       await settle(200);
@@ -503,6 +503,31 @@ async function measureOnce(traceFile) {
     }
     await growth("period-grow-later", "later");
     await growth("period-grow-earlier", "earlier");
+
+    // At the cap (docs/decisions/0045): the period grown to 36 months by scrolls to its end
+    // that each come to rest, then a scroll into the lead as above. The next quarter is added
+    // at the end at once, and once the scroll rests the one at the start is dropped, the scroll
+    // position moving back by its width: the length stays 36 months. 1,090 days is more than
+    // 35 months can hold and less than 36 do, so the loop ends at the cap.
+    for (let i = 0; i < 10 && (await columns()) - 1 < 1090; i++) {
+      await evaluate(`document.querySelector('.overflow-auto').scrollLeft = 1e9`);
+      await frames(5);
+      await settle(250);
+    }
+    const capped = (await columns()) - 1;
+    if (capped < 1090 || capped > 1097) problems.push(`the period was not grown to 36 months: ${capped} days`);
+    await evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${await evaluate(fromLast(70))}`);
+    await frames(3);
+    await settle(200);
+    const shiftFrom = await evaluate(fromLast(55));
+    await measure("period-shift-later", () => evaluate(`document.querySelector('.overflow-auto').scrollLeft = ${shiftFrom}`), 30);
+    const shifted = await evaluate(`document.querySelector('.overflow-auto').scrollLeft`);
+    // Moved back by the quarter dropped at the start, some 90 days.
+    if (shifted > shiftFrom - 80 * 28)
+      problems.push(`period-shift-later dropped no quarter at the start: the scroll went from ${shiftFrom} to ${shifted}`);
+    if ((await columns()) - 1 > 1097) problems.push("period-shift-later left the period over 36 months");
+    if ((await segmentCount()) === 0)
+      problems.push("no absence segment is drawn after period-shift-later, so it measured an empty grid");
 
     // Region filter: pick the first region (shows skeleton, then applies), then unpick. A
     // region's own checkbox, not "All", which only ever clears the filter.
@@ -660,6 +685,7 @@ const EXPECTED = [
   "scroll-horizontal-months",
   "period-grow-later",
   "period-grow-earlier",
+  "period-shift-later",
   "region-filter-on",
   "region-filter-off",
   "find-date-prev-year",

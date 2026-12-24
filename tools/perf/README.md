@@ -3,10 +3,10 @@
 `harness.mjs` drives a headless Chromium against the running app over the DevTools
 protocol, performs the calendar's interactions (typing a search, clearing it, each sort
 mode, hovering across columns and rows, wheel scrolling, sweeping across the months,
-stepping the period at either end, toggling a region filter, finding the year before and after
-by Find date) and reports what the renderer's main thread did for each one. No
-dependencies beyond Node 22+: it runs on the DevTools driver in `tools/browser`, which the
-[end-to-end tests](../e2e/README.md) share.
+growing the period at either end and shifting it at 36 months, toggling a region filter,
+finding the year before and after by Find date) and reports what the renderer's main
+thread did for each one. No dependencies beyond Node 22+: it runs on the DevTools driver in
+`tools/browser`, which the [end-to-end tests](../e2e/README.md) share.
 
 ## Setup
 
@@ -30,10 +30,13 @@ node tools/perf/harness.mjs 1000     # with synthetic payloads of the seed's sha
 
 The synthetic absences are generated for whichever range the page asks for, every year's
 that overlap it, so the calendar has something to draw whatever the date: the period it
-opens on, the quarter an edge step adds, and the years Find date moves it to. The harness
-finds the controls it drives by their `data-perf` attributes (`sort`, `sort-<mode>`,
-`filter`, `region`, `period-earlier`, `period-later`, `find-date`, `view-year`), not by
-their tooltips or labels; keep those attributes when reworking the header or the grid.
+opens on, the quarters it grows and shifts by, and the years Find date moves it to. The
+harness finds the controls it drives by their `data-perf` attributes (`sort`, `sort-<mode>`,
+`filter`, `region`, `find-date`, `view-year`), not by their tooltips or labels; keep those
+attributes when reworking the header or the grid. The period grows and shifts with the
+scroll the harness sets (docs/decisions/0045): `period-grow-later` and `period-grow-earlier`
+bring the view within two months of either end, and `period-shift-later` does it at the
+right end once the period has grown to 36 months.
 
 Each run prints one line per interaction:
 
@@ -68,10 +71,11 @@ fails, after printing the usual report, when at 1000 people
   [0017](../../docs/decisions/0017-csp-and-budget-adjustments.md)).
 
 It also fails when the run did not measure what it claims to: an expected interaction
-missing from the trace, no absence segment drawn after the cold load, after an edge step or
-after finding the previous year, the hover overlays not shown after the hover sweep,
-the sweep across the months moving less than about four months, or the region filter not
-turning on and off. A control the harness cannot find stops the run with an
+missing from the trace, no absence segment drawn after the cold load, after a growth or the
+shift of the period or after finding the previous year, a growth that added no quarter, a
+shift that dropped none or a period not grown to 36 months before it, the hover overlays
+not shown after the hover sweep, the sweep across the months moving less than about four
+months, or the region filter not turning on and off. A control the harness cannot find stops the run with an
 error naming its `data-perf` hook. Without `--budget`, these are printed as warnings.
 
 A run whose only failures are timing breaches is measured once more, in a fresh browser,
@@ -88,8 +92,8 @@ so the spread of CI timings can be read without downloading anything.
 The baselines it reads are in [`baseline.json`](baseline.json): the "after, 1000 people"
 column of the table below. Each interaction is held to the baseline whose key its name
 starts with (every keystroke to `search-type`, every sort mode to `sort`, every hover sweep
-to `hover`, both horizontal sweeps to `scroll`); a find of a year and the edge steps have no
-baseline yet and are held to the DOM budget only.
+to `hover`, both horizontal sweeps to `scroll`); a find of a year and the growths and shift
+of the period have no baseline yet and are held to the DOM budget only.
 
 The DOM budget is deterministic. A timing failure can be CI noise, since CI machines are
 slower and busier than the one below; the second measurement tells noise from a regression,

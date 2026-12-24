@@ -29,7 +29,7 @@
       @mousedown="pressStarted"
       @mouseup="selectOnClick"
       @keydown.enter="find"
-      @keydown.escape="clear"
+      @keydown.escape="clearOnEscape"
     />
     <svg
       class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color,scale] duration-150 group-hover:text-ink group-hover:scale-110 motion-reduce:group-hover:scale-100"
@@ -84,8 +84,8 @@ import { isPageShortcut, shortcutLabel } from "@/lib/shortcut";
 /**
  * "Find date" (docs/decisions/0042, docs/decisions/0044): a day, a month or a year typed year
  * first, or a month by its English name, found on Enter. The calendar's row under the grid,
- * beside "Find me" and "Find today", which is the way to today; Ctrl+G (UI-25) reaches it
- * from anywhere on the page.
+ * beside "Find me" and "Find today", which is the way to today, as Enter with nothing typed
+ * is (UI-25); Ctrl+G reaches it from anywhere on the page.
  */
 const props = defineProps<{
   id: string;
@@ -95,6 +95,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** Enter on a text that reads as a date. */
   find: [found: FoundDate];
+  /** Enter with nothing typed, or white space alone: the page does what its "Find today"
+   * button does. */
+  today: [];
   /** Ctrl+G was taken, just before the field takes the focus: the page closes whatever
    * floating panel it has open, which would otherwise be stranded with its focus gone. */
   shortcut: [];
@@ -135,8 +138,12 @@ const preview = computed(() => {
 function find(event: KeyboardEvent) {
   if (event.isComposing) return;
   const value = read.value;
-  // An empty Enter does nothing: there is nothing to find and nothing wrong.
-  if (value === null) return;
+  // Nothing to find and nothing wrong: the way to today from the keyboard, as the field is
+  // where Ctrl+G lands.
+  if (value === null) {
+    emit("today");
+    return;
+  }
   if (value.kind === "refused") {
     refusals.value++;
     refusal.value = REFUSAL_TEXT[value.reason];
@@ -145,10 +152,16 @@ function find(event: KeyboardEvent) {
   emit("find", value);
 }
 
-function clear(event: KeyboardEvent) {
-  if (event.isComposing) return;
+/** Empties the field, its refusal with it. The page calls it on "Find today" (UI-21), after
+ * which a text kept from an earlier find no longer says what is shown. */
+function clear() {
   text.value = "";
   refusal.value = "";
+}
+
+function clearOnEscape(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  clear();
 }
 
 // The text kept after a find is selected when the field is focused again, so typing replaces
@@ -188,6 +201,8 @@ function onShortcut(event: KeyboardEvent) {
   inputRef.value?.focus();
   inputRef.value?.select();
 }
+
+defineExpose({ clear });
 
 onMounted(() => window.addEventListener("keydown", onShortcut));
 onUnmounted(() => {

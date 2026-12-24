@@ -415,7 +415,8 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   padding
   ([0035](docs/decisions/0035-the-toolbar-on-the-page-icons-when-narrow-and-you.md)). `[test]`
 - **UI-21** "Find today" must show the period around today (UI-22) with today's column in
-  view. Once that column is in view, and the period has loaded if it had to, it must pulse
+  view, and clear Find date's text (UI-25), with its invalid mark and the reason it gives.
+  Once that column is in view, and the period has loaded if it had to, it must pulse
   today's column, header and body, twice, at most three times a second, and not under reduced
   motion; each press starts the pulse again, and nothing else does: any other change of
   period ends a pulse running and drops one waiting on a load. A change of period, by it, by
@@ -454,7 +455,9 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   outside 1900 to 2999 included. While it holds text it must show what Enter would find, in
   English, or why it would not, without announcing it; Enter on a refused text must mark the
   field invalid, make the reason its accessible description, announce the reason, and move
-  nothing. Enter or Escape while an input method composes must do nothing to the field.
+  nothing, and Enter with no text in it, or white space alone, must do what "Find today" does
+  (UI-21).
+  Enter or Escape while an input method composes must do nothing to the field.
   Ctrl+G (⌘G on a Mac) must focus it and select its text from anywhere on the page, except
   while a dialog is open; a press with Shift or Alt held is not the shortcut, and is left to
   the browser, and Caps Lock does not change it. A find is no filter: the Filter panel holds

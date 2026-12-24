@@ -2074,11 +2074,12 @@ const gridAt = `(() => {
 // "Find date", beside "Find me" and "Find today", in place of the year control: a day, a
 // month or a year typed year first, or a month by its English name, and Enter goes to the
 // period around its first day, a day centered and a month or a year from its first day at
-// the left edge (docs/decisions/0042, docs/decisions/0044). A change of period by it or by "Find today" keeps
-// the grid's vertical position, across the skeleton a period with nothing cached shows
-// (docs/decisions/0036, docs/decisions/0039).
+// the left edge (docs/decisions/0042, docs/decisions/0044). Enter with nothing in it does
+// what "Find today" does, and "Find today" clears it. A change of period by it or by "Find
+// today" keeps the grid's vertical position, across the skeleton a period with nothing cached
+// shows (docs/decisions/0036, docs/decisions/0039).
 test(
-  "[UI-25] [UI-27] [UI-21] Find date, before Find me, goes to each form it takes, previews what Enter would find or why not, refuses 12/12/2026 and marks what it refuses, Find today too keeping the vertical position",
+  "[UI-25] [UI-27] [UI-21] Find date, before Find me, goes to each form it takes, previews what Enter would find or why not, refuses and marks 12/12/2026, finds today on an empty Enter, and Find today clears it, keeping the vertical position",
   flow(async () => {
     const created = await addFillers(60, "place");
     try {
@@ -2207,14 +2208,28 @@ test(
         await page.evaluate(composing("Escape"));
         assert.equal(await page.evaluate(`${findField}.value`), text, `the field after an Escape composing "${text}"`);
       }
-      // An empty Enter does nothing, and marks nothing.
+      // An empty Enter does what Find today does: today's column in the middle of the view,
+      // pulsed, the vertical position kept, and the field cleared. White space alone is
+      // nothing in it. It marks nothing.
       await press("Escape");
       assert.equal(await page.evaluate(`${findField}.value`), "", "Escape did not clear the field");
-      const beforeEmpty = await page.evaluate(gridAt);
-      await press("Enter");
-      await settle(NOTHING_HAPPENED_MS);
-      assert.deepEqual(await page.evaluate(gridAt), beforeEmpty, "the grid after an empty find");
-      assert.equal((await page.evaluate(marked)).invalid, null, "the mark after an empty find");
+      const todayCol = colIn(isoOf(new Date()), periodStart());
+      const todayPulse = `${findPulse}.filter((p) => p.part === "header" || p.part === "body").length === 2`;
+      for (const text of ["", "  "]) {
+        const what = text ? "an Enter on white space" : "an empty Enter";
+        await scrollGridTo(0);
+        await page.waitFor(`!document.querySelector(".calendar-find-pulse")`, { what: `no pulse before ${what}` });
+        await typeDate(text);
+        await press("Enter");
+        await page.waitFor(`(() => { const p = ${dayPlace(todayCol)}; return p !== null && Math.abs(p.center) < 2; })()`, {
+          what: `today at the center of the view after ${what}`,
+        });
+        await page.waitFor(todayPulse, { what: `today's column pulsed after ${what}` });
+        assert.equal(await page.evaluate(`${grid}.getAttribute("aria-colcount")`), String(periodDays() + 1), `the period after ${what}`);
+        assert.equal(await page.evaluate(`${grid}.scrollTop`), top, `the grid's vertical position after ${what}`);
+        assert.equal(await page.evaluate(`${findField}.value`), "", `the field after ${what}`);
+        assert.equal((await page.evaluate(marked)).invalid, null, `the mark after ${what}`);
+      }
 
       // Each form, Enter, and the period around what was asked: a day centered, a month or a
       // year from its first day at the left edge, the vertical position kept. The case is
@@ -2255,8 +2270,12 @@ test(
       assert.equal(await page.evaluate(`${findField}.value`), "", "Escape did not clear the field");
 
       // Find today, from another period with nothing of today's cached, so it loads behind a
-      // skeleton.
+      // skeleton, with the field holding a text Enter refused: it clears the text, the mark
+      // and the reason.
       await findDate("2029", "2029-01-01", "left");
+      await typeDate("next week");
+      await press("Enter");
+      await page.waitFor(`${findField}.getAttribute("aria-invalid") === "true"`, { what: "the field marked before Find today" });
       await page.evaluate(`Object.keys(localStorage)
         .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}absences:`)}))
         .forEach((k) => localStorage.removeItem(k))`);
@@ -2266,6 +2285,10 @@ test(
       });
       await page.frames(2);
       assert.equal(await page.evaluate(`${grid}.scrollTop`), top, "the grid's vertical position after Find today");
+      assert.equal(await page.evaluate(`${findField}.value`), "", "the field after Find today");
+      assert.equal((await page.evaluate(marked)).invalid, null, "the mark after Find today");
+      assert.deepEqual(await page.evaluate(said), [], "what is said after Find today");
+      assert.ok(!(await described()).includes("not a date"), `the field's description after Find today: ${await described()}`);
       assert.ok(
         await page.evaluate(`(() => {
           const g = ${grid}.getBoundingClientRect();

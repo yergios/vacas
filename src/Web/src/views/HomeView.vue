@@ -198,9 +198,11 @@
       <div class="flex items-center gap-2">
         <FindDateField
           id="findDate"
+          ref="findDateRef"
           class="w-80"
           :year-in-view="viewYear"
           @find="findDate"
+          @today="findToday"
           @shortcut="closePopovers"
         />
         <!-- Wrapper carries the tooltip, as the Add buttons' do: a disabled button fires no
@@ -336,6 +338,7 @@ const absences = shallowRef<AbsenceDto[]>([]);
 const holidays = shallowRef<BankHolidayDto[]>([]);
 const loading = ref(false);
 const calendarGridRef = ref<InstanceType<typeof CalendarGrid> | null>(null);
+const findDateRef = ref<InstanceType<typeof FindDateField> | null>(null);
 const showAbsenceModal = ref(false);
 const showHolidayModal = ref(false);
 const showWhosOffModal = ref(false);
@@ -583,8 +586,10 @@ onUnmounted(() => narrowToolbar.removeEventListener("change", onToolbarWidth));
 
 // Shows where today is, as Find me shows where you are: a find of today, the period around it
 // with today's column in the middle, which then pulses (docs/decisions/0041,
-// docs/decisions/0042).
+// docs/decisions/0042). Find date is emptied, as Find me empties the search: what it held, or
+// refused, is not what is shown any more (UI-21). An Enter in it with nothing typed comes here.
 function findToday() {
+  findDateRef.value?.clear();
   findDate({ kind: "day", first: today() });
 }
 

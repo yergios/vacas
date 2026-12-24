@@ -10,7 +10,7 @@
 // Node 22+ (global WebSocket and fetch). See docs/decisions/0016 for why this exists
 // rather than Playwright.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -302,12 +302,14 @@ export async function launch({
   height = 1080,
   args = [],
 } = {}) {
-  const port = 9333 + Math.floor(Math.random() * 100);
   const profile = mkdtempSync(path.join(tmpdir(), "vacas-browser-"));
   const browser = spawn(
     executable,
     [
-      `--remote-debugging-port=${port}`,
+      // Port 0: the browser takes a free port and writes it to DevToolsActivePort in its
+      // profile. A port picked here could be one another browser holds already, as when the
+      // end-to-end files run at once, and the session would be that browser's.
+      "--remote-debugging-port=0",
       `--user-data-dir=${profile}`,
       `--window-size=${width},${height}`,
       "--no-first-run",
@@ -339,9 +341,11 @@ export async function launch({
   };
   process.on("exit", close);
 
+  let port = null;
   let version = null;
   for (let i = 0; i < 100 && !version; i++) {
     try {
+      port = Number(readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
       version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
     } catch {
       await settle(100);

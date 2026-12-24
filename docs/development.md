@@ -103,7 +103,7 @@ built from: both apply their own migrations.
 | SPA checks | `pnpm --dir src/Web typecheck`, `lint:check`, `format:check`, `test` |
 | Spec trace | `node scripts/check-spec-trace.mjs` |
 | Script and hook tests | `node --test 'scripts/**/*.test.mjs'` |
-| End-to-end flows | `node --test --test-timeout=120000 tools/e2e/flows.test.mjs`, against running instances ([tools/e2e](../tools/e2e/README.md)) |
+| End-to-end flows | `node --test --test-concurrency=3 --test-timeout=120000 tools/e2e/*.test.mjs`, against running instances ([tools/e2e](../tools/e2e/README.md)) |
 | Performance | `node tools/perf/harness.mjs 1000 --budget` against a production build ([tools/perf](../tools/perf/README.md)) |
 | Seed a dev database | `scripts/seed.sh --people 100` (wipes it first) |
 | Seed the compose volume | `docker compose run --rm --build seed --people 100`, app stopped ([above](#data-for-development)) |
@@ -126,9 +126,9 @@ in CI's order, and stops at the first failure, naming it. That covers:
 - the SPA's typecheck, lint, format check, tests and dependency audit;
 - the spec trace check, the scripts' own tests, and the privacy review trailers of the
   commits not pushed yet;
-- the browser checks. These build the SPA, start five local instances of the production
+- the browser checks. These build the SPA, start seven local instances of the production
   build and the stub OIDC provider, and run the end-to-end suite and the performance budget
-  against them. The budget is skipped, with a line saying so, when nothing under `src/Web`,
+  against them. The suite's three files run at once, each against instances of its own. The budget is skipped, with a line saying so, when nothing under `src/Web`,
   `tools/perf` or `tools/browser` has changed since it last passed on this machine
   ([0046](decisions/0046-a-faster-check.md)); CI measures every push. To measure anyway,
   delete `check-perf-pass` from the git directory, or run the harness on its own.
@@ -136,7 +136,7 @@ in CI's order, and stops at the first failure, naming it. That covers:
 Every process it starts is stopped when it ends, pass or fail. One check runs at a time per
 repository, and a second waits for the first. Without network it works from the package
 caches and skips the two dependency audits, saying so; CI runs them. The instances listen
-on ports 18080 to 18084 and the stub on 19000 and 19001, so the check can run beside a
+on ports 18080 to 18086 and the stub on 19000 and 19001, so the check can run beside a
 container you started by hand on 8080.
 
 Every push to `master` and every pull request runs `.github/workflows/ci.yml`. None of its

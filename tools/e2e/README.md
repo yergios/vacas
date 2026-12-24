@@ -21,13 +21,24 @@ holiday's header in ink, each
 kind of absence as the calendar and "Off today" draw it, the calendar and the admin source
 list under forced colors, signing out, the API reference, the shell refusing an injected
 inline script, and signing in and out through an OIDC provider on another origin.
+`period.test.mjs` runs the flows of the calendar's period: the period it opens on, growing
+and shifting as the view nears an end, by a scroll, a drag or a find, reading only what it
+adds and again what failed, and staying across midnight, and the days and runs it renders as
+the view moves. `arrows.test.mjs` runs the arrows beside the grid: a click, a double click, a
+hold and the keyboard paging the view, near either end of the period and past it. These are
+the slowest flows, most of their time the app's own smooth scrolls and holds, so they are
+apart from the rest: `node --test` runs the three files at once, each in a process with a
+browser of its own, and each that changes data against an instance and a database of its
+own, so that no flow sees another file's data. What the files share, `flow()` and the browser
+included, is in `support.mjs`.
 The browser is given a mouse, which headless it has none of, so that the app's hover styles,
 which apply only where the pointer can hover, are there to check.
 Every flow fails on any uncaught exception and on any Content-Security-Policy violation it
 does not name as expected; a flow that expects one matches it by what was refused and
 where, so it cannot hide another
 ([0015](../../docs/decisions/0015-strict-content-security-policy.md)). The `[SEC-3]` test
-at the end passes only when every flow ran and passed, so it fails when run on its own.
+at the end of each file passes only when every flow of that file ran and passed, so it fails
+when run on its own.
 Dependency-free:
 `node:test` on the DevTools driver in `tools/browser`, shared with the performance harness
 ([0016](../../docs/decisions/0016-own-devtools-driver-for-browser-checks.md)).
@@ -64,11 +75,11 @@ off, and tokens are validated as they are in production.
 1. A `chrome-headless-shell`, as for the [performance harness](../perf/README.md#setup).
    CI pins the version, and the SHA-256 of its zip, in `.github/workflows/ci.yml`, which
    says how to move both to a new release.
-2. Five instances of the production build in Development, with holidays off: one as it
-   starts, one whose dev identity holds no permission, and three that sign in through the
-   stub provider. The container is what CI tests. The last three share the host's network,
-   so they reach the stub at the same `localhost` URL the browser does, which is also its
-   issuer:
+2. Seven instances of the production build in Development, with holidays off: one as it
+   starts, one whose dev identity holds no permission, three that sign in through the stub
+   provider, and one as it starts for each of `period.test.mjs` and `arrows.test.mjs`. The
+   container is what CI tests. The three that sign in share the host's network, so they
+   reach the stub at the same `localhost` URL the browser does, which is also its issuer:
 
    ```
    docker build -t vacas:local .
@@ -83,18 +94,22 @@ off, and tokens are validated as they are in production.
    docker run -d --rm --network host -e ASPNETCORE_HTTP_PORTS=8084 $oidc \
      -e Auth__Authority=http://localhost:9000/split -e Auth__ExtraOrigins__0=http://localhost:9001 \
      vacas:local
+   docker run -d --rm -p 8085:8080 $dev vacas:local
+   docker run -d --rm -p 8086:8080 $dev vacas:local
    ```
 
-3. `node --test --test-timeout=120000 tools/e2e/flows.test.mjs`. As in CI, the timeout
-   bounds each flow and, on Node 22, the whole file too, so the suite must finish within it.
+3. `node --test --test-concurrency=3 --test-timeout=120000 tools/e2e/*.test.mjs`, or one
+   file alone, which needs only its own instances. As in CI, the timeout bounds each flow
+   and, on Node 22, each whole file too, so a file must finish within it.
    A flow that hangs fails rather than holding the run, and a wait on the browser, an event
    included, fails sooner, after the driver's own timeout, naming what it waited for.
 
-`APP_URL`, `APP_URL_NO_PERMISSIONS`, `APP_URL_OIDC`, `APP_URL_OIDC_SPLIT` and
-`APP_URL_OIDC_SPLIT_EXTRA_ORIGIN` override `http://localhost:8080/` to
-`http://localhost:8084/`. The flows run in order and build on each other (onboarding creates
-the profile the calendar flows use); a rerun against the same database starts over by
-deleting that profile first.
+`APP_URL`, `APP_URL_NO_PERMISSIONS`, `APP_URL_OIDC`, `APP_URL_OIDC_SPLIT`,
+`APP_URL_OIDC_SPLIT_EXTRA_ORIGIN`, `APP_URL_PERIOD` and `APP_URL_ARROWS` override
+`http://localhost:8080/` to `http://localhost:8086/`. Within a file the flows run in order
+and build on each other (in `flows.test.mjs`, onboarding creates the profile the calendar
+flows use; the other two files set the profile up through the API before their first flow);
+a rerun against the same database starts over by deleting that profile first.
 
 A failing flow leaves a screenshot, and the console, violations and exceptions of that
 flow alone, in `E2E_OUT` (default `$TMPDIR/vacas-e2e`), which CI uploads as an artifact.

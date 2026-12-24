@@ -3003,6 +3003,100 @@ test(
   }),
 );
 
+// Held, the left arrow scrolls on past where the period started (UI-26), the period growing at
+// its start between the hold's frames, which the grid writes itself (UI-30). Chrome says the
+// scroll is at rest after each of those writes, which would grow it as well; the hold is also
+// made with those events stopped, so the start moves for the hold itself.
+test(
+  "[UI-26] [UI-30] held, the left arrow scrolls on past where the period started, growing it between its frames, also with no rest in between",
+  flow(async () => {
+    const grid = `document.querySelector("[role=grid]")`;
+    for (const rest of [true, false]) {
+      const how = rest ? "" : ", never at rest";
+      await openCalendar();
+      await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
+      const day = await page.evaluate(`${grid}.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width`);
+      // Just past the two months within which the period grows on the left.
+      await page.evaluate(`${grid}.scrollLeft = ${64 * day}`);
+      await gridScrollSettled();
+      await settle(100);
+      const opened = await shownPeriod();
+      assert.equal(opened.months, 16, "the months of the period opened on");
+      const { x, y } = await sideButton("left");
+      const hold = async () => {
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+        await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+        try {
+          // A week before the period's first day: it can only be in view once the period grew.
+          const deadline = Date.now() + 10_000;
+          while ((await viewFrom(opened.start)) > -7 * day) {
+            if (Date.now() > deadline) throw new Error(`the hold${how} stopped at ${(await viewStart()).day}, in ${JSON.stringify(await shownPeriod())}`);
+            await settle(50);
+          }
+        } finally {
+          await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+        }
+        await gridScrollSettled();
+      };
+      await (rest ? hold() : withoutRest(hold));
+      const held = await shownPeriod();
+      assert.equal(held.to, opened.to, `the period's last day after the hold${how}`);
+      assert.equal(monthsBetween(held.from, opened.from), 3, `the months the hold${how} added before ${opened.from}: from ${held.from}`);
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+    }
+  }),
+);
+
+// Where the browser has no scrollend, a frame with no scroll in it stands for the event: the
+// period still grows on the left only once a gesture has come to rest (UI-30).
+test(
+  "[UI-30] where the browser has no scrollend, the period grows on the left once a gesture comes to rest, not while it runs",
+  flow(async () => {
+    // Before the app loads: no onscrollend for it to find, and no scrollend event to reach it.
+    const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `for (const o of [window, Window.prototype, Document.prototype, HTMLElement.prototype, Element.prototype]) delete o.onscrollend;
+        window.addEventListener("scrollend", (e) => e.stopImmediatePropagation(), true);`,
+    });
+    try {
+      await openCalendar();
+      assert.equal(await page.evaluate(`"onscrollend" in window`), false, "scrollend still offered");
+      const grid = `document.querySelector("[role=grid]")`;
+      await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
+      const day = await page.evaluate(`${grid}.querySelectorAll("[role=columnheader]")[1].getBoundingClientRect().width`);
+      await page.evaluate(`${grid}.scrollLeft = ${75 * day}`);
+      await gridScrollSettled();
+      await settle(100);
+      const opened = await shownPeriod();
+      assert.equal(opened.months, 16, "the months of the period opened on, 75 days into it");
+      const from = await viewFrom(opened.start);
+      const box = await page.evaluate(`(() => {
+        const r = ${grid}.getBoundingClientRect();
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+      })()`);
+      // A wheel gesture 40 days to the left, into the first two months. Where its scrolls had
+      // taken the view while the period was the one opened on: the whole of the gesture.
+      const left = await page.evaluate(`${grid}.scrollLeft`);
+      await page.evaluate(`(() => {
+        const g = ${grid};
+        window.e2eLeast = g.scrollLeft;
+        g.addEventListener("scroll", () => {
+          if (g.getAttribute("aria-colcount") === "${opened.days + 1}") window.e2eLeast = Math.min(window.e2eLeast, g.scrollLeft);
+        });
+      })()`);
+      await page.send("Input.synthesizeScrollGesture", { x: box.x, y: box.y, xDistance: 40 * day, yDistance: 0, speed: 1500, gestureSourceType: "mouse" });
+      const grown = await untilPeriod((p) => p.months !== 16, "the period grown on the left at rest");
+      const ran = left - (await page.evaluate(`window.e2eLeast`));
+      assert.ok(Math.abs(ran - 40 * day) < 2, `the gesture ran ${ran} px of ${40 * day} before the period grew`);
+      assert.equal(grown.months, 19, "the months of the period grown on the left");
+      assert.equal(grown.to, opened.to, "the period's last day after it grew on the left");
+      const moved = from - (await viewFrom(opened.start));
+      assert.ok(Math.abs(moved - 40 * day) < 2, `the gesture moved the view ${moved} px of ${40 * day}, the growth kept out`);
+    } finally {
+      await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+    }
+  }),
+);
+
 /** How many months from the month of `from` to that of `to`. */
 function monthsBetween(from, to) {
   const [fy, fm] = from.split("-").map(Number);

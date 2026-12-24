@@ -92,8 +92,8 @@ so the spread of CI timings can be read without downloading anything.
 The baselines it reads are in [`baseline.json`](baseline.json): the "after, 1000 people"
 column of the table below. Each interaction is held to the baseline whose key its name
 starts with (every keystroke to `search-type`, every sort mode to `sort`, every hover sweep
-to `hover`, both horizontal sweeps to `scroll`); a find of a year and the growths and shift
-of the period have no baseline yet and are held to the DOM budget only.
+to `hover`, both horizontal sweeps to `scroll`); a find of a year has no baseline yet and is
+held to the DOM budget only.
 
 The DOM budget is deterministic. A timing failure can be CI noise, since CI machines are
 slower and busier than the one below; the second measurement tells noise from a regression,
@@ -126,6 +126,9 @@ Longest main-thread block in ms, before and after the windowed grid rewrite.
 | region filter               |        448 |       4,845 |       n/a |       21 \* |
 | hover, one column crossing  |         28 |         170 |       1.3 |        1.7 |
 | scroll, one wheel tick      |         44 |         459 |        12 |         13 |
+| period grows at the end     |        n/a |         n/a |       n/a |       20 † |
+| period grows at the start   |        n/a |         n/a |       n/a |       33 † |
+| period shifts, at 36 months |        n/a |         n/a |       n/a |       55 † |
 | DOM nodes                   |     47,616 |     455,611 |     3,366 |      3,304 |
 
 \* Re-measured on 2026-11-24, same machine and browser, as the typical `longest` of four
@@ -133,6 +136,13 @@ runs (20.2 to 21.3 ms per toggle). The 6 ms first recorded here measured a click
 filter's "All" box, which with no filter set changes nothing; the harness now picks a
 region and checks that the filter turned on and off. The 100-person figure was not
 re-measured.
+
+† Measured on 2026-12-24, same machine and browser, at commit 9a357b9, as the typical
+`longest` of five runs of `node tools/perf/harness.mjs 1000`: `period-grow-later` 19.8 to
+22.5 ms, `period-grow-earlier` 32.4 to 34.7 ms, `period-shift-later` 47.4 to 59.4 ms
+([0047](../../docs/decisions/0047-after-the-review-of-change-spec-0020.md)). The period did
+not grow before change spec 0020, so there is no "before", and they were measured at 1000
+people only.
 
 `baseline.json` holds the "after 1000" column; it is what the budget above reads.
 

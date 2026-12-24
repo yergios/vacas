@@ -1,6 +1,6 @@
 {
   "people": 1000,
-  "measured": "Ryzen 7 5800X, chrome-headless-shell 152, 2026-09-02 (region-filter: 2026-11-24): the after, 1000 people column of README.md",
+  "measured": "Ryzen 7 5800X, chrome-headless-shell 152, 2026-09-02 (region-filter: 2026-11-24, period-*: 2026-12-24): the after, 1000 people column of README.md",
   "domNodes": 3304,
   "longestBlockMs": {
     "cold-load": 67,
@@ -9,6 +9,9 @@
     "sort": 17,
     "region-filter": 21,
     "hover": 1.7,
-    "scroll": 13
+    "scroll": 13,
+    "period-grow-later": 20,
+    "period-grow-earlier": 33,
+    "period-shift-later": 55
   }
 }

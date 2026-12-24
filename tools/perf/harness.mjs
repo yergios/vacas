@@ -482,8 +482,8 @@ async function measureOnce(traceFile) {
     // an end, outside its lead of two months, at most 62 days, then moved 15 days nearer in the
     // window, into the lead: at the last day's end the next quarter is added at once, at the
     // first day's once the scroll rests, which an instant scroll does at once. Only the new
-    // quarter is read, its absences drawn in the window. Held to the DOM budget only, as the
-    // edge step these replace was.
+    // quarter is read, its absences drawn in the window. Held to baselines of their own, the
+    // shift too (docs/decisions/0047).
     const columns = () => evaluate(`Number(document.querySelector('.overflow-auto').getAttribute('aria-colcount'))`);
     // The scroll that puts the view's last day that many days from the period's last.
     const fromLast = (n) =>
@@ -654,7 +654,7 @@ async function measureOnce(traceFile) {
 // baseline.json holds the "after, 1000 people" column of README.md. Each interaction is
 // held to the baseline whose key its name starts with, the longest such key: every
 // search keystroke to "search-type", every sort mode to "sort", and so on. An interaction
-// with no baseline (a find of a year, a growth of the period) is held to the DOM budget only.
+// with no baseline (a find of a year) is held to the DOM budget only.
 const baseline = JSON.parse(
   readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "baseline.json"), "utf8"),
 );

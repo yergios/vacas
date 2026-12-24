@@ -1022,10 +1022,6 @@ function scrollRested() {
   followScroll(true);
 }
 
-// A change of period asked of HomeView that the props do not hold yet: another ask, worked out
-// from the period before it, would add the same quarter twice.
-let periodAsked = false;
-
 /** Asks for the period the view at `left`, the grid's own scroll by default, needs as it nears
  * an end (UI-30, lib/period.ts's periodForView), and says whether it asked. Its start, which
  * moves the scroll position, moves only when `startMayMove`: at rest, or in a scroll the grid
@@ -1033,14 +1029,13 @@ let periodAsked = false;
 function followScroll(startMayMove: boolean, left?: number): boolean {
   const container = containerRef.value;
   const all = days.value;
-  if (!container || periodAsked || all.length === 0) return false;
+  if (!container || all.length === 0) return false;
   left ??= container.scrollLeft;
   const day = (x: number) => all[Math.min(all.length - 1, Math.max(0, Math.floor(x / COL_W)))]!;
   const first = day(left).iso;
   const last = day(left + container.clientWidth - nameW - 1).iso;
   const next = periodForView(props.period, first, last, startMayMove);
   if (next === props.period) return false;
-  periodAsked = true;
   emit("change-period", next);
   return true;
 }
@@ -1129,7 +1124,6 @@ function placeNextPeriod(place: PeriodPlace) {
 watch(
   () => props.period,
   (next, prev) => {
-    periodAsked = false;
     const place = nextPlace;
     nextPlace = "keep";
     periodKept = place === "keep";

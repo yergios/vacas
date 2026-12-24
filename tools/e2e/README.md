@@ -13,7 +13,8 @@ either face and at the address `appUrl()` gives it under the base, the toolbar's
 controls at one width, its six on one row at 1366 px and at 1280 px, where search, Sort and
 Filter are icons that grow while used and mark a setting away from its default, and its
 right group wrapping whole to a second row at 600 px, form labels level with their fields, focus drawn at once, each
-search box's icon and Find date's turning to ink on hover without growing, each search box
+search box and Find date easing to the surface on hover, their icons turning to ink without
+growing, each search box
 reached with Ctrl+K, "Find me" bringing your row back
 into view, the person dialog, the calendar page's edges at two window widths, the
 footer's attribution and its links in order, with `/LICENSE.txt` still served, a bank

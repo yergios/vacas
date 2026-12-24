@@ -1505,7 +1505,7 @@ test(
 // the calendar. Each one's icon answers the pointer by its color alone, turning to ink as the
 // field eases to the surface's background: it does not grow.
 test(
-  "[UI-13] each search box and Find date focus at once, and their icons turn to ink on hover without growing",
+  "[UI-13] each search box and Find date focus at once and ease to the surface on hover, and their icons turn to ink without growing",
   flow(async () => {
     const fields = [
       ...searchPages.map((searchPage) => ({ ...searchPage, box: `#${searchPage.search}` })),
@@ -1520,6 +1520,19 @@ test(
 
       const icon = `getComputedStyle(document.querySelector(${JSON.stringify(`${box} ~ svg`)}))`;
       const ink = await tokenColor("ink");
+      // Only the background is transitioned, which assertFocusInstant above lets through, and
+      // the field starts from another color than the one it eases to.
+      const fieldStyle = `getComputedStyle(document.querySelector(${JSON.stringify(box)}))`;
+      const surface = await tokenColor("surface");
+      const resting = await page.evaluate(`(() => {
+        const s = ${fieldStyle};
+        const durations = s.transitionDuration.split(", ").map(parseFloat);
+        const eased = s.transitionProperty.split(", ")
+          .some((p, i) => p === "background-color" && durations[i % durations.length] > 0);
+        return { background: s.backgroundColor, eased };
+      })()`);
+      assert.ok(resting.eased, `the field's background is not eased on ${what}`);
+      assert.notEqual(resting.background, surface, `the field is the surface before a hover on ${what}`);
       const center = await page.evaluate(`(() => {
         const r = document.querySelector(${JSON.stringify(box)}).getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -1529,6 +1542,9 @@ test(
         // Its color changes over as long as a scale would: once it is ink, a growth would be
         // over too.
         await page.waitFor(`${icon}.color === ${JSON.stringify(ink)}`, { what: `the icon turned to ink on hover on ${what}` });
+        await page.waitFor(`${fieldStyle}.backgroundColor === ${JSON.stringify(surface)}`, {
+          what: `the field eased to the surface on hover on ${what}`,
+        });
         await page.frames(2);
         const { scale, transform } = await page.evaluate(`(() => { const s = ${icon}; return { scale: s.scale, transform: s.transform }; })()`);
         assert.equal(scale, "none", `the icon's scale on hover on ${what}`);

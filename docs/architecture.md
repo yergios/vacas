@@ -217,7 +217,9 @@ to the next day at local midnight while the page is open, and the period stays t
 (`lib/quarterData.ts`, which merges the quarters into the lists the grid draws and patches
 them on a save or delete), paints the quarters it has, and reads the ones the network has
 not confirmed since the page loaded in the fewest ranges of at most `ReadRange.MaxDays`
-days, so a growth reads one quarter, and a quarter already being read is not read again. It
+days, so a growth reads one quarter, and a quarter already being read is not read again; a
+range whose read fails leaves its quarters unconfirmed, and they are read again when the grid
+says the scroll has come to rest. It
 keeps the quarters a growth or a shift dropped while they are within a year of the period
 (`quartersKept`), so coming back to them reads nothing, lets farther ones go, so a page open
 all day holds at most a year either side however far it was scrolled

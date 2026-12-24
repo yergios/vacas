@@ -444,6 +444,8 @@ const emit = defineEmits<{
   "change-period": [period: Period];
   /** The year of the day at the center of the day area in view, when it changes. */
   "view-year": [year: number];
+  /** The scroll has come to rest: when a read that failed is tried again (docs/decisions/0047). */
+  rest: [];
 }>();
 
 // The two arrows beside the grid.
@@ -1008,6 +1010,10 @@ function scrollRested() {
     restFrame = null;
   }
   pageTarget = null;
+  // Before the period follows the scroll: a failed read that the rest makes again is then
+  // superseded by the load of a period that grows here, which shares the read and keeps the
+  // quarters around the period as any growth does.
+  emit("rest");
   followScroll(true);
 }
 

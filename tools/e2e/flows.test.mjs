@@ -3524,6 +3524,66 @@ test(
   }),
 );
 
+// A read that fails leaves its quarters unconfirmed, and is read again once the scroll next
+// comes to rest, rather than left empty until the period changes (docs/decisions/0047).
+test(
+  "[UI-30] [UI-22] a read that failed is read again once the scroll next comes to rest, and only it, and what it holds is drawn",
+  flow(async () => {
+    // A week from today, in view where the calendar opens.
+    const today = new Date();
+    const date = isoOf(weekdayFrom(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7, 12), 1));
+    const id = await addOwnAbsence({ startDate: date, endDate: date, type: "Other" });
+    const grid = `document.querySelector("[role=grid]")`;
+    const drawn = `!!document.querySelector(".calendar-mine") && !!${dayHeader(date)} && !!${runOn(date)}?.classList.contains("absence-other")`;
+    const cached = `Object.keys(localStorage).filter((k) => /^${STORAGE_PREFIX}(absences|holidays):/.test(k))`;
+    // The first read of absences that holds the day is held, to fail once the page has opened;
+    // every other read goes through.
+    let failed = null;
+    const failFirst = ({ requestId, request }) => {
+      const url = new URL(request.url);
+      const holds = url.searchParams.get("from") <= date && date <= url.searchParams.get("to");
+      if (failed === null && url.pathname.endsWith("/api/absences") && holds)
+        failed = { requestId, from: url.searchParams.get("from"), to: url.searchParams.get("to") };
+      else page.send("Fetch.continueRequest", { requestId }).catch(() => {});
+    };
+    try {
+      // Nothing cached, so the period is read from the network alone: removed once the reads
+      // of the page before have been answered and written to the cache.
+      await openCalendar();
+      await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
+      await settle(NOTHING_HAPPENED_MS);
+      await page.evaluate(`${cached}.forEach((k) => localStorage.removeItem(k))`);
+      page.on("Fetch.requestPaused", failFirst);
+      await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/absences*" }] });
+      await page.navigate(APP_URL.href);
+      await until(() => failed !== null, `the read of ${date}`);
+      // Failed once the grid has opened and put its view in place, which is a scroll that
+      // comes to rest.
+      await page.waitFor(`document.querySelector("[role=grid]")`, { what: "the grid" });
+      await settle(NOTHING_HAPPENED_MS);
+      await page.send("Fetch.failRequest", { requestId: failed.requestId, errorReason: "Failed" });
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your own row" });
+      await page.waitFor(`!document.querySelector("[role=grid] .animate-pulse")`, { what: "the load over" });
+      await settle(NOTHING_HAPPENED_MS);
+      assert.equal(await page.evaluate(drawn), false, `your absence on ${date}, whose read failed, is drawn`);
+
+      // A scroll that comes to rest, nearing neither end: only the read that failed is made
+      // again, and the absence is drawn.
+      const range = `${failed.from} ${failed.to}`;
+      const reads = await periodReadsDuring(async () => {
+        await page.evaluate(`${grid}.scrollLeft += 100`);
+        await page.waitFor(drawn, { what: `your absence on ${date} once the scroll came to rest` });
+        await settle(NOTHING_HAPPENED_MS);
+      });
+      assert.deepEqual(reads, [`absences ${range}`, `bank-holidays/catalog ${range}`], "what the scroll's rest read again");
+    } finally {
+      page.off("Fetch.requestPaused", failFirst);
+      await page.send("Fetch.disable");
+      await api(APP_URL, `api/absences/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
 // Only the months in view, and one either side, have their day headers and columns rendered,
 // so the period's length costs the DOM nothing (docs/decisions/0039).
 test(

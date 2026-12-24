@@ -163,6 +163,7 @@
       @add-holiday="openAddBankHoliday"
       @reorder="handleReorder"
       @change-period="followScroll"
+      @rest="retryAtRest"
       @view-year="(year) => (viewYear = year)"
     />
 
@@ -655,23 +656,26 @@ let loadedKeys = new Set<string>();
 // as when a growth on the right is followed by a shift once the scroll rests, waits for that
 // read rather than reading the quarter again.
 const reading = new Map<string, Promise<QuarterData>>();
+// Set when a read of the period loaded last failed: its quarters stay unconfirmed, and are read
+// again once the scroll next comes to rest (retryAtRest), rather than left empty until the
+// period changes (docs/decisions/0047).
+let readFailed = false;
 
-/** Reads `quarters` in the fewest ranges, the absences and holidays of all of them together. */
-function readQuarters(quarters: readonly Quarter[]): Promise<QuarterData> {
-  const read = Promise.all(
-    requestRanges(quarters).map(({ from, to }) =>
-      Promise.all([getAbsences(from, to), getCatalogHolidays(from, to)]),
-    ),
-  ).then((responses) => ({
-    absences: responses.flatMap(([a]) => a.absences),
-    holidays: responses.flatMap(([, h]) => h.holidays),
-  }));
-  for (const q of quarters) reading.set(q.key, read);
-  const done = () => {
-    for (const q of quarters) if (reading.get(q.key) === read) reading.delete(q.key);
-  };
-  read.then(done, done);
-  return read;
+/** Reads `quarters` in the fewest ranges, each range's absences and holidays together, and
+ * notes each range's read in flight for the quarters it covers: one that fails fails only
+ * them. */
+function readQuarters(quarters: readonly Quarter[]) {
+  for (const { from, to } of requestRanges(quarters)) {
+    const covered = quarters.filter((q) => from <= q.from && q.to <= to);
+    const read = Promise.all([getAbsences(from, to), getCatalogHolidays(from, to)]).then(
+      ([a, h]) => ({ absences: a.absences, holidays: h.holidays }),
+    );
+    for (const q of covered) reading.set(q.key, read);
+    const done = () => {
+      for (const q of covered) if (reading.get(q.key) === read) reading.delete(q.key);
+    };
+    read.then(done, done);
+  }
 }
 
 function forgetQuartersOutside(keys: ReadonlySet<string>) {
@@ -710,8 +714,11 @@ function writePeriodCache(changed: readonly Quarter[]) {
   }
 }
 
-async function loadPeriod() {
+/** Loads the period's quarters, painting what is known first; `retry` when it is a read that
+ * failed made again, over rows already drawn, which no skeleton should cover. */
+async function loadPeriod(retry = false) {
   const isCurrent = isLatestLoad();
+  readFailed = false;
   const quarters = quartersOf(period.value);
   const keys = new Set(quarters.map((q) => q.key));
   if (keepOtherQuarters) {
@@ -735,39 +742,59 @@ async function loadPeriod() {
       quarterData.set(q.key, { absences: cachedAbsences, holidays: cachedHolidays });
   }
   if (quarters.some((q) => quarterData.has(q.key))) paint(quarters);
-  else loading.value = true;
+  else if (!retry) loading.value = true;
   if (remembered.length > 0) writePeriodCache(remembered);
 
   // Every quarter not confirmed since the page loaded, cached or not, is read: a visit
   // revalidates all of them (UI-7), a growth or a shift only the quarter it adds, unless it
   // knows it still.
   const stale = quarters.filter((q) => !confirmed.has(q.key));
-  const unread = stale.filter((q) => !reading.has(q.key));
-  const reads = new Set(stale.filter((q) => reading.has(q.key)).map((q) => reading.get(q.key)!));
-  if (unread.length > 0) reads.add(readQuarters(unread));
+  readQuarters(stale.filter((q) => !reading.has(q.key)));
+  // Each read once, with the quarters of the period it covers.
+  const reads = new Map<Promise<QuarterData>, Quarter[]>();
+  for (const q of stale) {
+    const read = reading.get(q.key)!;
+    reads.set(read, [...(reads.get(read) ?? []), q]);
+  }
   try {
-    const responses = await Promise.all(reads);
+    const settled = await Promise.allSettled(reads.keys());
     if (!isCurrent()) return;
+    const read: Quarter[] = [];
+    const fetched: QuarterData = { absences: [], holidays: [] };
+    [...reads.values()].forEach((covered, i) => {
+      const result = settled[i]!;
+      if (result.status === "rejected") {
+        console.error("ERROR => Failed to load absences/holidays for the period:", result.reason);
+        readFailed = true;
+        return;
+      }
+      read.push(...covered);
+      fetched.absences.push(...result.value.absences);
+      fetched.holidays.push(...result.value.holidays);
+    });
     // A revalidation that confirms the cache keeps every object and array as it was, so
     // it re-renders nothing: the grid's segment cache and v-memo compare these identities.
-    const changed = confirmQuarters(quarterData, stale, {
-      absences: responses.flatMap((r) => r.absences),
-      holidays: responses.flatMap((r) => r.holidays),
-    });
-    for (const q of stale) confirmed.add(q.key);
+    const changed = confirmQuarters(quarterData, read, fetched);
+    for (const q of read) confirmed.add(q.key);
     paint(quarters);
     // The expected steady state is a revalidate that confirms the cache; skipping the
     // rewrite then saves the localStorage sweeps and the JSON.stringify calls that would
     // store bytes identical to what readCache just parsed.
     if (changed.length > 0) writePeriodCache(changed);
-  } catch (error: unknown) {
-    console.error("ERROR => Failed to load absences/holidays for the period:", error);
   } finally {
     if (isCurrent()) loading.value = false;
   }
 }
 
-watch(period, loadPeriod, { immediate: true });
+// The scroll at rest tries a failed read again: the load reads the quarters still unconfirmed,
+// keeping what is known of those around the period, as a growth does.
+function retryAtRest() {
+  if (!readFailed) return;
+  keepOtherQuarters = true;
+  loadPeriod(true);
+}
+
+watch(period, () => loadPeriod(), { immediate: true });
 
 onMounted(() => {
   usePeopleStore()

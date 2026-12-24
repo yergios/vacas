@@ -1519,6 +1519,12 @@ test(
       assert.ok(focusable.includes(id), `the field is not among the fields of ${what}: ${focusable}`);
 
       const icon = `getComputedStyle(document.querySelector(${JSON.stringify(`${box} ~ svg`)}))`;
+      // Its box as drawn, which a growth by width and height changes as a scale does.
+      const iconBox = `(() => {
+        const r = document.querySelector(${JSON.stringify(`${box} ~ svg`)}).getBoundingClientRect();
+        return { width: r.width, height: r.height };
+      })()`;
+      const restingBox = await page.evaluate(iconBox);
       const ink = await tokenColor("ink");
       // Only the background is transitioned, which assertFocusInstant above lets through, and
       // the field starts from another color than the one it eases to.
@@ -1549,6 +1555,7 @@ test(
         const { scale, transform } = await page.evaluate(`(() => { const s = ${icon}; return { scale: s.scale, transform: s.transform }; })()`);
         assert.equal(scale, "none", `the icon's scale on hover on ${what}`);
         assert.ok(!/^matrix\((?!1, 0, 0, 1,)/.test(transform), `the icon's transform on hover on ${what}: ${transform}`);
+        assert.deepEqual(await page.evaluate(iconBox), restingBox, `the icon's size on hover on ${what}`);
       } finally {
         await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
       }

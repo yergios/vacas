@@ -1,9 +1,9 @@
 <template>
-  <!-- On hover the field eases to surface and its magnifier to ink, a little larger. Only
-       the background and the icon's color and scale are transitioned: .field transitions
-       nothing so that focus, drawn with border-color and box-shadow, stays instant, and a
-       transition on either would animate it too. The icon does not grow under reduced
-       motion; its color still changes, which is not motion.
+  <!-- On hover the field eases to surface and its magnifier to ink; the magnifier keeps its
+       size, so the hover is no motion and needs nothing under reduced motion. Only the
+       background and the icon's color are transitioned: .field transitions nothing so that
+       focus, drawn with border-color and box-shadow, stays instant, and a transition on
+       either would animate it too.
 
        The caller sets the width on this wrapper, and the input fills it. A caller may make it
        as narrow as a control is tall (docs/decisions/0035): this wrapper is a container, and
@@ -28,7 +28,7 @@
       @keydown.escape="query = ''"
     />
     <svg
-      class="absolute left-2.5 top-1/2 -translate-y-1/2 @max-[6rem]:left-1/2 @max-[6rem]:-translate-x-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color,scale] duration-150 group-hover:text-ink group-hover:scale-110 motion-reduce:group-hover:scale-100"
+      class="absolute left-2.5 top-1/2 -translate-y-1/2 @max-[6rem]:left-1/2 @max-[6rem]:-translate-x-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color] duration-150 group-hover:text-ink"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

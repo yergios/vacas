@@ -1,9 +1,9 @@
 <template>
   <!-- The search box's look (SearchField): the hover easing the field to surface and its icon
-       to ink, a little larger, the icon and the hints laid over the input's own padding so the
-       input stays one element. A fixed width, set by the caller, holds the placeholder and
-       the shortcut in Source Sans 3 and in DejaVu Sans, so the web font's arrival moves
-       nothing in the row (docs/decisions/0035). -->
+       to ink, the icon and the hints laid over the input's own padding so the input stays one
+       element. A fixed width, set by the caller, holds the placeholder and the shortcut in
+       Source Sans 3 and in DejaVu Sans, so the web font's arrival moves nothing in the row
+       (docs/decisions/0035). -->
   <div class="group relative">
     <!-- type="text", not "search": no clear button of the browser's own over the preview.
          The tooltip is on the input itself, so that it is what the tooltip describes; the
@@ -32,7 +32,7 @@
       @keydown.escape="clearOnEscape"
     />
     <svg
-      class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color,scale] duration-150 group-hover:text-ink group-hover:scale-110 motion-reduce:group-hover:scale-100"
+      class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-secondary pointer-events-none transition-[color] duration-150 group-hover:text-ink"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

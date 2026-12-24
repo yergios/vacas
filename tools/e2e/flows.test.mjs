@@ -1646,40 +1646,38 @@ test(
   }),
 );
 
-// One search box, on every page that has one (docs/decisions/0034).
+// One search box, on every page that has one (docs/decisions/0034), and Find date beside it on
+// the calendar. Each one's icon answers the pointer by its color alone, turning to ink as the
+// field eases to the surface's background: it does not grow.
 test(
-  "[UI-13] each search box focuses at once, and its icon grows on hover but not under reduced motion",
+  "[UI-13] each search box and Find date focus at once, and their icons turn to ink on hover without growing",
   flow(async () => {
-    for (const searchPage of searchPages) {
-      const { what, search } = searchPage;
-      const box = `#${search}`;
-      await openSearchPage(searchPage);
-      const fields = await assertFocusInstant("main", what);
-      assert.ok(fields.includes(search), `the search box is not among the fields of ${what}: ${fields}`);
+    const fields = [
+      ...searchPages.map((searchPage) => ({ ...searchPage, box: `#${searchPage.search}` })),
+      { ...searchPages[0], what: "Find date on the calendar", box: '[data-perf="find-date"]' },
+    ];
+    for (const field of fields) {
+      const { what, box } = field;
+      await openSearchPage(field);
+      const focusable = await assertFocusInstant("main", what);
+      const id = await page.evaluate(`document.querySelector(${JSON.stringify(box)}).id`);
+      assert.ok(focusable.includes(id), `the field is not among the fields of ${what}: ${focusable}`);
 
-      const scale = `getComputedStyle(document.querySelector(${JSON.stringify(`${box} ~ svg`)})).scale`;
-      const grows = (value) =>
-        value !== "none" && value.split(" ").some((v) => parseFloat(v) !== (v.endsWith("%") ? 100 : 1));
+      const icon = `getComputedStyle(document.querySelector(${JSON.stringify(`${box} ~ svg`)}))`;
+      const ink = await tokenColor("ink");
       const center = await page.evaluate(`(() => {
         const r = document.querySelector(${JSON.stringify(box)}).getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })()`);
-      await page.send("Emulation.setEmulatedMedia", {
-        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-      });
       try {
         await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...center });
-        // Well past the 150 ms the icon would take to grow.
-        await settle(NOTHING_HAPPENED_MS);
-        const reduced = await page.evaluate(scale);
-        assert.ok(!grows(reduced), `the icon's scale under reduced motion on ${what}: ${reduced}`);
-      } finally {
-        await page.send("Emulation.setEmulatedMedia", { features: [] });
-      }
-      try {
-        // Still under the pointer, it grows once motion is allowed: so the check above was
-        // made on a hovered box.
-        await page.waitFor(`(${grows})(${scale})`, { what: `the icon to grow on hover on ${what}` });
+        // Its color changes over as long as a scale would: once it is ink, a growth would be
+        // over too.
+        await page.waitFor(`${icon}.color === ${JSON.stringify(ink)}`, { what: `the icon turned to ink on hover on ${what}` });
+        await page.frames(2);
+        const { scale, transform } = await page.evaluate(`(() => { const s = ${icon}; return { scale: s.scale, transform: s.transform }; })()`);
+        assert.equal(scale, "none", `the icon's scale on hover on ${what}`);
+        assert.ok(!/^matrix\((?!1, 0, 0, 1,)/.test(transform), `the icon's transform on hover on ${what}: ${transform}`);
       } finally {
         await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
       }

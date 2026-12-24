@@ -128,7 +128,10 @@ in CI's order, and stops at the first failure, naming it. That covers:
   commits not pushed yet;
 - the browser checks. These build the SPA, start five local instances of the production
   build and the stub OIDC provider, and run the end-to-end suite and the performance budget
-  against them.
+  against them. The budget is skipped, with a line saying so, when nothing under `src/Web`,
+  `tools/perf` or `tools/browser` has changed since it last passed on this machine
+  ([0046](decisions/0046-a-faster-check.md)); CI measures every push. To measure anyway,
+  delete `check-perf-pass` from the git directory, or run the harness on its own.
 
 Every process it starts is stopped when it ends, pass or fail. One check runs at a time per
 repository, and a second waits for the first. Without network it works from the package

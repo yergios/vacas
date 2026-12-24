@@ -20,6 +20,11 @@
 # and a worktree its build outputs: a second run waits for the first, saying so. Without
 # network, it works from the package caches and skips the registry audits with a note (CI
 # runs them), rather than waiting out the registries' retries.
+#
+# The performance step is skipped when nothing it measures has changed since it last passed
+# here: every file under src/Web, tools/perf and tools/browser, tracked or untracked but not
+# ignored, with the same path and content (docs/decisions/0046). CI runs it on every push.
+# To measure anyway, delete check-perf-pass from the git directory.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -64,6 +69,19 @@ stub_port=19000
 stub_token_port=19001
 
 git_common="$(git rev-parse --path-format=absolute --git-common-dir)"
+
+# What the performance step measures, and where its last pass is recorded.
+perf_inputs=(src/Web tools/perf tools/browser)
+perf_pass="$git_common/check-perf-pass"
+
+# A hash of the paths and contents of the performance step's inputs in the working tree: the
+# files git tracks there, less the ones deleted, and the untracked ones it does not ignore.
+perf_inputs_hash() {
+  {
+    git ls-files -z --cached --others --exclude-standard -- "${perf_inputs[@]}"
+    git ls-files -z --deleted -- "${perf_inputs[@]}"
+  } | sort -z | uniq -zu | xargs -0r sha256sum -- | sha256sum | cut -d' ' -f1
+}
 
 # One run at a time. flock holds the lock and runs this script again under it, closing the
 # lock's file descriptor for it: a descriptor the script held would be inherited by every
@@ -258,13 +276,29 @@ EOF
         node --test --test-timeout=120000 --test-reporter=spec tools/e2e/flows.test.mjs
       ;;
     perf)
+      local recorded=""
+      [[ -f "$perf_pass" ]] && recorded="$(head -n 1 "$perf_pass")"
+      if [[ "${recorded%% *}" == "$perf_hash" ]]; then
+        echo "check.sh: skipped: nothing under ${perf_inputs[*]} has changed since it passed at ${recorded#* }"
+        return 0
+      fi
       APP_URL="http://localhost:${app_ports[0]}/" \
         RESULT_OUT="$work/perf-results.json" TRACE_OUT="$work/perf-trace.json" \
         CHROME_HEADLESS_SHELL="$browser" \
         node tools/perf/harness.mjs 1000 --budget
+      # Recorded only when the inputs did not change while the check ran, so the pass is of
+      # what was measured.
+      if [[ "$(perf_inputs_hash)" == "$perf_hash" ]]; then
+        echo "$perf_hash $(date '+%Y-%m-%d %H:%M:%S')" >"$perf_pass"
+      else
+        rm -f "$perf_pass"
+      fi
       ;;
   esac
 }
+
+# Taken before the SPA is built, so a change made during the run is not counted as measured.
+perf_hash="$(perf_inputs_hash)"
 
 total_start=$SECONDS
 count=${#steps[@]}

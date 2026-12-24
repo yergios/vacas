@@ -1,6 +1,6 @@
 # 18. Agent tooling adjustments after review
 
-- Status: Accepted (implementation in the fixes to [change spec 0005](../specs/0005-agent-tooling.md))
+- Status: Accepted (implementation in the fixes to [change spec 0005](../specs/0005-agent-tooling.md)), amended by [0046](0046-a-faster-check.md)
 - Date: 2026-11-25
 - Amends: [0017](0017-csp-and-budget-adjustments.md) (how a timing breach is judged), and
   the 2026-11-23 decision recorded in change spec 0005 that the Stop hook runs the full check

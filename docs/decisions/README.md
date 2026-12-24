@@ -22,7 +22,7 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [15](0015-strict-content-security-policy.md) | A strict Content-Security-Policy, with the bootstrap script hashed at startup | 2026-11-23 | Accepted, amended by 17 |
 | [16](0016-own-devtools-driver-for-browser-checks.md) | Browser checks run on the repo's own DevTools driver | 2026-11-23 | Accepted, amended by 17 and 25 |
 | [17](0017-csp-and-budget-adjustments.md) | Adjust the CSP for real providers, and floor the timing budget at a frame | 2026-11-23 | Accepted, amended by 18 |
-| [18](0018-agent-tooling-adjustments.md) | Agent tooling adjustments after review | 2026-11-25 | Accepted |
+| [18](0018-agent-tooling-adjustments.md) | Agent tooling adjustments after review | 2026-11-25 | Accepted, amended by 46 |
 | [19](0019-documentation-in-the-repository.md) | Documentation lives in the repository; the app serves only the deployment's notices | 2026-11-25 | Accepted, amended by 31 |
 | [20](0020-operator-contact-required.md) | The operator's contact is required, and nothing ships in its place | 2026-11-25 | Accepted |
 | [21](0021-the-product-is-called-vacas.md) | The product is called Vacas, and its mark is a cow | 2026-11-29 | Accepted, amended by 31 |
@@ -50,5 +50,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [43](0043-after-the-review-of-change-spec-0018.md) | A pulse only on a press, a click after a hold, and smoothness tested, after the review of change spec 0018 | 2026-12-23 | Accepted, amended by 45 |
 | [44](0044-after-the-review-of-change-spec-0019.md) | English names, no word for today, the refusal heard, and no Shift, after the review of change spec 0019 | 2026-12-24 | Accepted |
 | [45](0045-the-period-follows-the-scroll.md) | The period follows the scroll: it grows to three years, then shifts, and the arrows only scroll | 2026-12-24 | Accepted |
+| [46](0046-a-faster-check.md) | A faster check: the performance step skipped when what it measures has not changed | 2026-12-24 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

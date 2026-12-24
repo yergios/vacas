@@ -268,8 +268,11 @@ for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"])
   test(`[AGT-2] ${signal} to the hook stops the check it started`, async () => {
     const marker = `sleep 32.${process.pid}${signal.length}`;
     const repo = fixture(`${marker} &\nwait`);
+    // A background job of a script ignores SIGINT, so the stub's sleep outlives it and the
+    // hook's grace runs out before it is killed: 1 s here rather than the 10 s default.
     const hook = spawn(process.execPath, [path.join(repo, "scripts", "hooks", "stop-check.mjs")], {
       stdio: ["pipe", "ignore", "ignore"],
+      env: { ...process.env, STOP_CHECK_GRACE_SECONDS: "1" },
     });
     hook.stdin.end(JSON.stringify({ ...recorded, cwd: repo }));
     for (let i = 0; i < 50 && !running(marker); i++) await settle(100);

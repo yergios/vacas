@@ -303,7 +303,8 @@ Advice in AGENTS.md is followed most of the time; the two things that must hold 
 are enforced by hooks in the shared [`.claude/settings.json`](../.claude/settings.json):
 
 - **The Stop hook** runs `scripts/check.sh` (every check CI runs that does not need Docker,
-  the end-to-end suite and the performance budget included) when a session stops, unless
+  the end-to-end suite and the performance budget included, the budget only when the SPA,
+  the harness or the driver changed since it last passed) when a session stops, unless
   nothing has changed since its last pass, and blocks the stop with the failing step and the
   end of its output. A check that still fails after Claude Code's cap of continuations ends
   the turn reporting the failure, not a success.

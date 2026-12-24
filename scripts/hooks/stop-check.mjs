@@ -47,8 +47,9 @@ const check = path.join(repo, "scripts", "check.sh");
 const CHECK_TIMEOUT_MS = (Number(process.env.STOP_CHECK_TIMEOUT_SECONDS) || 120) * 1000;
 
 /** How long a check stopped with SIGTERM gets to stop what it started before the whole
- * process group is killed. */
-const GRACE_MS = 10_000;
+ * process group is killed. STOP_CHECK_GRACE_SECONDS overrides it, for the tests, which
+ * would otherwise wait it out whenever their stub check ignores the signal. */
+const GRACE_MS = (Number(process.env.STOP_CHECK_GRACE_SECONDS) || 10) * 1000;
 
 /** How many lines of the check's output go back to Claude with a failure. */
 const TAIL_LINES = 40;

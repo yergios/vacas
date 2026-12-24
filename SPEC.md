@@ -559,7 +559,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 
 - **AGT-1** `scripts/check.sh` must run every check CI runs that does not need Docker, the
   end-to-end suite and the performance budget included, stop at the first failure and name
-  it. It is the definition of done for a change. `[review]`
+  it. It is the definition of done for a change. It skips the performance budget, saying
+  so, only when every file under `src/Web`, `tools/perf` and `tools/browser` is the same as
+  in the last run where the budget passed on that machine
+  ([0046](docs/decisions/0046-a-faster-check.md)). `[review]`
 - **AGT-2** A Stop hook must run `scripts/check.sh` when a Claude Code session stops in this
   repository, and block the stop with the failing step when it fails. It skips the run, and
   reports the earlier pass, only when HEAD and the tracked, staged and untracked (not

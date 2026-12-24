@@ -320,6 +320,18 @@ frame of a smooth scroll can move nothing, and one quiet frame had been taken fo
 Running the flow with the CPU throttled 4 and 8 times reproduced it, and rest now needs
 three quiet frames. Running a timing flow throttled is now part of checking one.
 
+### Two reads where one was needed
+
+[ADR 0048](decisions/0048-end-to-end-files-run-at-once.md) split the end-to-end flows into
+three files that run at once. The split passed three idle runs and a run held to four cores
+here, then CI failed the no-scrollend flow once (`415b626`). The period read as grown had 19
+months but ended on 2028-04-01. That is the old period's first day plus the grown period's
+579 days. The helper that reads the period took the month labels and the number of days in
+two DevTools evaluations, and a growth had landed between them. Nothing here caught it,
+because the gap between two round trips is short on an idle machine. A runner with three
+browsers and seven containers on four cores hit it. The helper now reads everything it
+needs in one evaluation (`8ee62af`), and so does the one that reads where the view starts.
+
 ## Hooks and the privacy review
 
 Advice in AGENTS.md is followed most of the time; the two things that must hold every time

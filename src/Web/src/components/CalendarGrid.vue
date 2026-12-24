@@ -1,16 +1,17 @@
 <template>
   <div class="flex gap-1.5 flex-1 min-h-0">
-    <!-- The arrow that scrolls the grid, which at the period's first day becomes the button
-         that moves the period a quarter earlier (docs/decisions/0039). One element for both,
-         so the focus stays on it as the grid reaches the end and as the period steps
-         (docs/decisions/0040); a hold to scroll never runs on into a move (sideClick). -->
+    <!-- The arrow that scrolls the grid, one chevron and one name wherever the view is
+         (docs/decisions/0045). At the period's first day its click moves the period a quarter
+         earlier (docs/decisions/0039), on the same element, so the focus stays on it as the
+         grid reaches the end and as the period steps (docs/decisions/0040); a hold to scroll
+         never runs on into a move (sideClick). data-perf names the step for the performance
+         harness. -->
     <button
       type="button"
       :class="EDGE_BUTTON_CLASS"
-      :aria-label="canScrollLeft ? 'Scroll left' : 'Three months earlier'"
-      :data-tooltip="canScrollLeft ? undefined : 'Three months earlier'"
+      aria-label="Scroll left"
       :data-perf="canScrollLeft ? undefined : 'period-earlier'"
-      @click="sideClick(-1, $event)"
+      @click="sideClick(-1)"
       @mousedown="startHold(-1)"
       @mouseup="stopHold"
       @mouseleave="stopHold"
@@ -24,7 +25,7 @@
         stroke-linecap="round"
         stroke-linejoin="round"
       >
-        <path :d="canScrollLeft ? 'M15 18l-6-6 6-6' : 'M11 17l-5-5 5-5M18 17l-5-5 5-5'" />
+        <path d="M15 18l-6-6 6-6" />
       </svg>
     </button>
 
@@ -45,6 +46,7 @@
       @mousemove="handleMouseMove"
       @mouseleave="handleMouseLeave"
       @scroll="handleScroll"
+      @scrollend="scrollRested"
       @click="handleClick"
     >
       <div class="relative" :style="{ width: contentWidth }">
@@ -353,15 +355,14 @@
       </div>
     </div>
 
-    <!-- The same at the right: the arrow, and at the period's last day the button that moves
-         it a quarter later. -->
+    <!-- The same at the right, where at the period's last day a click moves it a quarter
+         later. -->
     <button
       type="button"
       :class="EDGE_BUTTON_CLASS"
-      :aria-label="canScrollRight ? 'Scroll right' : 'Three months later'"
-      :data-tooltip="canScrollRight ? undefined : 'Three months later'"
+      aria-label="Scroll right"
       :data-perf="canScrollRight ? undefined : 'period-later'"
-      @click="sideClick(1, $event)"
+      @click="sideClick(1)"
       @mousedown="startHold(1)"
       @mouseup="stopHold"
       @mouseleave="stopHold"
@@ -375,7 +376,7 @@
         stroke-linecap="round"
         stroke-linejoin="round"
       >
-        <path :d="canScrollRight ? 'M9 18l6-6-6-6' : 'M13 17l5-5-5-5M6 17l5-5-5-5'" />
+        <path d="M9 18l6-6-6-6" />
       </svg>
     </button>
   </div>
@@ -451,7 +452,7 @@ const emit = defineEmits<{
   "view-year": [year: number];
 }>();
 
-// The two buttons beside the grid, arrows that become the period's buttons at its ends.
+// The two arrows beside the grid.
 const EDGE_BUTTON_CLASS =
   "shrink-0 w-9 flex items-center justify-center rounded-control border border-border-strong bg-background text-ink hover:bg-surface transition-colors";
 
@@ -738,6 +739,7 @@ function isClickable(isMine: boolean, hasAbsence: boolean, dayIdx: number): bool
 }
 
 function handleScroll() {
+  watchForRest();
   updateScrollButtons();
   updateWindow();
   updateDayWindow();
@@ -763,6 +765,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
+  if (restFrame !== null) cancelAnimationFrame(restFrame);
   stopHold();
   endResize();
   endPan();
@@ -934,19 +937,46 @@ function updateScrollButtons() {
   canScrollRight.value = container.scrollLeft < container.scrollWidth - container.clientWidth - 1;
 }
 
+// Where the page in flight is going, until the scroll comes to rest: a click while one runs
+// pages on from there, so each click is a page, a double click two (docs/decisions/0045).
+// Chrome starts a smooth scrollBy from where the view is at that moment, which would make
+// the second click of a double click page only as far as the first had got.
+let pageTarget: number | null = null;
+
 function scrollByPage(direction: 1 | -1) {
   const container = containerRef.value;
   if (!container) return;
-  container.scrollBy({ left: direction * container.clientWidth * 0.9, behavior: "smooth" });
+  const from = pageTarget ?? container.scrollLeft;
+  const end = container.scrollWidth - container.clientWidth;
+  pageTarget = Math.max(0, Math.min(end, from + direction * container.clientWidth * 0.9));
+  container.scrollTo({ left: pageTarget, behavior: "smooth" });
 }
 
-// Smoothly, as a page is, so the view is seen going that way rather than jumping
-// (docs/decisions/0041).
-function scrollToEnd(direction: 1 | -1) {
-  const container = containerRef.value;
-  if (!container) return;
-  const left = direction === 1 ? container.scrollWidth - container.clientWidth : 0;
-  container.scrollTo({ left, behavior: "smooth" });
+// Whether the browser says when a scroll has come to rest. Where it does not, a frame with no
+// scroll in it stands for the event: scroll events are dispatched before a frame's animation
+// callbacks, so a frame that saw none has seen the scroll stop.
+const SCROLLEND = "onscrollend" in window;
+let restFrame: number | null = null;
+let scrolledThisFrame = false;
+
+function watchForRest() {
+  if (SCROLLEND) return;
+  scrolledThisFrame = true;
+  if (restFrame !== null) return;
+  const check = () => {
+    if (scrolledThisFrame) {
+      scrolledThisFrame = false;
+      restFrame = requestAnimationFrame(check);
+      return;
+    }
+    restFrame = null;
+    scrollRested();
+  };
+  restFrame = requestAnimationFrame(check);
+}
+
+function scrollRested() {
+  pageTarget = null;
 }
 
 // A plain click still does the one-page jump above (bound via @click, so it also covers
@@ -963,10 +993,6 @@ let holdFrame: number | null = null;
 // after - can tell it's just the tail end of that hold, not a fresh press, and skip
 // paging a second time.
 let holdEngaged = false;
-// Set by that click, and cleared by the next one, which the browser may count as the second
-// of a double click: it pages, since only two clicks with no hold before them go to the end
-// (docs/decisions/0043).
-let clickEndedHold = false;
 
 function startHold(direction: 1 | -1) {
   stopHold();
@@ -975,6 +1001,8 @@ function startHold(direction: 1 | -1) {
   if (direction === 1 ? !canScrollRight.value : !canScrollLeft.value) return;
   holdTimeout = setTimeout(() => {
     holdEngaged = true;
+    // The hold's own writes stop a page in flight where it is.
+    pageTarget = null;
     const step = () => {
       const container = containerRef.value;
       // Stops itself at either end rather than spinning uselessly against the clamped
@@ -998,24 +1026,17 @@ function stopHold() {
   }
 }
 
-// A click on either side's button: a page that way while the grid can scroll there, and at
-// the period's end a move of the period a quarter that way. The second click of a double
-// click goes on to that end of the period instead (UI-26): its first click has already
-// paged, or at the end moved the period, so a double click never moves the period on its own
-// and never moves it twice (docs/decisions/0041). A click from the keyboard counts no clicks
-// and pages. The click that ends a hold is none of these, though the hold may have scrolled
-// to the end and the arrow become the period's button under the pointer: releasing it moves
-// nothing, and the click after it is a single one (clickEndedHold).
-function sideClick(direction: 1 | -1, event: MouseEvent) {
+// A click on either side's arrow: a page that way while the grid can scroll there, and at
+// the period's end a move of the period a quarter that way. Every click, whatever the
+// browser counts it as: there is no double click to the end (docs/decisions/0045). The click
+// that ends a hold is none of these, though the hold may have scrolled to the end: releasing
+// it moves nothing.
+function sideClick(direction: 1 | -1) {
   if (holdEngaged) {
     holdEngaged = false;
-    clickEndedHold = true;
     return;
   }
-  const afterHold = clickEndedHold;
-  clickEndedHold = false;
-  if (event.detail >= 2 && !afterHold) scrollToEnd(direction);
-  else if (direction === 1 ? canScrollRight.value : canScrollLeft.value) scrollByPage(direction);
+  if (direction === 1 ? canScrollRight.value : canScrollLeft.value) scrollByPage(direction);
   else stepPeriod(direction);
 }
 
@@ -1074,6 +1095,8 @@ watch(
     const container = containerRef.value;
     if (!container || periodLeft === null) return;
     container.scrollLeft = periodLeft;
+    // A page in flight was going somewhere in the old period's days.
+    pageTarget = null;
     updateViewYear(periodLeft, container.clientWidth);
     periodLeft = null;
     // The content box changed width with the period, whether or not the scroll moved, and a

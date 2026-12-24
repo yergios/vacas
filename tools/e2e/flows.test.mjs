@@ -2729,11 +2729,11 @@ function quarterRead(months) {
   return [`absences ${range}`, `bank-holidays/catalog ${range}`];
 }
 
-// At either end of the period a button moves it a quarter that way, keeping its length, with
+// At either end of the period a click of the arrow moves it a quarter that way, keeping its length, with
 // the view where it was (docs/decisions/0039), and then scrolls on a page into the days it
 // added, as a click of the arrow does (docs/decisions/0041).
 test(
-  "[UI-23] [UI-21] [UI-1] [UI-22] at either end of the period its button moves it a quarter, keeping its length and the vertical position, renders once with the view kept, scrolls on a page smoothly, and reads only the quarter it adds",
+  "[UI-23] [UI-21] [UI-1] [UI-22] at either end of the period a click of the arrow there moves it a quarter, keeping its length and the vertical position, renders once with the view kept, scrolls on a page smoothly, and reads only the quarter it adds",
   flow(async () => {
     const created = await addFillers(60, "edge");
     try {
@@ -2787,8 +2787,8 @@ test(
       assert.equal(before.col, before.colCount, "the last day in view at the right end is not the period's last");
       assert.equal(
         await page.evaluate(`document.querySelector('${later}')?.getAttribute("aria-label")`),
-        "Three months later",
-        "the button at the right end",
+        "Scroll right",
+        "the arrow at the right end",
       );
       // Every quarter of the period confirmed by the network once the page has read it, a step
       // reads only the quarter it adds (UI-22).
@@ -2836,8 +2836,8 @@ test(
       assert.equal(left.col, 2, "the first day in view at the left end is not the period's first");
       assert.equal(
         await page.evaluate(`document.querySelector('${earlier}')?.getAttribute("aria-label")`),
-        "Three months earlier",
-        "the button at the left end",
+        "Scroll left",
+        "the arrow at the left end",
       );
       let earlierView;
       const earlierReads = await periodReadsDuring(async () => {
@@ -2864,11 +2864,12 @@ test(
   }),
 );
 
-// The arrow beside the grid becomes the period's button at an end, and the button the arrow
-// again after a step: the focus stays on that end's button throughout, so a keyboard can page
-// on to the end and step on past it (docs/decisions/0040).
+// The arrow beside the grid is the one button at its side wherever the view is, the period's
+// end included, where its click moves the period: the focus stays on it throughout, so a
+// keyboard can page on to the end and step on past it (docs/decisions/0040,
+// docs/decisions/0045).
 test(
-  "[UI-23] [UI-26] from the keyboard, the focus stays on the button at either end as the grid reaches it and as the period steps, and a hold that scrolls to the end moves nothing",
+  "[UI-23] [UI-26] from the keyboard, the focus stays on the arrow at either end, named as it is everywhere, as the grid reaches it and as the period steps, and a hold that scrolls to the end moves nothing",
   flow(async () => {
     await openCalendar();
     const grid = `document.querySelector("[role=grid]")`;
@@ -2880,45 +2881,44 @@ test(
       const beside = ${side === "right" ? "r.left >= g.right" : "r.right <= g.left"};
       return e.tagName === "BUTTON" && beside ? e.getAttribute("aria-label") : null;
     })()`);
+    const atEnd = (side) => (side === "right" ? `${grid}.scrollLeft >= ${grid}.scrollWidth - ${grid}.clientWidth - 1` : `${grid}.scrollLeft === 0`);
+    const colCount = () => page.evaluate(`${grid}.getAttribute("aria-colcount")`);
 
-    for (const [side, toward, button] of [
-      ["right", "Scroll right", "Three months later"],
-      ["left", "Scroll left", "Three months earlier"],
+    for (const [side, arrow] of [
+      ["right", "Scroll right"],
+      ["left", "Scroll left"],
     ]) {
       // A page from the end, so one press of the arrow reaches it.
       await page.evaluate(`${grid}.scrollLeft = ${side === "right" ? `${grid}.scrollWidth - ${grid}.clientWidth - 100` : 100}`);
       await page.frames(3);
-      await focusOn(`button[aria-label="${toward}"]`);
+      await focusOn(`button[aria-label="${arrow}"]`);
       await press("Enter");
-      await page.waitFor(`document.querySelector('button[aria-label="${button}"]')`, { what: `the ${side} end reached` });
-      await page.frames(2);
-      assert.equal(await focusedAt(side), button, `the focus once the ${side} end is reached`);
+      await page.waitFor(atEnd(side), { what: `the ${side} end reached` });
+      await gridScrollSettled();
+      assert.equal(await focusedAt(side), arrow, `the focus once the ${side} end is reached`);
 
-      // Stepped, the period's end is three months away, and the arrow is back.
+      // Stepped, the period's end is three months away, and the focus is on the arrow still.
       await press("Enter");
-      await page.waitFor(`document.querySelector('button[aria-label="${toward}"]')`, { what: `the period stepped from the ${side} end` });
-      await page.frames(3);
-      assert.equal(await focusedAt(side), toward, `the focus once the period has stepped from the ${side} end`);
+      await page.waitFor(`!(${atEnd(side)})`, { what: `the period stepped from the ${side} end` });
+      await gridScrollSettled();
+      assert.equal(await focusedAt(side), arrow, `the focus once the period has stepped from the ${side} end`);
     }
 
-    // Held down, the arrow scrolls on to the end, where it becomes the period's button under
-    // the pointer: letting go there moves nothing.
+    // Held down, the arrow scrolls on to the end: letting go there moves nothing.
     await page.evaluate(`${grid}.scrollLeft = ${grid}.scrollWidth - ${grid}.clientWidth - 100`);
     await page.frames(3);
     const arrow = await page.evaluate(`(() => {
       const r = document.querySelector('button[aria-label="Scroll right"]').getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     })()`);
+    const period = await colCount();
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...arrow });
     await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...arrow, button: "left", clickCount: 1 });
-    await page.waitFor(`document.querySelector('button[aria-label="Three months later"]')`, { what: "the hold scrolled to the end" });
+    await page.waitFor(atEnd("right"), { what: "the hold scrolled to the end" });
     await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...arrow, button: "left", clickCount: 1 });
     await settle(NOTHING_HAPPENED_MS);
-    // A step would keep the days in view, three months from the new end.
-    assert.ok(
-      await page.evaluate(`${grid}.scrollLeft >= ${grid}.scrollWidth - ${grid}.clientWidth - 1`),
-      "releasing a hold at the end moved the period",
-    );
+    assert.equal(await colCount(), period, "releasing a hold at the end moved the period");
+    assert.ok(await page.evaluate(atEnd("right")), "releasing a hold at the end moved the view");
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
   }),
 );
@@ -2962,7 +2962,7 @@ async function doubleClickAt({ x, y }) {
   }
 }
 
-/** The centre of the button beside the grid on `side`, the arrow or the period's button. */
+/** The centre of the arrow beside the grid on `side`. */
 function sideButton(side) {
   return page.evaluate(`(() => {
     const g = document.querySelector("[role=grid]").getBoundingClientRect();
@@ -2975,12 +2975,29 @@ function sideButton(side) {
   })()`);
 }
 
-// The arrows beside the grid: a click pages, and the second click of a double click goes on to
-// that end of the period, smoothly, without moving it. At an end the first click moves the
-// period, and the second goes on to the new end (docs/decisions/0041). A click after a hold is
-// no double click (docs/decisions/0043).
+/** Both arrows beside the grid as a member meets them: each one's name, tooltip and the
+ * outline its icon draws. */
+const arrowsAsRead = `(() => {
+  const g = document.querySelector("[role=grid]").getBoundingClientRect();
+  const read = (right) => {
+    const button = [...document.querySelectorAll("main button")].find((b) => {
+      const r = b.getBoundingClientRect();
+      return (right ? r.left >= g.right : r.right <= g.left) && r.top < g.bottom && r.bottom > g.top;
+    });
+    return {
+      name: button.getAttribute("aria-label"),
+      tooltip: button.dataset.tooltip ?? null,
+      icon: [...button.querySelectorAll("svg path")].map((p) => p.getAttribute("d")).join(" "),
+    };
+  };
+  return { left: read(false), right: read(true) };
+})()`;
+
+// The arrows beside the grid only scroll (docs/decisions/0045): a click pages, every click,
+// so a double click pages twice, and each arrow keeps one chevron and one name wherever the
+// view is. A click after a hold is a page too (docs/decisions/0043).
 test(
-  "[UI-26] [UI-23] a click of an arrow pages, from the keyboard too and right after a hold, a double click goes smoothly to that end of the period without moving it, and at either end moves it once and goes on to the new end",
+  "[UI-26] a click of an arrow pages, from the keyboard too and right after a hold, a double click pages twice, and each arrow keeps one name and one chevron, and no tooltip, at the start, in the middle and at the end of the period",
   flow(async () => {
     await openCalendar();
     const grid = `document.querySelector("[role=grid]")`;
@@ -2988,6 +3005,21 @@ test(
     await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
     const period = await colCount();
     const middle = () => scrollGridTo(`(${grid}.scrollWidth - ${grid}.clientWidth) / 2`);
+
+    // One chevron each, the same one, and one name, wherever the view is.
+    await middle();
+    const inMiddle = await page.evaluate(arrowsAsRead);
+    assert.deepEqual(
+      [inMiddle.left.name, inMiddle.left.tooltip, inMiddle.right.name, inMiddle.right.tooltip],
+      ["Scroll left", null, "Scroll right", null],
+      "the arrows in the middle of the period",
+    );
+    for (const side of ["left", "right"])
+      assert.equal(inMiddle[side].icon.match(/M/g)?.length, 1, `the ${side} arrow's icon in the middle: ${inMiddle[side].icon}`);
+    for (const [where, left] of [["at the start", 0], ["at the end", 1e7]]) {
+      await scrollGridTo(left);
+      assert.deepEqual(await page.evaluate(arrowsAsRead), inMiddle, `the arrows ${where} of the period`);
+    }
 
     // A click pages: nearly the width of the view.
     const from = await middle();
@@ -2997,8 +3029,7 @@ test(
     const paged = await gridScrollSettled();
     assert.ok(Math.abs(paged.left - from.left - width * 0.9) < 2, `a click scrolled from ${from.left} to ${paged.left}, in a view ${width} px wide`);
 
-    // From the keyboard too, which counts no clicks: a page from the middle of the period,
-    // where a page and the end are apart.
+    // From the keyboard too, which counts no clicks.
     const fromKeys = await middle();
     await focusOn('button[aria-label="Scroll right"]');
     await press("Enter");
@@ -3009,8 +3040,7 @@ test(
     );
 
     // A click right after a hold, which the browser counts as the second of a double click,
-    // pages as a single click does: only two clicks with no hold before them go to the end
-    // (docs/decisions/0043).
+    // pages as any click does.
     const beforeHold = await middle();
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...arrow });
     await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...arrow, button: "left", clickCount: 1 });
@@ -3025,47 +3055,20 @@ test(
       `a click after a hold scrolled from ${held.left} to ${afterHold.left}${afterHold.end ? ", the end" : ""}, in a view ${width} px wide`,
     );
 
-    for (const side of ["right", "left"]) {
+    // A double click is two clicks, each a page, the second from where the first is going,
+    // smoothly, either way: never to the end, and reading nothing.
+    for (const [side, direction] of [["right", 1], ["left", -1]]) {
       const before = await middle();
       const reads = await periodReadsDuring(async () => {
         await doubleClickAt(await sideButton(side));
         const rest = await gridScrollSettled();
-        assert.ok(side === "right" ? rest.end : rest.left === 0, `a double click on the ${side} arrow came to rest at ${rest.left}`);
+        const pages = (rest.left - before.left) / (direction * width * 0.9);
+        assert.ok(Math.abs(pages - 2) * width * 0.9 < 2, `a double click on the ${side} arrow scrolled ${pages} pages, from ${before.left} to ${rest.left}`);
         assert.ok(scrolledSmoothly(rest, before.left), `a double click on the ${side} arrow did not scroll smoothly: ${rest.path}`);
       });
       assert.deepEqual(reads, [], `what a double click on the ${side} arrow read`);
       assert.equal(await colCount(), period, `the period after a double click on the ${side} arrow`);
     }
-
-    // At the right end, the first click moves the period a quarter later and the second goes
-    // on to its new end: one quarter read, not two.
-    await scrollGridTo(1e7);
-    const start = periodStart();
-    const later = Math.round((new Date(start.getFullYear(), start.getMonth() + 19, 1, 12) - new Date(start.getFullYear(), start.getMonth() + 3, 1, 12)) / 86_400_000);
-    const reads = await periodReadsDuring(async () => {
-      await doubleClickAt(await sideButton("right"));
-      await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${later + 1}"`, { what: "the period moved three months later" });
-      const rest = await gridScrollSettled();
-      assert.ok(rest.end, `a double click at the right end came to rest at ${rest.left}, not at the new end`);
-      await page.waitFor(`${periodReads} >= 6`, { what: "the quarter the step adds read" });
-      await settle(NOTHING_HAPPENED_MS);
-    });
-    assert.deepEqual(reads, quarterRead(16 + 2), "what a double click at the right end read");
-    assert.equal(await colCount(), String(later + 1), "the period after a double click at the right end");
-
-    // The same at the left end, back to today's period: the quarter it adds read, at rest on
-    // its first day.
-    await scrollGridTo(0);
-    const earlierReads = await periodReadsDuring(async () => {
-      await doubleClickAt(await sideButton("left"));
-      await page.waitFor(`${grid}.getAttribute("aria-colcount") === "${periodDays() + 1}"`, { what: "the period moved three months earlier" });
-      const rest = await gridScrollSettled();
-      assert.equal(rest.left, 0, "a double click at the left end came to rest away from the new end");
-      await page.waitFor(`${periodReads} >= 8`, { what: "the quarter the step adds read" });
-      await settle(NOTHING_HAPPENED_MS);
-    });
-    assert.deepEqual(earlierReads, quarterRead(0), "what a double click at the left end read");
-    assert.equal(await colCount(), String(periodDays() + 1), "the period after a double click at the left end");
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
   }),
 );

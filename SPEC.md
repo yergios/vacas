@@ -420,8 +420,8 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   today's column, header and body, twice, at most three times a second, and not under reduced
   motion; each press starts the pulse again, and nothing else does: any other change of
   period ends a pulse running and drops one waiting on a load. A change of period, by it, by
-  Find date (UI-27) or by an edge button (UI-23), must leave the grid's vertical position
-  where it was once the period has loaded
+  Find date (UI-27) or by a click of an arrow at an end (UI-23), must leave the grid's
+  vertical position where it was once the period has loaded
   ([0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md),
   [0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),
@@ -432,10 +432,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   it. Its absences and holidays are cached per calendar quarter, and the quarters missing
   are read in the fewest ranges of at most `ReadRange.MaxDays` days
   ([0039](docs/decisions/0039-a-period-around-today.md)). `[test]`
-- **UI-23** Scrolled to either end of the period, a button at that end must move the period a
-  quarter that way, keeping its length and the grid's vertical position. The new period must
-  be drawn with the days in view at the same place on screen, and the grid must then scroll
-  smoothly that way by the page a click of the arrow scrolls (UI-26)
+- **UI-23** Scrolled to either end of the period, a click of the arrow at that end (UI-26) must
+  move the period a quarter that way, keeping its length and the grid's vertical position.
+  The new period must be drawn with the days in view at the same place on screen, and the
+  grid must then scroll smoothly that way by the page a click of the arrow scrolls
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md)). `[test]`
 - **UI-24** A month's label in the grid's header must name its year on each January and on
@@ -466,15 +466,16 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   [0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md),
   [0044](docs/decisions/0044-after-the-review-of-change-spec-0019.md)). `[test]`
 - **UI-26** A click of the arrow on either side of the grid, from the keyboard too, must scroll
-  it smoothly that way by nearly the width of the view. Held down, the arrow must scroll on
-  until it is released or the period's end is reached, and the click that ends a hold must do
-  nothing. The second click of a double click must scroll smoothly to that end of the period
-  and never move the period: at an end the first click moves it (UI-23), and the second goes
-  on to the new end. A click right after a hold is no double click: it must do what a single
-  click does
+  it smoothly that way by nearly the width of the view, every click a page of its own,
+  whatever the browser counts it as: a double click scrolls two pages, its second from where
+  the first is going. Each arrow must have one chevron and one name, "Scroll left" and
+  "Scroll right", and no tooltip, wherever the view is. Held down, the arrow must scroll on
+  until it is released or the period's end is reached, and the click that ends a hold must
+  do nothing
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0041](docs/decisions/0041-arrows-year-control-find-today.md),
-  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
+  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md),
+  [0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
 - **UI-27** A find by Find date (UI-25) must show the period around the first day of what
   was asked (UI-22): a day with its column in the middle of the view, a month or a year with
   its first day at the left edge of the day area. A find whose period is the one shown must

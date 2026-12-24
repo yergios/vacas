@@ -851,6 +851,11 @@ async function scrollToMine(): Promise<boolean> {
 // today (docs/decisions/0042).
 const pulsed = ref<FoundDate | null>(null);
 const findPulse = ref(0);
+// The finds made so far, the key each pulse takes. Counted apart from findPulse, which a change
+// of period lowers to 0: a find that grows the period first does so in the same tick as it
+// raises the key, so raised from 0 again the key would be the one before it, and a pulse
+// still running would be kept rather than started again (UI-21).
+let finds = 0;
 // A find made while the period it asked for loads, waiting for the period's rows.
 let pulsePending: FoundDate | null = null;
 
@@ -880,7 +885,7 @@ async function pulseFind(found: FoundDate) {
   }
   if (reducedMotion.matches) return;
   pulsed.value = found;
-  findPulse.value++;
+  findPulse.value = ++finds;
 }
 
 // The vertical position from before a period's load. The skeleton is a screen of rows tall,

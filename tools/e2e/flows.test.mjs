@@ -2489,6 +2489,50 @@ test(
   }),
 );
 
+// A find of a day in the period's first or last two months only scrolls, as any find in the
+// period shown does, but the view it goes to nears an end, so the period grows that way first
+// (UI-30): before the scroll, or the day would be put where the end clamps it, and before the
+// pulse starts, which a change of period ends (UI-21).
+test(
+  "[UI-27] [UI-30] a find of a day in the period's first or last two months grows the period that way first, then centres the day and pulses it",
+  flow(async () => {
+    await openCalendar();
+    const grid = `document.querySelector("[role=grid]")`;
+    await page.waitFor(`${periodReads} >= 4`, { what: "the period read" });
+    const expected = [
+      { part: "header", peaks: 2, perSecond: 2, mark: null },
+      { part: "body", peaks: 2, perSecond: 2, mark: null },
+    ];
+    await page.send("Animation.enable");
+    await page.send("Animation.setPlaybackRate", { playbackRate: 0 });
+    try {
+      for (const side of ["first", "last"]) {
+        // From the middle of the period, away from either end.
+        await scrollGridTo(`(${grid}.scrollWidth - ${grid}.clientWidth) / 2`);
+        await gridScrollSettled();
+        await settle(100);
+        const shown = await shownPeriod();
+        const [y, m, d] = (side === "first" ? shown.from : shown.to).split("-").map(Number);
+        const first = isoOf(new Date(y, m - 1, d + (side === "first" ? 20 : -25), 12));
+        await page.evaluate(`document.querySelectorAll(".calendar-find-pulse").forEach((el) => (el.dataset.e2e = "before"))`);
+        const [fy, fm, fd] = first.split("-").map(Number);
+        await findDate(`${fy}/${fm}/${fd}`, first, "center");
+        const grown = await shownPeriod();
+        assert.equal(grown.months, shown.months + 3, `the months of the period after a find of ${first}, in its ${side} two months`);
+        assert.equal(side === "first" ? grown.to : grown.from, side === "first" ? shown.to : shown.from, `the other end of the period after a find of ${first}`);
+        await page.waitFor(`document.querySelector(".calendar-find-pulse:not([data-e2e])")`, { what: `the pulse of a find of ${first}` });
+        await page.frames(2);
+        assert.deepEqual(await page.evaluate(findPulse), expected, `the pulse of a find of ${first}`);
+        const at = await page.evaluate(pulsedAt(colIn(first, grown.start)));
+        assert.ok(at.day, `no day header for ${first}`);
+        assert.deepEqual(at.pulses, [at.day, at.day], `where the pulse of a find of ${first} is`);
+      }
+    } finally {
+      await page.send("Animation.setPlaybackRate", { playbackRate: 1 });
+    }
+  }),
+);
+
 // Ctrl+G (⌘G on a Mac) reaches Find date from anywhere on the page, as Ctrl+K reaches the
 // search box, and not while a dialog is open (docs/decisions/0042).
 test(

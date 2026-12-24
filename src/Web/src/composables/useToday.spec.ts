@@ -74,6 +74,18 @@ describe("useToday", () => {
     expect(today.value).toBe("2026-12-27");
   });
 
+  it("[UI-29] reads the day within a minute of a laptop waking with the page shown", () => {
+    vi.setSystemTime(new Date(2026, 11, 24, 10));
+    const { today } = read();
+
+    // Asleep from 10:00 to 09:00 two days later, the page never hidden: no timer ran, and the
+    // midnight one still waits out the 14 hours it had left.
+    vi.setSystemTime(new Date(2026, 11, 26, 9));
+    expect(today.value).toBe("2026-12-24");
+    vi.advanceTimersByTime(60 * 1000);
+    expect(today.value).toBe("2026-12-26");
+  });
+
   it("[UI-29] a timer that runs before midnight by the clock waits for it rather than skipping a day", () => {
     vi.setSystemTime(new Date(2026, 11, 24, 23, 0));
     const { today } = read();

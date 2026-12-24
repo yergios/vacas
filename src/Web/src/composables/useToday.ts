@@ -8,6 +8,12 @@ const current = ref(toIso(new Date()));
 let readers = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
+// A sleeping laptop's timers stop counting, so after a wake one due at midnight still waits
+// out what it had left, hours past the day it was for, with nothing hidden or shown to say so.
+// No wait is longer than this, so the day is read within it of a wake; reading the clock a
+// minute is nothing, and a day that has not changed triggers no reader.
+const MAX_WAIT_MS = 60 * 1000;
+
 // Re-armed from the clock each time rather than every 24 hours: a day is 23 or 25 hours long
 // across a DST change, and a timer may run a little before the clock says midnight, when this
 // reads the same day and waits for the rest of it.
@@ -16,11 +22,11 @@ function update() {
   current.value = toIso(now);
   clearTimeout(timer);
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  timer = setTimeout(update, midnight.getTime() - now.getTime());
+  timer = setTimeout(update, Math.min(midnight.getTime() - now.getTime(), MAX_WAIT_MS));
 }
 
-// A hidden tab's timers are throttled, and a sleeping laptop's stop, so the midnight timer can
-// run hours late or not at all: the day is read again whenever the page is shown.
+// A hidden tab's timers are throttled, so even the minute's timer can run late there: the day
+// is read again whenever the page is shown.
 function onVisibilityChange() {
   if (document.visibilityState === "visible") update();
 }

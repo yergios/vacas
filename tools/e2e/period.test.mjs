@@ -775,10 +775,16 @@ function shiftedClock(start) {
 test(
   "[UI-29] with the page open across midnight, today's outline and Off today first move to the new day, at midnight and when the page is shown again, and the period stays",
   flow(async () => {
-    // A Tuesday, so the day after it and the one after that are weekdays, which an absence
-    // can be on (ABS-13).
-    const day = new Date();
-    while (day.getDay() !== 2) day.setDate(day.getDate() + 1);
+    // A month's last day, this month's or a later one, whose next day, the 1st, is a weekday,
+    // which an absence can be on (ABS-13). The period around that last day starts a month
+    // before the one around the 1st, so a period started again at midnight shows whatever
+    // day the flow runs on.
+    let day;
+    for (let months = 1; ; months++) {
+      const now = new Date();
+      day = new Date(now.getFullYear(), now.getMonth() + months, 0, 12);
+      if (day.getDay() !== 5 && day.getDay() !== 6) break;
+    }
     const at = (offset, hours, minutes = 0, seconds = 0) =>
       new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset, hours, minutes, seconds).getTime();
     const iso = (offset) => isoOf(new Date(at(offset, 12)));
@@ -810,21 +816,26 @@ test(
       });
       assert.equal(await page.evaluate(mineFirst), false, `your row first on ${iso(0)}`);
       const opened = await page.evaluate(gridAt);
+      const openedPeriod = await shownPeriod();
 
       // Shown again two seconds before midnight, still the same day; then midnight passes
       // with the page open.
       await showAgain(at(0, 23, 59, 58));
       await page.frames(2);
       assert.ok(await page.evaluate(outlined(0)), `today's outline moved from ${iso(0)} before midnight`);
-      await page.waitFor(outlined(1), { what: `today's outline on ${iso(1)} after midnight` });
+      // The sort first, which does not depend on the period: a period started again around the
+      // new day would move today's column away from where the outline is looked for.
       await page.waitFor(mineFirst, { what: `your row first on ${iso(1)}, the day you are off` });
+      assert.equal((await shownPeriod()).from, openedPeriod.from, "the period's first day after midnight");
       assert.deepEqual(await page.evaluate(gridAt), opened, "the grid's period or place after midnight");
+      await page.waitFor(outlined(1), { what: `today's outline on ${iso(1)} after midnight` });
 
       // A day later, the page shown again before the timer of the next midnight is due.
       await showAgain(at(2, 12));
-      await page.waitFor(outlined(2), { what: `today's outline on ${iso(2)} once the page is shown again` });
       await page.waitFor(`!(${mineFirst})`, { what: `your row back in its place by name on ${iso(2)}` });
+      assert.equal((await shownPeriod()).from, openedPeriod.from, "the period's first day once the page is shown again");
       assert.deepEqual(await page.evaluate(gridAt), opened, "the grid's period or place once the page is shown again");
+      await page.waitFor(outlined(2), { what: `today's outline on ${iso(2)} once the page is shown again` });
     } finally {
       await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
       await page.evaluate(sortBefore === null

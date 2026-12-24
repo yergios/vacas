@@ -387,6 +387,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import AppSkeleton from "@/components/AppSkeleton.vue";
 import CalendarGridRow from "@/components/CalendarGridRow.vue";
+import { useToday } from "@/composables/useToday";
 import {
   type AbsenceSegment,
   absenceTooltip,
@@ -394,15 +395,7 @@ import {
   segmentAt,
   segmentsForPerson,
 } from "@/lib/absenceSegments";
-import {
-  MONTHS,
-  WEEKDAYS_SHORT,
-  daysBetween,
-  formatMonthYear,
-  parse,
-  toIso,
-  today,
-} from "@/lib/dates";
+import { MONTHS, WEEKDAYS_SHORT, daysBetween, formatMonthYear, parse, toIso } from "@/lib/dates";
 import type { FoundDate } from "@/lib/findDate";
 import {
   COL_W,
@@ -1115,7 +1108,6 @@ const days = computed(() => {
   start.setHours(12);
   const end = parse(props.period.to);
   end.setHours(12);
-  const todayIso = today();
 
   const result = [];
   for (const d = start; d <= end; d.setDate(d.getDate() + 1)) {
@@ -1126,7 +1118,6 @@ const days = computed(() => {
       month: d.getMonth(),
       dayNum: d.getDate(),
       isWeekend: d.getDay() === 0 || d.getDay() === 6,
-      isToday: iso === todayIso,
       weekdayLabel: WEEKDAYS_SHORT[d.getDay()],
     });
   }
@@ -1134,7 +1125,11 @@ const days = computed(() => {
 });
 
 const dayIndex = computed(() => dayIndexOf(days.value));
-const todayIdx = computed(() => days.value.findIndex((day) => day.isToday));
+// Today moves at midnight with the page open (UI-29), and the period stays: today is found
+// in the period's days rather than written into them, so a new day rebuilds no day and clears
+// no row's segments, and only today's outline and its header move.
+const todayIso = useToday();
+const todayIdx = computed(() => dayIndex.value.get(todayIso.value) ?? -1);
 const contentWidth = computed(() => dayAreaCss(days.value.length * COL_W));
 
 // A month names its year on each January and on the period's first month, which is where
@@ -1219,7 +1214,7 @@ const renderedDays = computed(() => {
 // area in view. Set and emitted only when it changes, which a scroll seldom does, so the grid
 // renders again only then. Not the year last found: a period spans two years, and after Find
 // today or an edge step the find no longer describes the view (docs/decisions/0039).
-const viewYear = ref(Number(today().slice(0, 4)));
+const viewYear = ref(Number(todayIso.value.slice(0, 4)));
 
 // For the view at `left` in a scroller `width` wide, the grid's own by default.
 function updateViewYear(left?: number, width?: number) {
@@ -1247,20 +1242,21 @@ const holidayMap = computed(() => {
 // Everything a day contributes to the rendering - the weekend/holiday background, the
 // month-boundary side border, the header's tooltip and click affordance - resolved once
 // per day here rather than per row or per render. Recomputed only when the period, the
-// holidays or the region labels change; the header cells and body columns memo on each
-// day's object, so a render of the grid for any other reason never revisits the period's
-// days.
+// holidays, the region labels or today change; the header cells and body columns memo on
+// each day's object, so a render of the grid for any other reason never revisits the
+// period's days.
 const dayRenderInfo = computed(() =>
-  days.value.map((day) => {
+  days.value.map((day, i) => {
+    const isToday = i === todayIdx.value;
     const clickable = editableHoliday(day.iso) || canAddHoliday(day.iso);
     // Text in a holiday's header is ink, today's date included: on the holiday's tint the
     // secondary gray and today's red fall short of 4.5:1 (UI-13, docs/decisions/0025).
     // Today is still told by its outline there, and by the weight of its weekday.
     const holiday = holidayMap.value.has(day.iso);
-    let weekdayClass = day.isToday ? "text-today font-semibold" : "text-secondary";
-    if (holiday) weekdayClass = day.isToday ? "text-ink font-semibold" : "text-ink";
+    let weekdayClass = isToday ? "text-today font-semibold" : "text-secondary";
+    if (holiday) weekdayClass = isToday ? "text-ink font-semibold" : "text-ink";
     return {
-      dayNumClass: day.isToday && !holiday ? "text-today" : "text-ink",
+      dayNumClass: isToday && !holiday ? "text-today" : "text-ink",
       weekdayClass,
       headerClass:
         `${dayHeaderClass(day, "bg-background")} ${columnSideBorderClass(day)}` +

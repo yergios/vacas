@@ -252,6 +252,7 @@ import RegionCheckboxList from "@/components/RegionCheckboxList.vue";
 import SearchField from "@/components/SearchField.vue";
 import WhosOffTodayModal from "@/components/WhosOffTodayModal.vue";
 import { useStaleGuard } from "@/composables/useStaleGuard";
+import { useToday } from "@/composables/useToday";
 import { clearCacheGroup, readCache, writeCache } from "@/lib/browserCache";
 import { today } from "@/lib/dates";
 import type { FoundDate } from "@/lib/findDate";
@@ -308,8 +309,11 @@ const configStore = useConfigStore();
 // joining a new region show up here without a redeploy.
 const regionGroups = computed(() => groupRegions(regionLabels.value));
 
+// Today as the page shows it, moving at midnight (UI-29): what the "Off today first" sort
+// ranks by. The period does not follow it: it is the one opened, around the day it was opened.
+const todayIso = useToday();
 // The period around today on every visit, whatever was shown last (docs/decisions/0039).
-const period = ref<Period>(periodAround(today()));
+const period = ref<Period>(periodAround(todayIso.value));
 // Only when it is another: a new object for the same days would reload them for nothing.
 // The grid is told first where its view goes, so it renders the new period once, already
 // there (docs/decisions/0040); for the same period only the view moves.
@@ -324,7 +328,7 @@ function setPeriod(next: Period, place: PeriodPlace = "keep") {
 }
 // The year of the day at the center of the grid's view, which the grid reports as it
 // scrolls: the year of a month Find date is given without one (UI-25).
-const viewYear = ref(Number(today().slice(0, 4)));
+const viewYear = ref(Number(todayIso.value.slice(0, 4)));
 // shallowRef: both are only ever replaced wholesale, never mutated in place, and a deep ref
 // would wrap a period of absence objects in reactive proxies - memory spent on tracking
 // nothing, plus proxy overhead in every computed that iterates them.
@@ -418,7 +422,7 @@ function primaryRank(): (person: PersonDto) => number {
   }
 
   if (sortMode.value === "absentToday") {
-    const iso = today();
+    const iso = todayIso.value;
     const absent = new Set(
       absences.value.filter((a) => a.startDate <= iso && a.endDate >= iso).map((a) => a.personId),
     );

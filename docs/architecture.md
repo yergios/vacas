@@ -172,7 +172,8 @@ src/Web/src/
 ├── router/         routes; the guard signs in, and checks permissions only where a route asks
 ├── api/            one module per API area; apiFetch attaches the bearer token
 ├── stores/         Pinia stores for config, people, the signed-in person
-├── composables/    small shared behaviours (floating panels, stale-response guards)
+├── composables/    small shared behaviours (floating panels, stale-response guards, today
+│                   moving at midnight)
 ├── layouts/        the signed-in shell and the admin shell with its sidebar
 ├── types/          DTO and config types shared across the app
 ├── styles/         theme.css, the fixed palette, typeface and radii, with its contrast
@@ -203,7 +204,9 @@ The grid shows a period rather than a calendar year: from three months before to
 to the end of the twelfth after it, opened on every visit, moved a quarter by the buttons at
 its ends and around the first day of a day, a month or a year by Find date (`lib/period.ts`,
 `lib/findDate.ts`, [0039](decisions/0039-a-period-around-today.md),
-[0042](decisions/0042-find-date-and-the-year-in-the-grid.md)). `HomeView` keeps what it knows per quarter
+[0042](decisions/0042-find-date-and-the-year-in-the-grid.md)). Today moves to the next day at
+local midnight while the page is open, and the period stays the one opened
+(`composables/useToday.ts`, UI-29). `HomeView` keeps what it knows per quarter
 (`lib/quarterData.ts`, which merges the quarters into the lists the grid draws and patches
 them on a save or delete), paints the quarters it has, and reads the ones the network has
 not confirmed since the page loaded in the fewest ranges of at most `ReadRange.MaxDays`

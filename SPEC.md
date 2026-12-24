@@ -484,6 +484,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   fixed width, with "Team" under it level with the day header. The year must be no part of
   the corner's column header, which stays named "Team"
   ([0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
+- **UI-29** While the calendar page stays open, what it shows of today must follow the day:
+  today's outline and its day header in the grid, and the "Off today first" sort, must move to
+  the new day at local midnight, or as soon as the page is shown again if it was hidden then.
+  The period shown must stay as it was (UI-22). A dialog reads today as it opens. `[test]`
 
 ## OBS: Telemetry
 

@@ -85,6 +85,7 @@
 
 ### Fixed
 
+- With the calendar left open across midnight, today's outline and **Off today first** move to the new day, at midnight or when you come back to the page. They stayed on the day the page was opened. The period shown stays as it was.
 - **Find today** from another year, or a year picked under **Filter**, no longer scrolls the calendar back to the top of the team.
 - Form labels sit level with their fields. They sat at the top of each row.
 - A required field's asterisk sits just beside its field, and the labels' words line up whether or not they are required. The asterisk used to sit a full column gap from its field.

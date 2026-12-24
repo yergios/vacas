@@ -3273,6 +3273,96 @@ function weekdayFrom(date, step) {
   return d;
 }
 
+/** A script for the next document that moves its clock to `start` (ms since the epoch), from
+ * where it runs on as the real one does, before the app's own scripts run. Date alone: the
+ * timers still count real time, as they do on a page left open across midnight.
+ * `__e2eClock(ms)` moves it again, as time passing while a page is hidden would. */
+function shiftedClock(start) {
+  return `(() => {
+    const Real = Date;
+    let offset = ${start} - Real.now();
+    function Shifted(...args) {
+      if (!new.target) return new Real(Real.now() + offset).toString();
+      return args.length === 0 ? new Real(Real.now() + offset) : new Real(...args);
+    }
+    Shifted.prototype = Real.prototype;
+    Shifted.now = () => Real.now() + offset;
+    Shifted.parse = Real.parse;
+    Shifted.UTC = Real.UTC;
+    globalThis.Date = Shifted;
+    globalThis.__e2eClock = (ms) => { offset = ms - Real.now(); };
+  })();`;
+}
+
+// What the page shows of today follows the day while it stays open: at midnight, by a timer,
+// and when the page is shown again, since a hidden tab's timers are throttled and a sleeping
+// laptop's stop. The period is the one opened, around the day it was opened on (UI-22).
+test(
+  "[UI-29] with the page open across midnight, today's outline and Off today first move to the new day, at midnight and when the page is shown again, and the period stays",
+  flow(async () => {
+    // A Tuesday, so the day after it and the one after that are weekdays, which an absence
+    // can be on (ABS-13).
+    const day = new Date();
+    while (day.getDay() !== 2) day.setDate(day.getDate() + 1);
+    const at = (offset, hours, minutes = 0, seconds = 0) =>
+      new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset, hours, minutes, seconds).getTime();
+    const iso = (offset) => isoOf(new Date(at(offset, 12)));
+    const { start } = periodAroundDay(iso(0));
+    const outlined = (offset) => `(() => {
+      const g = document.querySelector("[role=grid]");
+      const h = g.querySelector('[role=columnheader][aria-colindex="${colIn(iso(offset), start)}"]');
+      const halves = [...g.querySelectorAll(".border-today")].filter((e) => !e.closest(".calendar-names"));
+      return !!h && halves.length === 2 && h.firstElementChild.classList.contains("text-today") &&
+        halves.every((e) => Math.abs(e.getBoundingClientRect().left - h.getBoundingClientRect().left) < 1);
+    })()`;
+    const mineFirst = `[...[...document.querySelectorAll(".calendar-name")]
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0].children]
+      .some((e) => e.textContent.trim() === "You")`;
+    const showAgain = (ms) => page.evaluate(`__e2eClock(${ms}); document.dispatchEvent(new Event("visibilitychange"))`);
+
+    // Two people who sort before your row by name, and an absence of yours on the day after:
+    // Off today first puts your row first on that day alone.
+    const created = await addFillers(2, "midnight");
+    const absence = await addOwnAbsence({ startDate: iso(1), endDate: iso(1), type: "Other" });
+    const sortKey = JSON.stringify(`${STORAGE_PREFIX}teamSortMode`);
+    const sortBefore = await page.evaluate(`localStorage.getItem(${sortKey})`);
+    const { identifier } = await page.send("Page.addScriptToEvaluateOnNewDocument", { source: shiftedClock(at(0, 12)) });
+    try {
+      await page.evaluate(`localStorage.setItem(${sortKey}, '"absentToday"')`);
+      await openCalendar();
+      await page.waitFor(`document.querySelectorAll(".calendar-name").length >= 3 && ${outlined(0)}`, {
+        what: `today's outline on ${iso(0)}`,
+      });
+      assert.equal(await page.evaluate(mineFirst), false, `your row first on ${iso(0)}`);
+      const opened = await page.evaluate(gridAt);
+
+      // Shown again two seconds before midnight, still the same day; then midnight passes
+      // with the page open.
+      await showAgain(at(0, 23, 59, 58));
+      await page.frames(2);
+      assert.ok(await page.evaluate(outlined(0)), `today's outline moved from ${iso(0)} before midnight`);
+      await page.waitFor(outlined(1), { what: `today's outline on ${iso(1)} after midnight` });
+      await page.waitFor(mineFirst, { what: `your row first on ${iso(1)}, the day you are off` });
+      assert.deepEqual(await page.evaluate(gridAt), opened, "the grid's period or place after midnight");
+
+      // A day later, the page shown again before the timer of the next midnight is due.
+      await showAgain(at(2, 12));
+      await page.waitFor(outlined(2), { what: `today's outline on ${iso(2)} once the page is shown again` });
+      await page.waitFor(`!(${mineFirst})`, { what: `your row back in its place by name on ${iso(2)}` });
+      assert.deepEqual(await page.evaluate(gridAt), opened, "the grid's period or place once the page is shown again");
+    } finally {
+      await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      await page.evaluate(sortBefore === null
+        ? `localStorage.removeItem(${sortKey})`
+        : `localStorage.setItem(${sortKey}, ${JSON.stringify(sortBefore)})`);
+      // Back to the real clock for the flows after this one.
+      await page.navigate(APP_URL.href);
+      await api(APP_URL, `api/absences/${absence}`, { method: "DELETE" });
+      for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
 // An absence is clamped to the period, not to a year: across 31 December it is one run, and
 // where the period's edge cuts it, it fades toward that edge (docs/decisions/0039).
 test(

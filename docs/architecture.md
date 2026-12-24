@@ -173,7 +173,7 @@ src/Web/src/
 ├── api/            one module per API area; apiFetch attaches the bearer token
 ├── stores/         Pinia stores for config, people, the signed-in person
 ├── composables/    small shared behaviours (floating panels, stale-response guards, today
-│                   moving at midnight)
+│                   moving at midnight, the grid's days and its cache of each row's runs)
 ├── layouts/        the signed-in shell and the admin shell with its sidebar
 ├── types/          DTO and config types shared across the app
 ├── styles/         theme.css, the fixed palette, typeface and radii, with its contrast
@@ -218,7 +218,8 @@ The arrows' pages, holds and middle-button drags, which scroll by script, make i
 before or between their frames, a page's target and a drag's start moving with the days
 ([0047](decisions/0047-after-the-review-of-change-spec-0020.md)). Today moves to the next
 day at local midnight while the page is open, and the period stays the one opened
-(`composables/useToday.ts`, UI-29). `HomeView` keeps what it knows per quarter
+(`composables/useToday.ts`, UI-29): today is found among the period's days, so a new day
+rebuilds no day and clears no row's cached runs (`composables/usePeriodDays.ts`). `HomeView` keeps what it knows per quarter
 (`lib/quarterData.ts`, which merges the quarters into the lists the grid draws and patches
 them on a save or delete), paints the quarters it has, and reads the ones the network has
 not confirmed since the page loaded in the fewest ranges of at most `ReadRange.MaxDays`

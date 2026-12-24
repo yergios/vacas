@@ -138,7 +138,65 @@ otherwise they wait for the scroll to rest (0045).
 
 ## Measured
 
-To be filled in by step 2.
+Measured on 2026-12-24 on a scratch branch, not kept: the production build at 1000 people
+(the harness's synthetic payloads), chrome-headless-shell 152.0.7977.75 (the release CI
+pins), a 1920 by 1080 window, Ryzen 7 5800X. A hook on the page added a quarter on the left
+through the edge step's "keep", so the period's two watchers moved the scroll position by
+the quarter's 92 days (2,576 px) in the same frame, exactly as a growth on the left would.
+Each case started from the middle of a 16-month period, with a control run without the
+growth; "travel" is how far the days moved under the view, the growth's 2,576 px taken out.
+
+| Scroll in flight when the quarter is added | Control | With the growth | Cut |
+| --- | ---: | ---: | --- |
+| `scrollBy` smooth, 3,000 px right, growth at 120 ms | 3,000 px | 163 px, still from the growth's frame | yes |
+| `scrollBy` smooth, 3,000 px left | 3,000 px | 163 px, still from the growth's frame | yes |
+| `Input.synthesizeScrollGesture`, mouse source, 3,000 px at 3,000 px/s, either way, growth at 150 ms | 3,000 px | 3,000 px, 45 frames on after the growth | no |
+| `Input.synthesizeScrollGesture`, touch source | did not scroll at all | | not measurable |
+| 60 `mouseWheel` events, one a frame, 120 px decaying by 5% each (a fling's rate), either way, growth at the 10th | 2,292 px | 2,292 px, 50 frames on | no |
+| A touch swipe of 600 px released, its fling running about 600 px more, either way, growth 60 ms into the fling | 1,197 and 1,223 px | 1,201 and 1,223 px, 38 frames on | no |
+
+- **CSS scroll anchoring does not do it.** With `overflow-anchor: auto` (the grid's
+  computed value) and no scroll position written, a quarter added on the left at rest left
+  `scrollLeft` at 6,035, where keeping the view would need 8,611: the days in view jumped a
+  quarter later. Chrome anchors no horizontal prepend here, so the position must be written.
+- **What this cannot show.** Every user scroll Chrome could be made to synthesize was left
+  alone: wheel events, a smooth wheel gesture, and a touch fling run by the browser's own
+  fling controller. But a real trackpad's momentum is not among them: the protocol has no
+  touchpad source for a gesture, and its wheel events carry no phase, so neither macOS's
+  momentum wheel events nor a Linux touchpad's fling were made. And only Chrome was
+  measured. A gesture that the headless runs cannot make is not shown to survive.
+- **What it does show.** A smooth scroll started by script, as an arrow's page is, is cut
+  dead by the growth's write.
+
+**The left side waits for the scroll to rest.** The measurement cannot show that a real
+trackpad's fling survives the write, so the safe mode the owner chose applies (0045): adding
+on the left, and dropping on the left when shifting right, wait for `scrollend` (or a frame
+with no scroll where that event is missing), and meanwhile the period may run a quarter over
+36 months. The arrows and a hold make their own change before the scroll they start, or
+between the frames they scroll, so they never wait and never cut their own page.
+
+The cost of a growth, three runs, the window from the growth to 30 frames after it, the
+quarter's absences drawn in it:
+
+| Growth | Longest block | Busy | DOM after |
+| --- | ---: | ---: | ---: |
+| Right, 16 to 19 months | 22.4 to 31.7 ms | 60 to 72 ms | 3,317 |
+| Left, 19 to 22 months | 44.0 to 51.2 ms | 108 to 126 ms | 3,712 |
+| Right, to 25, 31 and 37 months | 27 to 36 ms | 67 to 93 ms | 4,076 to 5,575 |
+| Left, to 28, 34 and 40 months | 50 to 72 ms | 100 to 155 ms | 4,436 to 5,949 |
+
+A growth on the left costs about twice one on the right: every day of the period moves, and
+so does every absence run in the rows in view.
+
+**The lead is two months.** A growth on the right is drawn within its longest block, under
+40 ms, two or three frames. The fling above moved about 60 px a frame at its fastest; at
+10,000 px/s, three times that, 40 ms is about 400 px, 14 days, against a lead of two months,
+about 1,700 px. The added quarter's absences come with its read, after the days.
+
+**D is needed.** The DOM at five positions across the period, rows scrolled down with it:
+2,622 to 3,378 nodes at 16 months, but 5,199 to 6,462 at 36 months and 5,552 to 6,866 at 39,
+over the 5,000 budget everywhere. The runs of the rows in view are drawn for the whole
+period, so the absence runs are windowed by month as the days are.
 
 ## Open questions
 

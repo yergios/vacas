@@ -1,6 +1,6 @@
 # 0020. The period follows the scroll, and the arrows only scroll
 
-- Status: Pending
+- Status: Done
 - Date: 2026-12-24
 - Requirements added or changed: UI-1 (the DOM held at the cap), UI-2 (where a fade can be
   seen), UI-21 (a change of period by growth keeps the vertical position), UI-22 (the period

@@ -191,26 +191,36 @@ src/Web/src/
 Two designs carry most of the frontend's performance:
 
 - **The calendar is a windowed grid.** Only the rows in view are rendered, and only the day
-  headers, month labels and day columns of the months in view and one either side, with one
-  element per absence segment over the whole period. Pointer events resolve by arithmetic
-  over fixed geometry, so the DOM stays around 3,000 nodes whatever the team size or the
-  number of days shown ([0010](decisions/0010-windowed-calendar-grid.md),
-  [0039](decisions/0039-a-period-around-today.md)).
+  headers, month labels, day columns and absence segments of the months in view and one
+  either side. Pointer events resolve by arithmetic over fixed geometry, so the DOM stays
+  under 2,000 nodes at 1000 people whatever the team size or the number of days shown, three
+  years included ([0010](decisions/0010-windowed-calendar-grid.md),
+  [0039](decisions/0039-a-period-around-today.md),
+  [0045](decisions/0045-the-period-follows-the-scroll.md)).
 - **Data paints from cache, then revalidates.** `localStorage` entries per calendar quarter
   render immediately; a background refetch is reconciled into the existing objects, so an
   unchanged response re-renders nothing ([0011](decisions/0011-client-side-stale-while-revalidate.md)).
 
 The grid shows a period rather than a calendar year: from three months before today's month
-to the end of the twelfth after it, opened on every visit, moved a quarter by the buttons at
-its ends and around the first day of a day, a month or a year by Find date (`lib/period.ts`,
+to the end of the twelfth after it, opened on every visit, and around the first day of a day,
+a month or a year by Find date when the period shown does not hold it (`lib/period.ts`,
 `lib/findDate.ts`, [0039](decisions/0039-a-period-around-today.md),
-[0042](decisions/0042-find-date-and-the-year-in-the-grid.md)). Today moves to the next day at
-local midnight while the page is open, and the period stays the one opened
+[0042](decisions/0042-find-date-and-the-year-in-the-grid.md)). The period then follows the
+scroll: as the view comes within two months of an end, `CalendarGrid` asks for the period
+`periodForView` gives, a quarter more that way, up to 36 months and then shifting
+([0045](decisions/0045-the-period-follows-the-scroll.md)). A change at the end moves nothing on
+screen and is made at once; one at the start moves the scroll position by its width in the
+same frame, which stops a gesture in flight, so it waits for `scrollend`, except in the
+arrows' pages and holds, which make it themselves before or between their frames. Today moves
+to the next day at local midnight while the page is open, and the period stays the one opened
 (`composables/useToday.ts`, UI-29). `HomeView` keeps what it knows per quarter
 (`lib/quarterData.ts`, which merges the quarters into the lists the grid draws and patches
 them on a save or delete), paints the quarters it has, and reads the ones the network has
 not confirmed since the page loaded in the fewest ranges of at most `ReadRange.MaxDays`
-days, so a quarter's step reads one quarter. The API is unchanged.
+days, so a growth reads one quarter, and a quarter already being read is not read again. It
+keeps the quarters a growth or a shift dropped, so coming back to them reads nothing, and
+forgets them when the period starts again or a save patches only the period's. The API is
+unchanged.
 
 `tools/perf/harness.mjs` measures both against a running build; its README holds the
 baseline, and CI holds every build to it (see [Checks](#checks)).

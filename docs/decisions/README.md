@@ -43,11 +43,12 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [36](0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md) | "Go to today" keeps your place, and "Find me" pulses your row | 2026-12-17 | Accepted, amended by 41 |
 | [37](0037-no-absence-starts-or-ends-on-a-weekend.md) | No absence starts or ends on a weekend | 2026-12-17 | Accepted |
 | [38](0038-indigo-and-teal-calendar-palette.md) | Indigo and teal for the calendar's colors | 2026-12-19 | Accepted |
-| [39](0039-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | 2026-12-20 | Accepted, amended by 41 and 42 |
+| [39](0039-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | 2026-12-20 | Accepted, amended by 41, 42 and 45 |
 | [40](0040-after-the-review-of-change-spec-0017.md) | The fade, the cache's ceiling and the tests, after the review of change spec 0017 | 2026-12-21 | Accepted |
-| [41](0041-arrows-year-control-find-today.md) | The grid's arrows, the year control in the toolbar, and "Find today" | 2026-12-23 | Accepted, amended by 42 and 43 |
+| [41](0041-arrows-year-control-find-today.md) | The grid's arrows, the year control in the toolbar, and "Find today" | 2026-12-23 | Accepted, amended by 42, 43 and 45 |
 | [42](0042-find-date-and-the-year-in-the-grid.md) | "Find date", the year in the grid's corner, and each month's year on hover | 2026-12-23 | Accepted, amended by 44 |
-| [43](0043-after-the-review-of-change-spec-0018.md) | A pulse only on a press, a click after a hold, and smoothness tested, after the review of change spec 0018 | 2026-12-23 | Accepted |
+| [43](0043-after-the-review-of-change-spec-0018.md) | A pulse only on a press, a click after a hold, and smoothness tested, after the review of change spec 0018 | 2026-12-23 | Accepted, amended by 45 |
 | [44](0044-after-the-review-of-change-spec-0019.md) | English names, no word for today, the refusal heard, and no Shift, after the review of change spec 0019 | 2026-12-24 | Accepted |
+| [45](0045-the-period-follows-the-scroll.md) | The period follows the scroll: it grows to three years, then shifts, and the arrows only scroll | 2026-12-24 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

@@ -4,7 +4,8 @@
   amended by [0042](0042-find-date-and-the-year-in-the-grid.md): the year control is not
   moved to the toolbar but replaced by "Find date" under the grid; and by
   [0043](0043-after-the-review-of-change-spec-0018.md): a click after a hold is no double
-  click, and the smooth scrolls are tested
+  click, and the smooth scrolls are tested; and by
+  [0045](0045-the-period-follows-the-scroll.md): no edge step and no double click
 - Date: 2026-12-23
 - Amends: [0039](0039-a-period-around-today.md) (an edge step scrolls on, and the year
   control is in the toolbar), [0036](0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md)

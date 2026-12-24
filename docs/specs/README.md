@@ -32,3 +32,4 @@ verified. It is written before the code and is what a build session works from.
 | [0017](0017-a-period-around-today.md) | The calendar shows a period around today, not a calendar year | Done |
 | [0018](0018-arrows-year-control-find-today.md) | The grid's arrows, the year control in the toolbar, and "Find today" | Done |
 | [0019](0019-find-date-and-the-year-in-the-grid.md) | "Find date", the year in the grid's corner, and each month's year on hover | Done |
+| [0020](0020-the-period-follows-the-scroll.md) | The period follows the scroll, and the arrows only scroll | Pending |

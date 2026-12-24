@@ -1,6 +1,8 @@
 # 43. A pulse only on a press, a click after a hold, and smoothness tested, after the review of change spec 0018
 
-- Status: Accepted (implementation in the fixes to [change spec 0018](../specs/0018-arrows-year-control-find-today.md))
+- Status: Accepted (implementation in the fixes to [change spec 0018](../specs/0018-arrows-year-control-find-today.md)),
+  amended by [0045](0045-the-period-follows-the-scroll.md): no double click, so no click after
+  a hold to tell from one
 - Date: 2026-12-23
 - Amends: [0041](0041-arrows-year-control-find-today.md) (a click after a hold is no double
   click; the smooth scrolls are tested)

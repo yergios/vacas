@@ -3,7 +3,9 @@
 - Status: Accepted (implementation in [change spec 0017](../specs/0017-a-period-around-today.md)),
   amended by [0041](0041-arrows-year-control-find-today.md): an edge step scrolls on, and the
   year control is in the toolbar; and by [0042](0042-find-date-and-the-year-in-the-grid.md):
-  "Find date" replaces the year control, and a find shows the period around what it finds
+  "Find date" replaces the year control, and a find shows the period around what it finds;
+  and by [0045](0045-the-period-follows-the-scroll.md): the period follows the scroll,
+  growing to three years and then shifting
 - Date: 2026-12-20
 - Extends: [0010](0010-windowed-calendar-grid.md) (days are windowed as well as rows)
 

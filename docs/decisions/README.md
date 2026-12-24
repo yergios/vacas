@@ -49,7 +49,8 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [42](0042-find-date-and-the-year-in-the-grid.md) | "Find date", the year in the grid's corner, and each month's year on hover | 2026-12-23 | Accepted, amended by 44 |
 | [43](0043-after-the-review-of-change-spec-0018.md) | A pulse only on a press, a click after a hold, and smoothness tested, after the review of change spec 0018 | 2026-12-23 | Accepted, amended by 45 |
 | [44](0044-after-the-review-of-change-spec-0019.md) | English names, no word for today, the refusal heard, and no Shift, after the review of change spec 0019 | 2026-12-24 | Accepted |
-| [45](0045-the-period-follows-the-scroll.md) | The period follows the scroll: it grows to three years, then shifts, and the arrows only scroll | 2026-12-24 | Accepted |
+| [45](0045-the-period-follows-the-scroll.md) | The period follows the scroll: it grows to three years, then shifts, and the arrows only scroll | 2026-12-24 | Accepted, amended by 47 |
 | [46](0046-a-faster-check.md) | A faster check: the performance step skipped when what it measures has not changed | 2026-12-24 | Accepted |
+| [47](0047-after-the-review-of-change-spec-0020.md) | A pan like a hold, a year of quarters kept, a failed read retried and the growths budgeted, after the review of change spec 0020 | 2026-12-24 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

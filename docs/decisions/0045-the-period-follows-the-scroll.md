@@ -1,6 +1,6 @@
 # 45. The period follows the scroll: it grows to three years, then shifts, and the arrows only scroll
 
-- Status: Accepted (implementation in [change spec 0020](../specs/0020-the-period-follows-the-scroll.md))
+- Status: Accepted (implementation in [change spec 0020](../specs/0020-the-period-follows-the-scroll.md)), amended by [0047](0047-after-the-review-of-change-spec-0020.md)
 - Date: 2026-12-24
 - Amends: [0039](0039-a-period-around-today.md) (stage two: the period moves on its own as
   the view nears an end, and grows before it shifts), [0041](0041-arrows-year-control-find-today.md)

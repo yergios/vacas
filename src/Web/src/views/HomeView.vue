@@ -101,6 +101,25 @@
             <!-- The list itself, not RegionFilterSelect: its own dropdown inside this panel
                  would be a floating panel opening out of a floating panel. -->
             <RegionCheckboxList v-model="regionFilter" :groups="regionGroups" />
+            <!-- One tag at a time, picked as Sort's options are, under the regions, which are
+                 picked several at a time (docs/decisions/0050). Shown once some tag exists. -->
+            <div v-if="tags.length > 0" class="border-t border-border mt-1" data-perf="tag-section">
+              <p class="px-3 pt-2 pb-1 text-xs font-semibold text-secondary">Tag</p>
+              <button
+                v-for="option in tagOptions"
+                :key="option.id ?? 'everyone'"
+                type="button"
+                data-perf="tag-option"
+                class="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left text-ink hover:bg-surface"
+                :class="activeTagId === option.id ? 'font-semibold' : undefined"
+                @click="selectTag(option.id)"
+              >
+                <span class="w-3 shrink-0 text-ink">{{
+                  activeTagId === option.id ? "✓" : ""
+                }}</span>
+                <span class="truncate">{{ option.name }}</span>
+              </button>
+            </div>
           </PopoverButton>
         </div>
 
@@ -157,6 +176,7 @@
       :period="period"
       :loading="loading"
       :reorderable="searchScores === null"
+      :tag-name="activeTag?.name ?? null"
       @add-absence="openAddAbsence"
       @edit-absence="openEditAbsence"
       @edit-holiday="openEditHoliday"
@@ -236,7 +256,12 @@
       @saved="handleHolidaySaved"
       @deleted="handleHolidayDeleted"
     />
-    <WhosOffTodayModal v-if="showWhosOffModal" @close="showWhosOffModal = false" />
+    <WhosOffTodayModal
+      v-if="showWhosOffModal"
+      :people="peopleInFilters"
+      :filter="filterSummary"
+      @close="showWhosOffModal = false"
+    />
   </div>
 </template>
 
@@ -304,7 +329,7 @@ const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: "custom", label: "Custom order" },
 ];
 
-const { people, regionLabels } = storeToRefs(usePeopleStore());
+const { people, regionLabels, tags } = storeToRefs(usePeopleStore());
 const personStore = usePersonStore();
 const configStore = useConfigStore();
 
@@ -371,6 +396,10 @@ const sortMode = ref<SortMode>(readCache<SortMode>("teamSortMode") ?? DEFAULT_SO
 const cachedRegionFilter = readCache<string[]>("teamRegionFilter");
 const regionFilter = ref<string[]>(Array.isArray(cachedRegionFilter) ? cachedRegionFilter : []);
 const customOrder = ref<number[]>(readCache<number[]>("teamCustomOrder") ?? []);
+// The chosen tag's id, not its name, so a rename keeps it (UI-31). An id no tag has any
+// more, or a value of another shape, is no tag: Everyone.
+const cachedTagFilter = readCache<number>("teamTagFilter");
+const tagFilter = ref<number | null>(Number.isInteger(cachedTagFilter) ? cachedTagFilter : null);
 // Not cached across reloads, unlike the sort mode and region filter: a half-typed name is
 // about what you're doing right now, not how you like the grid set up. Read directly by
 // the grid's filtering: CalendarGrid only renders the rows in view, so a keystroke's
@@ -379,6 +408,7 @@ const searchQuery = ref("");
 
 watch(sortMode, (mode) => writeCache("teamSortMode", mode));
 watch(regionFilter, (regions) => writeCache("teamRegionFilter", regions));
+watch(tagFilter, (tag) => writeCache("teamTagFilter", tag));
 
 function openAddAbsence(date: string | null = null) {
   dayAbsences.value = [];
@@ -467,6 +497,33 @@ function primaryRank(): (person: PersonDto) => number {
 // Normalized once per roster rather than once per keystroke: the names don't change while
 // someone is typing, and stripping diacritics off every name on every character would be
 // the most expensive thing the search does.
+// The tag chosen, while somebody carries it: a tag nobody carries is gone (TAG-3), and the
+// filter with it, without a write, so its id simply matches no tag from then on.
+const activeTag = computed(() => tags.value.find((tag) => tag.id === tagFilter.value) ?? null);
+const activeTagId = computed(() => activeTag.value?.id ?? null);
+
+const tagOptions = computed(() => [
+  { id: null, name: "Everyone" },
+  ...tags.value.map((tag) => ({ id: tag.id, name: tag.name })),
+]);
+
+// Who carries the chosen tag, built once per change of tag or people, so a row's test is
+// a lookup rather than a scan of its tags.
+const tagMembers = computed<Set<number> | null>(() => {
+  const tag = activeTagId.value;
+  if (tag === null) return null;
+  return new Set(people.value.filter((p) => p.tagIds.includes(tag)).map((p) => p.id));
+});
+
+// The people the region and tag filters leave, the search box aside: what Off today answers
+// for (UI-5), and what the search then narrows for the grid.
+const peopleInFilters = computed(() => {
+  const members = tagMembers.value;
+  return people.value.filter(
+    (p) => matchesRegionFilter(p.homeCity) && (members === null || members.has(p.id)),
+  );
+});
+
 const searchKeys = computed(
   () => new Map(people.value.map((p) => [p.id, normalizeForSearch(p.displayName ?? p.username)])),
 );
@@ -490,9 +547,8 @@ const searchScores = computed<Map<number, number> | null>(() => {
 // invalidate it. See visibleOrder below for the cheap part that does change with sort mode.
 const filteredPeople = computed(() => {
   const scores = searchScores.value;
-  return people.value.filter(
-    (p) => matchesRegionFilter(p.homeCity) && (scores === null || scores.has(p.id)),
-  );
+  if (scores === null) return peopleInFilters.value;
+  return peopleInFilters.value.filter((p) => scores.has(p.id));
 });
 
 // Why the grid is empty, or null when it isn't (or when there's no team loaded yet to be
@@ -576,18 +632,33 @@ function selectSort(mode: SortMode) {
   sortPopover.value?.close();
 }
 
+// One tag at a time, so choosing one is a one-off choice too, as a sort is.
+function selectTag(id: number | null) {
+  tagFilter.value = id;
+  regionPopover.value?.close();
+}
+
 // What the two toolbar buttons say. Their controls are out of sight while the panels are
-// closed, so the button itself names the sort in force, and how many regions the filter
-// holds. The year is no filter, and not named here (docs/decisions/0039).
+// closed, so the button itself names the sort in force, and the tag and how many regions
+// the filter holds. The year is no filter, and not named here (docs/decisions/0039).
 const sortLabel = computed(
   () => SORT_OPTIONS.find((option) => option.value === sortMode.value)?.label ?? "",
 );
 
-const filterLabel = computed(() => {
+// The tag before the regions, as "Backend · 2 regions", or null with neither set. Off today
+// says it too, so a narrowed list is not read as the whole team.
+const filterSummary = computed<string | null>(() => {
   const regions = regionFilter.value.length;
-  if (regions === 0) return "Filter";
-  return `Filter: ${regions === 1 ? "1 region" : `${regions} regions`}`;
+  const parts = [
+    activeTag.value?.name,
+    regions === 0 ? undefined : regions === 1 ? "1 region" : `${regions} regions`,
+  ].filter((part) => part !== undefined);
+  return parts.length === 0 ? null : parts.join(" · ");
 });
+
+const filterLabel = computed(() =>
+  filterSummary.value === null ? "Filter" : `Filter: ${filterSummary.value}`,
+);
 
 // The toolbar's own width query, the same as its style block's below: there search, Sort and
 // Filter shrink to their icons, so their tooltips have to say what the labels no longer do.
@@ -626,10 +697,14 @@ function findDate(found: FoundDate) {
 // Whatever hides your row is undone first, the search and the region filter, since a
 // button that only works once you've found and cleared them yourself isn't much of a
 // shortcut. The sort and the period stay: they decide where the row is, not whether it's
-// there (docs/decisions/0034).
+// there (docs/decisions/0034). A tag you carry stays too, since it does not hide you; one you
+// do not is cleared (docs/decisions/0050).
 function findMe() {
   searchQuery.value = "";
   regionFilter.value = [];
+  const tag = activeTagId.value;
+  const mine = people.value.find((p) => p.id === personStore.person?.id);
+  if (tag !== null && !mine?.tagIds.includes(tag)) tagFilter.value = null;
   nextTick(() => calendarGridRef.value?.scrollToMine());
 }
 

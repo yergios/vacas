@@ -374,12 +374,13 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   no add: no tooltip saying so, no pointer, and a click must open nothing. The absence dialog
   must refuse a start, end or part of the day on a weekend before sending it, saying why
   ([0037](docs/decisions/0037-no-absence-starts-or-ends-on-a-weekend.md)). `[test]`
-- **UI-5** "Off today" must list everyone with an absence covering today or a bank holiday
-  of their own today, each person once, time-based absences first, and for whole-day
-  absences the first later working day they are back, skipping their own holidays and
-  absences that follow directly
-  ([0031](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md)).
-  `[test]`
+- **UI-5** "Off today" must list, of the people the region and tag filters leave (UI-31),
+  not the search box, everyone with an absence covering today or a bank holiday of their own
+  today, each person once, time-based absences first, and for whole-day absences the first
+  later working day they are back, skipping their own holidays and absences that follow
+  directly. While a filter is set, the panel must name it as the Filter button does
+  ([0031](docs/decisions/0031-one-toolbar-row-the-header-icon-and-a-shorter-footer.md),
+  [0050](docs/decisions/0050-tags-carried-by-people.md)). `[test]`
 - **UI-6** Every displayed time must be labelled with the time zone it is in. `[review]`
 - **UI-7** Repeat visits must paint from the browser cache before any request completes,
   then revalidate, re-rendering nothing when the data is unchanged
@@ -430,13 +431,15 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md),
   [0044](docs/decisions/0044-after-the-review-of-change-spec-0019.md)). `[test]`
 - **UI-17** "Find me", beside "Find today", must clear the calendar's search box and region
-  filter, keep the sort and the period, and scroll the grid so the member's own row is in view.
+  filter, and the tag filter only when the member does not carry the chosen tag, keep the
+  sort and the period, and scroll the grid so the member's own row is in view.
   It must then pulse the row twice, at most three times a second, and not under reduced
   motion. Only a press pulses it: a pulse cut short by the row going must not play again when
   the row is back. Without a profile it must be disabled, saying why
   ([0034](docs/decisions/0034-one-search-box-find-me-and-the-person-dialog.md),
   [0036](docs/decisions/0036-go-to-today-keeps-the-row-and-find-me-pulses-it.md),
-  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md)). `[test]`
+  [0043](docs/decisions/0043-after-the-review-of-change-spec-0018.md),
+  [0050](docs/decisions/0050-tags-carried-by-people.md)). `[test]`
 - **UI-18** Below a 1366 px window, the calendar's search box, Sort and Filter must shrink to
   their icons, keeping the toolbar on one row while it fits. Each must take its full width
   back while it has the focus or its panel is open, and the search box also while it holds
@@ -526,9 +529,12 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   [0045](docs/decisions/0045-the-period-follows-the-scroll.md)). `[test]`
 - **UI-28** The grid's corner, above the names, must show the year of the day at the center
   of the grid's day area in view, following the scroll, level with the month labels and in a
-  fixed width, with "Team" under it level with the day header. The year must be no part of
-  the corner's column header, which stays named "Team"
-  ([0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md)). `[test]`
+  fixed width, with the corner's column header under it level with the day header. That
+  header must say "Team" while no tag is chosen (UI-31) and the tag's name while one is, cut
+  short with the whole name in its tooltip when it does not fit the column. The year must be
+  no part of it
+  ([0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md),
+  [0050](docs/decisions/0050-tags-carried-by-people.md)). `[test]`
 - **UI-29** While the calendar page stays open, what it shows of today must follow the day:
   today's outline and its day header in the grid, and the "Off today first" sort, must move to
   the new day at local midnight, within a minute of the computer waking if it slept then, or as
@@ -551,6 +557,14 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   next comes to rest
   ([0045](docs/decisions/0045-the-period-follows-the-scroll.md),
   [0047](docs/decisions/0047-after-the-review-of-change-spec-0020.md)). `[test]`
+- **UI-31** The Filter popover must offer, under Region and only while some tag exists, a Tag
+  section: "Everyone", then every tag by name, one of them chosen, marked as Sort marks its
+  choice. Choosing one closes the popover. The grid then shows only the people carrying the
+  tag who also pass the region filter and the search box. The choice is saved in the browser
+  by the tag's id (UI-9), so a rename keeps it; a tag no longer there is "Everyone". The
+  Filter button names the tag before the region count, as "Filter: Backend · 2 regions",
+  cut short with the whole label in its tooltip when it does not fit
+  ([0050](docs/decisions/0050-tags-carried-by-people.md)). `[test]`
 - **UI-32** The profile form, at onboarding and on the profile page, and the person dialog
   must show every tag, each one ticked or not, and a field to add a tag by name: a name equal
   to an existing tag's (TAG-1) ticks that tag, any other adds a new one, ticked. A new tag

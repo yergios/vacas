@@ -29,6 +29,7 @@ import {
   assertEveryFlowPassed,
   closeBrowser,
   colIn,
+  createProfile,
   dayHeader,
   dayIndexOf,
   dayPlace,
@@ -479,6 +480,11 @@ test(
     });
     assert.equal(other.status, 201, "a colleague carrying E2E Ops");
     try {
+      // The app trusts a profile the browser kept from an earlier flow without asking
+      // (stores/person.ts), so the one deleted above has to go from there too.
+      await page.evaluate(`Object.keys(localStorage)
+        .filter((k) => k.startsWith(${JSON.stringify(`${STORAGE_PREFIX}person`)}))
+        .forEach((k) => localStorage.removeItem(k))`);
       await page.navigate(APP_URL.href);
       await page.click("header button", { text: "Set up profile" });
       await page.waitFor(modalOpen, { what: "the onboarding dialog" });
@@ -536,7 +542,13 @@ test(
       );
     } finally {
       await api(APP_URL, `api/admin/people/${other.body.id}`, { method: "DELETE" });
-      await api(APP_URL, "api/people/me", { method: "PUT", body: JSON.stringify({ displayName: "E2E Member", tags: [] }) });
+      // The flows after this one need the profile, so it is made again if this one failed
+      // before onboarding made it.
+      const reset = await api(APP_URL, "api/people/me", {
+        method: "PUT",
+        body: JSON.stringify({ displayName: "E2E Member", tags: [] }),
+      });
+      if (reset.status === 404) await createProfile();
     }
   }),
 );
@@ -3101,6 +3113,129 @@ test(
     } finally {
       if (holidayId) await api(APP_URL, `api/bank-holidays/${holidayId}`, { method: "DELETE" });
       await setOwnRegion(null);
+    }
+  }),
+);
+
+/** The names of the rows the grid shows, in order. Few enough people here to all be drawn. */
+const rowNames = `[...document.querySelectorAll(".calendar-name .truncate")].map((e) => e.textContent.trim())`;
+const filterButtonLabel = `document.querySelector('[data-perf="filter"] > button')?.textContent.trim()`;
+const cornerHeader = `document.querySelector("[role=grid] [role=columnheader]")?.textContent.trim()`;
+
+/** Chooses a tag, or "Everyone", in the Filter panel's Tag section. */
+async function chooseTag(name) {
+  await page.click('[data-perf="filter"] > button');
+  await page.waitFor(`document.querySelector('[data-perf="tag-section"]')`, { what: "the filter panel's Tag section" });
+  await page.click('[data-perf="tag-option"]', { text: name });
+  await page.waitFor(`!document.querySelector('[data-perf="tag-section"]')`, { what: "the filter panel to close" });
+}
+
+/** What Off today lists, by name, and what it says it is filtered to. */
+async function offTodayShows() {
+  await page.click("header button", { text: "Off today" });
+  await page.waitFor(modalOpen, { what: "the Off today dialog" });
+  const shown = await page.waitFor(
+    `(() => {
+      const dialog = document.querySelector("[aria-modal=true]");
+      if (dialog.textContent.includes("Loading")) return null;
+      return {
+        names: [...dialog.querySelectorAll("li .truncate:first-child")].map((e) => e.textContent.trim()),
+        filter: dialog.querySelector('[data-perf="off-today-filter"]')?.textContent.trim() ?? null,
+      };
+    })()`,
+    { what: "Off today's list" },
+  );
+  await press("Escape");
+  await page.waitFor(modalClosed, { what: "the Off today dialog to close" });
+  return shown;
+}
+
+test(
+  "[UI-31] [UI-5] [UI-17] [UI-28] a tag in the filter narrows the rows, is named on Filter and in the corner, survives a rename, and Off today and Find me follow it",
+  flow(async () => {
+    // The profile kept rather than made again: a new one would have a new id, and the browser
+    // trusts the profile it kept (stores/person.ts), for this flow and the ones after it.
+    const tagged = () => api(APP_URL, "api/people/me", { method: "PUT", body: JSON.stringify({ displayName: "E2E Member", tags: ["E2E Crew"] }) });
+    if ((await tagged()).status === 404) {
+      await createProfile();
+      await tagged();
+    }
+    const colleague = async (displayName, tags) => {
+      const { status, body } = await api(APP_URL, "api/admin/people", {
+        method: "POST",
+        body: JSON.stringify({ username: displayName.toLowerCase().replaceAll(" ", "-"), displayName, homeCity: "ES-MD", tags }),
+      });
+      assert.equal(status, 201, `creating ${displayName}`);
+      return body.id;
+    };
+    const created = [await colleague("E2E Tag Alice", ["E2E Crew"]), await colleague("E2E Tag Bob", ["E2E Other"])];
+    // Your own absence covering today: on a weekend, from the Friday before to the Monday
+    // after, since none starts or ends on one (ABS-13).
+    const day = new Date();
+    const weekend = [0, 6].includes(day.getDay());
+    const nearest = (weekday, step) => {
+      const d = new Date();
+      while (d.getDay() !== weekday) d.setDate(d.getDate() + step);
+      return isoOf(d);
+    };
+    const absence = await addOwnAbsence({
+      type: "Vacation",
+      startDate: weekend ? nearest(5, -1) : isoOf(day),
+      endDate: weekend ? nearest(1, 1) : isoOf(day),
+    });
+    const keys = ["teamTagFilter", "teamRegionFilter"].map((k) => `${STORAGE_PREFIX}${k}`);
+    try {
+      await openCalendar();
+      assert.equal(await page.evaluate(cornerHeader), "Team", "the corner with no tag chosen");
+
+      await chooseTag("E2E Crew");
+      await page.waitFor(`${filterButtonLabel} === "Filter: E2E Crew"`, { what: "the tag named on Filter" });
+      assert.deepEqual((await page.evaluate(rowNames)).sort(), ["E2E Member", "E2E Tag Alice"], "the rows of E2E Crew");
+      assert.equal(await page.evaluate(cornerHeader), "E2E Crew", "the corner names the tag");
+      const [corner] = await accessibility(`[document.querySelector("[role=grid] [role=columnheader]")]`);
+      assert.equal(corner.name, "E2E Crew", "the corner's column header's name");
+
+      // With a region too, each narrows the other; a reload keeps both.
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(keys[1])}, '["ES"]')`);
+      await page.navigate(APP_URL.href);
+      await page.waitFor(`${filterButtonLabel} === "Filter: E2E Crew · 1 region"`, { what: "the tag and the region on Filter" });
+      await page.waitFor(`${rowNames}.join() === "E2E Tag Alice"`, { what: "the rows of E2E Crew in ES" });
+
+      // Off today answers for the people shown, saying so: you are not in ES.
+      assert.deepEqual(await offTodayShows(), { names: [], filter: "Filtered to E2E Crew · 1 region" });
+
+      // Renamed, the tag is still the one chosen: the browser keeps its id.
+      const crew = (await api(APP_URL, "api/people")).body.tags.find((t) => t.name === "E2E Crew");
+      assert.equal((await api(APP_URL, `api/admin/tags/${crew.id}`, { method: "PUT", body: JSON.stringify({ name: "E2E Crew Renamed" }) })).status, 200);
+      await page.navigate(APP_URL.href);
+      await page.waitFor(`${filterButtonLabel} === "Filter: E2E Crew Renamed · 1 region"`, { what: "the renamed tag on Filter" });
+
+      // Find me clears the region, and keeps a tag you carry; Off today then lists you.
+      await page.click("main button", { text: "Find me" });
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your own row back" });
+      assert.equal(await page.evaluate(filterButtonLabel), "Filter: E2E Crew Renamed", "Find me keeps a tag you carry");
+      assert.deepEqual(await offTodayShows(), { names: ["E2E Member"], filter: "Filtered to E2E Crew Renamed" });
+
+      // Find me clears a tag you do not carry.
+      await chooseTag("E2E Other");
+      await page.waitFor(`${rowNames}.join() === "E2E Tag Bob"`, { what: "the rows of E2E Other" });
+      await page.click("main button", { text: "Find me" });
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your own row back" });
+      assert.equal(await page.evaluate(filterButtonLabel), "Filter", "Find me clears a tag you do not carry");
+      assert.deepEqual(await offTodayShows(), { names: ["E2E Member"], filter: null });
+
+      // Chosen, then carried by nobody: the browser's choice falls back to Everyone.
+      await chooseTag("E2E Other");
+      await api(APP_URL, `api/admin/people/${created.pop()}`, { method: "DELETE" });
+      await page.navigate(APP_URL.href);
+      await page.waitFor(`document.querySelector(".calendar-mine")`, { what: "your own row" });
+      assert.equal(await page.evaluate(filterButtonLabel), "Filter", "a tag nobody carries");
+      assert.equal(await page.evaluate(cornerHeader), "Team", "the corner once the tag is gone");
+    } finally {
+      await page.evaluate(`${JSON.stringify(keys)}.forEach((k) => localStorage.removeItem(k))`);
+      await api(APP_URL, `api/absences/${absence}`, { method: "DELETE" });
+      for (const id of created) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
+      await api(APP_URL, "api/people/me", { method: "PUT", body: JSON.stringify({ displayName: "E2E Member", tags: [] }) });
     }
   }),
 );

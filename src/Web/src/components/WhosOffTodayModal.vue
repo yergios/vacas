@@ -4,6 +4,9 @@
       {{ todayLabel
       }}<span v-if="configStore.config"> ({{ configStore.config.homeTimeZone }})</span>
     </p>
+    <p v-if="filter" class="text-xs text-secondary -mt-2 mb-3" data-perf="off-today-filter">
+      Filtered to {{ filter }}
+    </p>
 
     <p v-if="loading" class="text-sm text-secondary py-2">Loading…</p>
     <p v-else-if="error" class="text-sm text-error">{{ error }}</p>
@@ -26,7 +29,6 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from "pinia";
 import { computed, onMounted, ref } from "vue";
 
 import { getAbsences } from "@/api/absences";
@@ -35,9 +37,13 @@ import AppModal from "@/components/AppModal.vue";
 import { formatLongDate, today } from "@/lib/dates";
 import { type OffTodayEntry, horizonFrom, whosOffToday } from "@/lib/whosOffToday";
 import { useConfigStore } from "@/stores/config";
-import { usePeopleStore } from "@/stores/people";
 import { ABSENCE_FILL_CLASS, type AbsenceDto } from "@/types/absence";
 import type { BankHolidayDto } from "@/types/bankHoliday";
+import type { PersonDto } from "@/types/person";
+
+/** The people the calendar's region and tag filters leave, the search box aside, and what
+ * those filters are, as the Filter button names them, or null when neither is set (UI-5). */
+const props = defineProps<{ people: PersonDto[]; filter: string | null }>();
 
 defineEmits<{ close: [] }>();
 
@@ -51,10 +57,6 @@ onMounted(() => {
     console.error("ERROR => Failed to load app config:", error);
   });
 });
-
-// The whole team, regardless of the home page's own region filter: "who's off today" is a
-// global question, not scoped to whatever the grid currently happens to be narrowed to.
-const { people } = storeToRefs(usePeopleStore());
 
 // Fetched fresh rather than reused from HomeView's year-scoped `absences`/`holidays`: those
 // only actually cover today when the grid happens to be showing the current year, and this
@@ -95,6 +97,6 @@ function swatchClass(entry: OffTodayEntry) {
 }
 
 const entries = computed(() =>
-  whosOffToday(todayIso, people.value, absences.value, holidays.value),
+  whosOffToday(todayIso, props.people, absences.value, holidays.value),
 );
 </script>

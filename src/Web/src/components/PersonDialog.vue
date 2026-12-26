@@ -45,7 +45,7 @@
         class="field"
       />
       <RegionPicker v-model="form.homeCity" id-prefix="admin" />
-      <TagPicker v-model="tags" :initial-tag-ids="props.person?.tagIds ?? []" id-prefix="admin" />
+      <TagPicker v-model="tags" :initial-tag-ids="initialTagIds" id-prefix="admin" />
     </div>
 
     <template #footer>
@@ -109,7 +109,9 @@ const form = reactive({
   displayName: props.person?.displayName ?? "",
   homeCity: props.person?.homeCity ?? null,
 });
-// Null until TagPicker knows every name the person carries, as on the profile form.
+// Null until TagPicker knows every name the person carries, as on the profile form. The
+// initial ids are one list for the dialog's life: the picker reads them once.
+const initialTagIds = props.person?.tagIds ?? [];
 const tags = ref<string[] | null>(null);
 const error = ref<string | null>(null);
 const submitting = ref(false);

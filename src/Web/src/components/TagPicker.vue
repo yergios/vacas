@@ -102,9 +102,13 @@ const choices = computed(() => [
 const tickedCount = computed(() => choices.value.filter((c) => c.ticked).length);
 const full = computed(() => tickedCount.value >= TAGS_PER_PERSON);
 
+// Read from the ticked ids rather than the initial ones: a tag this form unticked and a save
+// then pruned is rightly unknown afterwards, and must not hold the model at null, or the next
+// save would send no tags. Nor does it read the prop at all, so a parent passing a new but
+// equal list on each render cannot make it emit again.
 const names = computed<string[] | null>(() => {
   const known = new Set(tags.value.map((tag) => tag.id));
-  if (props.initialTagIds.some((id) => !known.has(id))) return null;
+  if ([...tickedIds].some((id) => !known.has(id))) return null;
   return choices.value.filter((c) => c.ticked).map((c) => c.name);
 });
 

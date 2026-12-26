@@ -54,9 +54,10 @@
         >
           <!-- The corner, split into the header's two bands (docs/decisions/0042): the year in
                view level with the month labels, and "Team" level with the day header. The
-               year is outside the column header, so the column is still named "Team", and is
-               read with words of its own; its digits are a fixed width, so a change of year
-               while scrolling moves nothing. -->
+               year is outside the column header, so the column is still named "Team", or the
+               tag the rows are filtered to (docs/decisions/0050), and is read with words of
+               its own; its digits are a fixed width, so a change of year while scrolling
+               moves nothing. -->
           <div
             class="sticky left-0 z-30 h-full flex flex-col bg-sidebar border-b border-border shadow-[2px_0_0_0_var(--color-border)] text-xs font-semibold"
             style="width: var(--name-w)"
@@ -81,7 +82,11 @@
               role="columnheader"
               aria-colindex="1"
             >
-              Team
+              <!-- Cut short to the column, which can be narrow, with the whole name in its
+                   tooltip. -->
+              <span class="truncate px-2" :data-tooltip="tagName ?? undefined">{{
+                tagName ?? "Team"
+              }}</span>
               <!-- The grip for resizing the column. It lives in the corner because the corner
                    is sticky on both axes - always in view, whatever the scroll - so the column
                    can be resized from anywhere in the grid. Pointer-only, like the reorder
@@ -425,6 +430,9 @@ const props = defineProps<{
    * sort mode decides the order - a live search ranks by match score, so a drop would
    * write a custom order the grid then refuses to show. */
   reorderable: boolean;
+  /** The tag the rows are filtered to, which the corner names in place of "Team"
+   * (UI-28), or null for everyone. */
+  tagName: string | null;
 }>();
 
 const emit = defineEmits<{

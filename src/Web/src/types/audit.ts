@@ -22,6 +22,7 @@ export const AuditAction = {
   personUpdated: "person.updated",
   personDeleted: "person.deleted",
   peopleImported: "people.imported",
+  tagRenamed: "tag.renamed",
   absenceCreated: "absence.created",
   absenceUpdated: "absence.updated",
   absenceDeleted: "absence.deleted",

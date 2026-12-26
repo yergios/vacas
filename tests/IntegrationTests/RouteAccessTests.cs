@@ -71,6 +71,7 @@ public sealed partial class RouteAccessTests
         ["POST /api/admin/people/import"] = Permissions.PeopleManage,
         ["PUT /api/admin/people/{id:int}"] = Permissions.PeopleManage,
         ["DELETE /api/admin/people/{id:int}"] = Permissions.PeopleManage,
+        ["PUT /api/admin/tags/{id:int}"] = Permissions.PeopleManage,
         ["GET /api/admin/people/stats"] = Permissions.ReportsRead,
         ["POST /api/admin/bank-holidays/sync"] = Permissions.HolidaysSync,
         ["GET /api/admin/audit"] = Permissions.AuditRead,

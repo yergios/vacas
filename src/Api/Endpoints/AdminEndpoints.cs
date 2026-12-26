@@ -23,6 +23,9 @@ public static class AdminEndpoints
         group.MapPost("/people/import", ImportPeople).RequireAuthorization(Permissions.PeopleManage);
         group.MapPut("/people/{id:int}", UpdatePerson).RequireAuthorization(Permissions.PeopleManage);
         group.MapDelete("/people/{id:int}", DeletePerson).RequireAuthorization(Permissions.PeopleManage);
+        // PeopleManage's, not every member's: a rename changes the profile of everyone
+        // carrying the tag at once (docs/decisions/0050).
+        group.MapPut("/tags/{id:int}", RenameTag).RequireAuthorization(Permissions.PeopleManage);
         group.MapGet("/people/stats", GetAllPeopleStats).RequireAuthorization(Permissions.ReportsRead);
         group.MapPost("/bank-holidays/sync", SyncBankHolidays).RequireAuthorization(Permissions.HolidaysSync);
         group.MapGet("/audit", GetAuditLog).RequireAuthorization(Permissions.AuditRead);
@@ -76,6 +79,16 @@ public static class AdminEndpoints
     {
         await people.DeleteAsync(id, ct);
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> RenameTag(
+        int id,
+        RenameTagRequest request,
+        ITagService tags,
+        CancellationToken ct)
+    {
+        var renamed = await tags.RenameAsync(id, request.Name, ct);
+        return Results.Ok(renamed);
     }
 
     private static async Task<IResult> GetAllPeopleStats(

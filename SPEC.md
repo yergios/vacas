@@ -261,6 +261,9 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   updating it (PPL-1, PPL-4), by name. An update that gives no tags leaves them as they are;
   an empty list removes them all. A member must not be able to set another member's tags.
   `[test]`
+- **TAG-5** `PUT /api/admin/tags/{id}` (`PeopleManage`) must rename a tag, by TAG-1's rules,
+  keeping its id and who carries it. A name another tag has is a conflict (409); an unknown
+  id is a 404. `[test]`
 - **TAG-6** Every member must be able to read every tag and who carries it: the people list
   carries each person's tag ids and every tag's id and name. `[test]`
 - **TAG-7** A tag grants nothing: no permission, route or visibility depends on one.
@@ -270,7 +273,8 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 
 - **AUD-1** The audit log must record, with the acting username, time, action, target and a
   description: profile create, update (only when something changed) and delete, naming the
-  profile's tags as they name its region; imports;
+  profile's tags as they name its region; a tag's rename, with the old and new names and how
+  many people carry it; imports;
   absence create, update and delete; manual holiday add, edit and delete; hand-triggered
   syncs. `[test]`
 - **AUD-2** No audit entry may contain an absence note. `[test]`

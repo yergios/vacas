@@ -263,4 +263,26 @@ public sealed class PeopleEndpointTests
         page.People.Select(p => p.Username).ShouldBe(["alice"]);
         page.Tags.Select(t => t.Name).ShouldBe(["Backend", "Ops"]);
     }
+
+    [Fact]
+    [Trait("Spec", "TAG-5")]
+    public async Task APeopleManager_RenamesATag_AndARenameOntoAnotherIsAConflict()
+    {
+        using var app = new TestApp { Permissions = [Permissions.PeopleManage] };
+        using var client = app.CreateClient();
+        (await client.PostAsJsonAsync(
+            Url("/api/admin/people"), new CreatePersonRequest("alice", null, null, "Alice", null, ["Bakend", "Ops"]))).Dispose();
+        var bakend = app.Query(db => db.Tags.Single(t => t.Name == "Bakend").Id);
+
+        using var renamed = await client.PutAsJsonAsync(Url($"/api/admin/tags/{bakend}"), new RenameTagRequest("Backend"));
+
+        renamed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await renamed.Content.ReadFromJsonAsync<TagDto>()).ShouldBe(new TagDto(bakend, "Backend"));
+
+        using var clash = await client.PutAsJsonAsync(Url($"/api/admin/tags/{bakend}"), new RenameTagRequest("ops"));
+        clash.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        using var missing = await client.PutAsJsonAsync(Url("/api/admin/tags/999"), new RenameTagRequest("Other"));
+        missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }

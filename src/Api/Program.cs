@@ -177,6 +177,7 @@ services.AddSingleton<RegionLabels>();
 
 services.AddScoped<IAbsenceService, AbsenceService>();
 services.AddScoped<IPersonService, PersonService>();
+services.AddScoped<ITagService, TagService>();
 services.AddScoped<ICurrentPersonAccessor, CurrentPersonAccessor>();
 services.AddScoped<IAuditLog, AuditLog>();
 

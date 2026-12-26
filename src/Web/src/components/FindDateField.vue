@@ -110,6 +110,7 @@ const TOOLTIP = [
   "A day: yyyy/mm/dd",
   "A month: yyyy/mm, or its name, with or without a year",
   "A year: yyyy",
+  "Enter with nothing typed: today",
 ].join("\n");
 // Between the typed text and the hint at the field's right.
 const HINT_GAP_PX = 12;

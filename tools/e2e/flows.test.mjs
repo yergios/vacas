@@ -1911,8 +1911,9 @@ test(
       );
       for (const part of ["Find date", shortcut, "yyyy/mm/dd", "yyyy/mm", "yyyy"])
         assert.ok(tip.includes(part), `the tooltip does not say "${part}": ${tip}`);
-      // No word for today: Find today beside it is the way there (docs/decisions/0044).
-      assert.ok(!/today/i.test(tip), `the tooltip names a word for today: ${tip}`);
+      // No word for today is a form (docs/decisions/0044), but an empty Enter goes there, and
+      // the tooltip says so.
+      assert.ok(tip.includes("Enter with nothing typed: today"), `the tooltip does not say an empty Enter goes to today: ${tip}`);
       const [read] = await accessibility(`[${findField}]`);
       assert.deepEqual({ name: read.name, description: read.description.replace(/\s+/g, " ") }, { name: "Find date", description: tip.replace(/\s+/g, " ") }, "the field as read");
 

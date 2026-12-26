@@ -458,18 +458,18 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   without a year is the one in the year in view (UI-28). It must refuse any other text, a
   word for today, a date in any other order, a day its month does not have and a year
   outside 1900 to 2999 included. While it holds text it must show what Enter would find, in
-  English, or why it would not, without announcing it; Enter on a refused text must mark the
-  field invalid, make the reason its accessible description, announce the reason, and move
-  nothing, and Enter with no text in it, or white space alone, must do what "Find today"
-  does (UI-21), as its tooltip must say. Enter or Escape while an input method composes
-  must do nothing to the field.
+  English, or why it would not; Enter on a refused text must mark the field invalid and move
+  nothing, until the text is edited, and Enter with no text in it, or white space alone,
+  must do what "Find today" does (UI-21), as its tooltip must say. Enter or Escape while an
+  input method composes must do nothing to the field.
   Ctrl+G (⌘G on a Mac) must focus it and select its text from anywhere on the page, except
   while a dialog is open; a press with Shift or Alt held is not the shortcut, and is left to
   the browser, and Caps Lock does not change it. A find is no filter: the Filter panel holds
   the regions alone, and its button names only them
   ([0039](docs/decisions/0039-a-period-around-today.md),
   [0042](docs/decisions/0042-find-date-and-the-year-in-the-grid.md),
-  [0044](docs/decisions/0044-after-the-review-of-change-spec-0019.md)). `[test]`
+  [0044](docs/decisions/0044-after-the-review-of-change-spec-0019.md),
+  [0049](docs/decisions/0049-no-screen-reader-only-features.md)). `[test]`
 - **UI-26** A click of the arrow on either side of the grid, from the keyboard too, must scroll
   it smoothly that way by nearly the width of the view, every click a page of its own,
   whatever the browser counts it as: a double click scrolls two pages, its second from where

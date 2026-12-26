@@ -211,16 +211,16 @@ async function openSearchPage({ what, path: route, search }) {
 
 const closeButton = `[aria-modal=true] button[aria-label="Close"]`;
 
-/** The open dialog as a screen reader meets it: its role, name and description, beside the
- * text of its title, and the name of the button in its title band. */
+/** The open dialog as the browser names it: its role and name, beside the text of its title,
+ * and the name of the button in its title band. */
 async function openDialogAsRead() {
   const [dialog] = await accessibility(`[document.querySelector("[aria-modal=true]")]`);
   const [close] = await accessibility(`[document.querySelector("[aria-modal=true] h5 ~ button")]`);
   const title = await page.evaluate(
     `document.querySelector("[aria-modal=true] h5").textContent.trim()`,
   );
-  const { role, name, description } = dialog;
-  return { role, name, description, title, close: close.name };
+  const { role, name } = dialog;
+  return { role, name, title, close: close.name };
 }
 
 /** Closes a dialog each way it offers, opening it with `open` before each: Escape, its ×, its
@@ -398,7 +398,6 @@ test(
     assert.deepEqual(await openDialogAsRead(), {
       role: "dialog",
       name: "Welcome",
-      description: "",
       title: "Welcome",
       close: "Close",
     });
@@ -638,7 +637,7 @@ test(
 );
 
 test(
-  "[UI-6] an absence's start and end times are described by the time zone they are in",
+  "[UI-6] an absence's start and end times show the time zone they are in beside them",
   flow(async () => {
     await openCalendar();
     const day = await ownDayInView();
@@ -650,9 +649,15 @@ test(
     await setValue("#absenceType", "PartOfDay");
     await page.waitFor(`document.querySelector("#apptStart")`, { what: "the time fields" });
     const { body: config } = await api(APP_URL, "api/config");
-    const times = await accessibility(`[...document.querySelectorAll("#apptStart, #apptEnd")]`);
-    assert.equal(times.length, 2, "the start and end time fields");
-    for (const time of times) assert.equal(time.description, config.homeTimeZone, time.element);
+    const zones = await page.evaluate(`[...document.querySelectorAll("#apptStart, #apptEnd")].map((f) => {
+      const zone = f.nextElementSibling;
+      return { field: f.id, zone: zone?.textContent.trim() ?? null, shown: (zone?.offsetWidth ?? 0) > 0 };
+    })`);
+    assert.deepEqual(
+      zones,
+      ["apptStart", "apptEnd"].map((field) => ({ field, zone: config.homeTimeZone, shown: true })),
+      "the time zone beside each time field",
+    );
 
     await page.click(`[aria-modal=true] button[aria-label="Close"]`);
     await page.waitFor(modalClosed, { what: "the dialog to close" });
@@ -721,7 +726,6 @@ test(
     assert.deepEqual(await openDialogAsRead(), {
       role: "dialog",
       name: "Add absence",
-      description: "",
       title: "Add absence",
       close: "Close",
     });
@@ -771,7 +775,6 @@ test(
     assert.deepEqual(await openDialogAsRead(), {
       role: "dialog",
       name: "Add bank holiday",
-      description: "",
       title: "Add bank holiday",
       close: "Close",
     });
@@ -811,7 +814,6 @@ test(
     assert.deepEqual(await openDialogAsRead(), {
       role: "alertdialog",
       name: "Delete profile",
-      description: "Delete your profile? This cannot be undone.",
       title: "Delete profile",
       close: "Close",
     });
@@ -867,7 +869,6 @@ test(
     assert.deepEqual(await openDialogAsRead(), {
       role: "dialog",
       name: "Add person",
-      description: "",
       title: "Add person",
       close: "Close",
     });
@@ -1843,7 +1844,7 @@ test(
  * would find, with whether it offers the Enter hint. */
 const findPreview = `(() => {
   const wrapper = ${findField}.parentElement;
-  const preview = wrapper.querySelector(":scope > span:not(.sr-only)");
+  const preview = wrapper.querySelector(":scope > span");
   return {
     shortcut: wrapper.querySelector(":scope > kbd")?.textContent.trim() ?? null,
     preview: preview ? preview.firstChild.textContent.trim() : null,
@@ -1903,7 +1904,7 @@ test(
       assert.deepEqual(boxes(faces.fallback.row), boxes(faces.webFont.row), "the row under the grid in either face");
       assert.deepEqual([faces.webFont.fits, faces.fallback.fits], [true, true], "the placeholder fits, in the web font and in the fallback face");
 
-      // Its tooltip names it, its shortcut and the forms, and is its description.
+      // Its tooltip names it, its shortcut and the forms.
       await focusOn('[data-perf="find-date"]');
       const tip = await page.waitFor(
         `(() => { const tip = document.querySelector("#app-tooltip"); return tip.dataset.shown === "true" && tip.textContent.trim(); })()`,
@@ -1915,7 +1916,7 @@ test(
       // the tooltip says so.
       assert.ok(tip.includes("Enter with nothing typed: today"), `the tooltip does not say an empty Enter goes to today: ${tip}`);
       const [read] = await accessibility(`[${findField}]`);
-      assert.deepEqual({ name: read.name, description: read.description.replace(/\s+/g, " ") }, { name: "Find date", description: tip.replace(/\s+/g, " ") }, "the field as read");
+      assert.equal(read.name, "Find date", "the field's name");
 
       // The preview: what Enter would find, in the app's English whatever the browser's
       // language, or why it would not (docs/decisions/0044).
@@ -1936,13 +1937,9 @@ test(
       }
 
       // A refused text moves nothing and marks the field, until it is edited; 12/12/2026 is
-      // refused, never guessed. Why is heard: it is the field's description, and is said by a
-      // polite live region as Enter is refused, but not while typing, when the preview shows
-      // it (docs/decisions/0044).
+      // refused, never guessed. The preview says why (docs/decisions/0049).
       const errorColor = await tokenColor("error");
       const marked = `(() => { const f = ${findField}; return { invalid: f.getAttribute("aria-invalid"), border: getComputedStyle(f).borderTopColor }; })()`;
-      const said = `[...document.querySelectorAll('[aria-live]:not([aria-live="off"])')].map((e) => e.textContent.trim()).filter(Boolean)`;
-      const described = async () => (await accessibility(`[${findField}]`))[0].description.replace(/\s+/g, " ");
       for (const [text, reason] of [
         ["12/12/2026", "not a date"],
         ["2027/2/30", "no such day"],
@@ -1952,28 +1949,14 @@ test(
         const before = await page.evaluate(gridAt);
         await typeDate(text);
         await page.frames(1);
-        assert.deepEqual(await page.evaluate(said), [], `what is said while "${text}" is typed`);
-        assert.ok(!(await described()).includes(reason), `the field's description while "${text}" is typed: ${await described()}`);
         await press("Enter");
         await settle(NOTHING_HAPPENED_MS);
         assert.deepEqual(await page.evaluate(gridAt), before, `the grid after a find of "${text}"`);
         assert.deepEqual(await page.evaluate(marked), { invalid: "true", border: errorColor }, `the field after a find of "${text}"`);
-        assert.deepEqual(await page.evaluate(said), [reason], `what is said as a find of "${text}" is refused`);
-        assert.ok((await described()).startsWith(reason), `the field's description after a find of "${text}": ${await described()}`);
-        // Enter again on the same text says it again: a new node in the live region.
-        await page.evaluate(`document.querySelector('[aria-live="polite"]').firstElementChild.dataset.e2e = "said"`);
-        await press("Enter");
-        await page.frames(1);
-        assert.equal(
-          await page.evaluate(`document.querySelector('[aria-live="polite"]').firstElementChild?.dataset.e2e ?? null`),
-          null,
-          `what is said as a find of "${text}" is refused again`,
-        );
+        assert.equal((await page.evaluate(findPreview)).preview, reason, `the preview after a find of "${text}"`);
         await page.send("Input.insertText", { text: "1" });
         await page.frames(1);
         assert.equal((await page.evaluate(marked)).invalid, null, `the mark once "${text}" is edited`);
-        assert.deepEqual(await page.evaluate(said), [], `what is said once "${text}" is edited`);
-        assert.ok(!(await described()).includes(reason), `the field's description once "${text}" is edited: ${await described()}`);
       }
 
       // Enter and Escape while an input method composes are the composition's: neither finds,
@@ -2069,8 +2052,6 @@ test(
       assert.equal(await page.evaluate(`${grid}.scrollTop`), top, "the grid's vertical position after Find today");
       assert.equal(await page.evaluate(`${findField}.value`), "", "the field after Find today");
       assert.equal((await page.evaluate(marked)).invalid, null, "the mark after Find today");
-      assert.deepEqual(await page.evaluate(said), [], "what is said after Find today");
-      assert.ok(!(await described()).includes("not a date"), `the field's description after Find today: ${await described()}`);
       assert.ok(
         await page.evaluate(`(() => {
           const g = ${grid}.getBoundingClientRect();

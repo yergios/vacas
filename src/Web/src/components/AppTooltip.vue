@@ -32,9 +32,6 @@ const tooltipRef = ref<HTMLElement | null>(null);
 const displayText = ref("");
 const shown = ref(false);
 const placement = ref<"above" | "below">("above");
-// The anchor we pointed aria-describedby at, so it can be cleaned off the right element even
-// after the store has moved on.
-let described: HTMLElement | null = null;
 
 watch(
   () => tooltip.seq,
@@ -45,7 +42,6 @@ watch(
     // Let the new text land before measuring, or the box is sized for the previous one.
     await nextTick();
     position(anchor);
-    describe(anchor);
     shown.value = true;
   },
 );
@@ -55,7 +51,6 @@ watch(
   (text) => {
     if (text) return;
     shown.value = false;
-    describe(null);
   },
 );
 
@@ -78,26 +73,6 @@ function position(anchor: HTMLElement) {
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), Math.max(min, max));
-}
-
-// Added to what the anchor's own aria-describedby names, and taken from it again, rather than
-// in place of it: a field may describe itself too, as Find date does with why it refused a
-// text.
-function describe(anchor: HTMLElement | null) {
-  if (described === anchor) return;
-  if (described) setDescriptions(described, descriptionsOf(described));
-  described = anchor;
-  if (anchor) setDescriptions(anchor, [...descriptionsOf(anchor), "app-tooltip"]);
-}
-
-function descriptionsOf(element: HTMLElement): string[] {
-  const ids = element.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
-  return ids.filter((id) => id && id !== "app-tooltip");
-}
-
-function setDescriptions(element: HTMLElement, ids: string[]) {
-  if (ids.length) element.setAttribute("aria-describedby", ids.join(" "));
-  else element.removeAttribute("aria-describedby");
 }
 
 // One set of listeners for the whole app rather than a pair per tooltip. pointerover /
@@ -144,7 +119,6 @@ onBeforeUnmount(() => {
   document.removeEventListener("focusout", handleOut);
   document.removeEventListener("keydown", handleKeydown);
   window.removeEventListener("scroll", hideTooltip, true);
-  describe(null);
 });
 </script>
 

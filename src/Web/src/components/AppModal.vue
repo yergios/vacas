@@ -15,7 +15,6 @@
         :role="role"
         aria-modal="true"
         :aria-labelledby="titleId"
-        :aria-describedby="describedBy"
       >
         <!-- The empty first column is as wide as the x, so the title is centered on the
              window and not on what is left of the band. -->
@@ -62,11 +61,8 @@ withDefaults(
     title: string;
     size?: "md" | "lg";
     role?: "dialog" | "alertdialog";
-    /** The id of what a screen reader reads after the title, such as a confirmation's
-     * question. */
-    describedBy?: string;
   }>(),
-  { size: "lg", role: "dialog", describedBy: undefined },
+  { size: "lg", role: "dialog" },
 );
 const emit = defineEmits<{ close: [] }>();
 

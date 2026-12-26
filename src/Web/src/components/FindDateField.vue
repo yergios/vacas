@@ -6,16 +6,14 @@
        (docs/decisions/0035). -->
   <div class="group relative">
     <!-- type="text", not "search": no clear button of the browser's own over the preview.
-         The tooltip is on the input itself, so that it is what the tooltip describes; the
-         tooltip adds itself to the field's own description, why Enter refused its text. -->
+         The tooltip is on the input itself, so that it is what the tooltip describes. -->
     <input
       :id="id"
       ref="input"
       v-model="text"
       type="text"
       aria-label="Find date"
-      :aria-invalid="refusal ? 'true' : undefined"
-      :aria-describedby="`${id}-refusal`"
+      :aria-invalid="refused ? 'true' : undefined"
       placeholder="yyyy/mm/dd or month"
       enterkeyhint="go"
       autocomplete="off"
@@ -24,7 +22,7 @@
       data-perf="find-date"
       class="field w-full pl-9 transition-[background-color] duration-150 group-hover:bg-surface"
       :style="{ paddingRight: `${hintWidth + HINT_GAP_PX}px` }"
-      @input="refusal = ''"
+      @input="refused = false"
       @focus="inputRef?.select()"
       @mousedown="pressStarted"
       @mouseup="selectOnClick"
@@ -64,13 +62,6 @@
         class="rounded-control border border-border px-1.5 py-0.5 font-sans text-xs leading-none"
         >↵</kbd
       >
-    </span>
-    <!-- Why Enter refused the text, until it is edited: the field's description, and said
-         as Enter is refused, since the field marked invalid alone does not say why. Keyed by
-         each refusal, so that a second Enter on the same text is said again. The preview is
-         not said while typing, which would speak on every key (docs/decisions/0044). -->
-    <span :id="`${id}-refusal`" class="sr-only" aria-live="polite">
-      <span v-if="refusal" :key="refusals">{{ refusal }}</span>
     </span>
   </div>
 </template>
@@ -116,10 +107,9 @@ const TOOLTIP = [
 const HINT_GAP_PX = 12;
 
 const text = ref("");
-// Why an Enter refused the text, cleared by any edit, and how many times one has: each is
-// said again.
-const refusal = ref("");
-const refusals = ref(0);
+// Whether an Enter refused the text, until it is edited: the field is marked, and the preview
+// already says why.
+const refused = ref(false);
 
 const inputRef = useTemplateRef<HTMLInputElement>("input");
 const hintRef = useTemplateRef<HTMLElement>("hint");
@@ -146,18 +136,17 @@ function find(event: KeyboardEvent) {
     return;
   }
   if (value.kind === "refused") {
-    refusals.value++;
-    refusal.value = REFUSAL_TEXT[value.reason];
+    refused.value = true;
     return;
   }
   emit("find", value);
 }
 
-/** Empties the field, its refusal with it. The page calls it on "Find today" (UI-21), after
+/** Empties the field, and its mark with it. The page calls it on "Find today" (UI-21), after
  * which a text kept from an earlier find no longer says what is shown. */
 function clear() {
   text.value = "";
-  refusal.value = "";
+  refused.value = false;
 }
 
 function clearOnEscape(event: KeyboardEvent) {

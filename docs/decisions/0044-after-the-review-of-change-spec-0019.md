@@ -1,6 +1,6 @@
 # 44. English names, no word for today, the refusal heard, and no Shift, after the review of change spec 0019
 
-- Status: Accepted (implementation in the fixes to [change spec 0019](../specs/0019-find-date-and-the-year-in-the-grid.md))
+- Status: Accepted (implementation in the fixes to [change spec 0019](../specs/0019-find-date-and-the-year-in-the-grid.md)), amended by [0049](0049-no-screen-reader-only-features.md)
 - Date: 2026-12-24
 - Amends: [0042](0042-find-date-and-the-year-in-the-grid.md) (Find date takes English month
   names and no word for today; the grid names months and weekdays in English; Ctrl+G

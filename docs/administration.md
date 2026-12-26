@@ -45,6 +45,22 @@ Valid rows are imported even when others fail, and the response says exactly wha
 }
 ```
 
+## Renaming a tag
+
+Tags are made by the profiles that carry them and go with the last one, so there is nothing
+to create or delete by hand. With `PeopleManage`, **Tags** on the People page lists each tag
+with how many people carry it, and renames one; so does the API:
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name": "Platform"}' "https://leave.acme.example/api/admin/tags/3"
+```
+
+A name is trimmed, its inner spaces collapsed, and it can be up to 40 characters. A name
+another tag already has, in any capitals, is refused with a 409 rather than merged: two
+tags are never joined into one by accident. Everyone who picked the tag in the calendar's
+filter keeps it chosen under its new name.
+
 ## Who changed what
 
 Rows carry `CreatedBy`/`UpdatedBy` for as long as they exist. The audit log covers the rest, and deletions in particular, where there is no row left to ask:
@@ -70,7 +86,8 @@ curl -H "Authorization: Bearer $TOKEN" \
 }
 ```
 
-It records profile creates, updates, and deletes; bulk imports; created, updated, and deleted absences; every hand edit to a manual bank holiday; and hand-triggered syncs. It is append-only — nothing in the app updates or deletes an entry, and a person's entries deliberately outlive their profile. The weekly sync writes nothing: it would bury the actions people actually took, and its rows already say `<source>-sync`.
+It records profile creates, updates, and deletes, with the tags they carry; tag renames, with
+the old and new name and how many people carry the tag; bulk imports; created, updated, and deleted absences; every hand edit to a manual bank holiday; and hand-triggered syncs. It is append-only — nothing in the app updates or deletes an entry, and a person's entries deliberately outlive their profile. The weekly sync writes nothing: it would bury the actions people actually took, and its rows already say `<source>-sync`.
 
 An absence's note is never recorded — neither the log nor the admin page will show it to you. An entry says an Other absence from the 2nd to the 6th was created, not why. Entries written before approvals were removed may still say an absence was approved or rejected; they stay until retention removes them.
 

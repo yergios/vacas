@@ -161,6 +161,27 @@ is which absences may coexist for one person:
   pass the check and land overlapping absences.
 - **An edit is checked against everything but itself.**
 
+## Tags
+
+A tag is a name people carry, any number of them, to group themselves however a team does
+([0050](decisions/0050-tags-carried-by-people.md)). `Tag` holds the name as written and a
+`NormalizedName`, its upper-case form, uniquely indexed, so `backend` and `Backend` are one
+tag; `PersonTag` joins it to a person, cascading from both sides. `TagNames` cleans a name
+(trimmed, inner whitespace collapsed, at most 40 characters, no control characters) and
+bounds a profile to 20.
+
+Tags follow their carriers, as regions do
+([0009](decisions/0009-regions-follow-the-team.md)): there is no endpoint to create or
+delete one. Saving a profile resolves its names to tags, making any that do not exist, and
+removing a person or a tag from a profile prunes every tag nobody carries any more, in the
+same serializable transaction, so two saves cannot make the same tag twice or prune one the
+other just gave someone. The only change made to a tag itself is a rename, `TagService`'s,
+which refuses another tag's name with a 409 rather than merging the two.
+
+The people list carries every tag and each person's tag ids, so the calendar filters by tag
+in the browser, as it does by region; the admin people list filters by one server-side,
+with its paging. A tag grants nothing: no permission, route or visibility depends on one.
+
 ## Frontend
 
 ```

@@ -9,9 +9,11 @@ data is kept, go to whoever runs it: the footer's **Contact** link reaches them,
 
 The first time you sign in, click **Set up profile** in the header (or the button on the home page) to pick a display name and optionally where you're based. Pick the country first: the **Region** field below it stays disabled until you do, and for the many countries whose public holidays are all nationwide it stays disabled after. Both fields are searchable, so type "astur" rather than scrolling. Picking a country and region is what tells the calendar to start tracking that region's public holidays — you don't need to ask anyone to add it first.
 
+Below the region you can tick any **Tags** you belong to: a team, a project, a floor, whatever your team groups itself by. To add one that isn't listed, type its name and press Enter or **Add**; it's created when you save, ticked for you. Typing the name of one that exists, in any capitals, ticks that one instead. A profile carries up to 20 tags, of up to 40 characters each. A tag nobody carries any more disappears by itself.
+
 ## The calendar
 
-Each row is a person, each column a day. The calendar opens on a period around today: from the start of the month three months back to the end of the twelfth month ahead, so an absence that runs into the next month or the new year is drawn whole. Each January's label, and the first month's, says its year, and hovering any month's label names its month and year. Months and weekdays are in English, as the rest of the app is, whatever your browser's language. The grid's top left corner, above **Team**, shows which year the middle of what you see is in, and changes as you scroll. Color and pattern tell you what's going on that day:
+Each row is a person, each column a day. The calendar opens on a period around today: from the start of the month three months back to the end of the twelfth month ahead, so an absence that runs into the next month or the new year is drawn whole. Each January's label, and the first month's, says its year, and hovering any month's label names its month and year. Months and weekdays are in English, as the rest of the app is, whatever your browser's language. The grid's top left corner, above **Team** (or the tag you're filtered to), shows which year the middle of what you see is in, and changes as you scroll. Color and pattern tell you what's going on that day:
 
 - A **red outline** around a column marks today.
 - An **amber** column marks a public holiday for one of the regions the team is in. Hover a day to see which holiday(s) apply.
@@ -24,7 +26,7 @@ The arrows either side of the grid scroll it about a screen's width at a time: e
 
 There are no letters in the blocks. The legend under the calendar shows each color and the hatching, and hovering a block says the type in words, with the times of anything that takes part of the day. When several parts of a day share a day, hovering lists them all.
 
-Type in the search box above the grid to find someone by name; **Ctrl K** (**⌘K** on a Mac) jumps to it from anywhere on the page, and Escape clears it. Use the **Sort** and **Filter** buttons beside it to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave.
+Type in the search box above the grid to find someone by name; **Ctrl K** (**⌘K** on a Mac) jumps to it from anywhere on the page, and Escape clears it. Use the **Sort** and **Filter** buttons beside it to reorder or narrow the team list. Each says what it is set to, such as "Sort: Name" or "Filter: Backend · 2 regions". The region list under **Filter** shows the places the team is actually spread across, so it grows and shrinks as people join, move, and leave. Under it, once anyone carries a tag, **Tag** shows **Everyone** and each tag: pick one to see only the people who carry it, still narrowed by the regions and the search box. The corner of the grid then names the tag instead of **Team**. The tag stays chosen in this browser, even if someone renames it, until you pick **Everyone** or nobody carries it any more.
 
 On a window narrower than 1366 px the search box, **Sort** and **Filter** shrink to their icons so the toolbar stays on one row. Each grows back while you use it, and the search box stays open while it holds a name. Hover an icon to read what it is set to; a dot on **Sort** or **Filter** means it is set away from its default.
 
@@ -32,9 +34,9 @@ Your own row is marked by a bar down the left of your name and a red **You** tag
 
 Under the grid, **Find date** takes you to a day, a month or a year. Type the year first: `2027/3/15` (or `2027-03-15`) for a day, `2027/3` for a month, `2027` for a year. A month can also be its English name, in full or in three letters, alone or with a year (`March`, `Mar 2027`, `2027 March`); alone, it is the month in the year you are looking at. For today, press Enter with the field empty, or use **Find today** beside it. While you type, the field says what Enter would find, or why it would find nothing; Enter then goes there, in the months already shown if they hold it and otherwise in the months around it, a day in the middle of the view and a month or a year from its first day at the left, keeps the rows where they were, and pulses the day's column, the month's label or the year in the corner twice, unless your system asks for reduced motion. Dates written day first, such as 12/12/2026, are refused rather than guessed at, as are days that do not exist and years before 1900 or after 2999. **Ctrl G** (**⌘G** on a Mac) jumps to the field from anywhere on the page, with what it holds selected, and Escape clears it; with Shift held it is the browser's own find previous again.
 
-**Find me** brings your own row into view: it clears the search box and the region filter, keeps your sort and the period you are looking at, scrolls to you, and pulses your row twice, unless your system asks for reduced motion. **Find today** is a find of today: today's column in the middle, in the months shown if they hold today and otherwise in the months around it, the rows where they were, and today's column pulsed twice, unless your system asks for reduced motion. It empties **Find date**, whose text no longer says what you are looking at.
+**Find me** brings your own row into view: it clears the search box and the region filter, and the tag too unless you carry it, keeps your sort and the period you are looking at, scrolls to you, and pulses your row twice, unless your system asks for reduced motion. **Find today** is a find of today: today's column in the middle, in the months shown if they hold today and otherwise in the months around it, the rows where they were, and today's column pulsed twice, unless your system asks for reduced motion. It empties **Find date**, whose text no longer says what you are looking at.
 
-**Off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. Each person is marked with the same swatch as on the calendar, with the type written beside it.
+**Off today** on the home page lists everyone out today: personal absences, plus anyone whose home region has a public holiday. It lists only the people the region and tag filters leave, whatever the search box holds, and while a filter is set it says so, such as "Filtered to Backend · 2 regions". Each person is marked with the same swatch as on the calendar, with the type written beside it.
 
 ## Adding, editing, and deleting an absence
 
@@ -53,7 +55,7 @@ Click **+ Add bank holiday** to add a new one, or click the bank-holiday day dir
 
 ## Your profile
 
-From the **Profile** page you can update your display name and region, see your own vacation/other day totals for any year, or delete your profile entirely.
+From the **Profile** page you can update your display name, region and tags, see your own vacation/other day totals for any year, or delete your profile entirely.
 
 One thing worth knowing before you delete: if you're the last person in your region, that region's public holidays are removed from the calendar along with your profile, including any that were added by hand. The team's home region is never removed this way.
 
@@ -71,12 +73,12 @@ Keeping the calendar's public holidays right is everyone's job — adding, editi
 
 Beyond that, an **Admin** link appears in the header if you've been granted anything extra. The page shows only the parts you hold, so what you see there depends on what you were given:
 
-- **Manage people** — create, edit, and delete anyone's profile, and import a team from a CSV. **+ Add person** and a row's **Edit** open the person in a dialog.
+- **Manage people** — create, edit, and delete anyone's profile, their tags included, and import a team from a CSV. **+ Add person** and a row's **Edit** open the person in a dialog. **Tags** lists every tag with how many people carry it, and renames one; a name another tag already has is refused, so two tags are never merged by accident.
 - **Read reports** — everyone's vacation/other totals for a year, side by side.
 - **Sync bank holidays** — re-run the automatic sync for a given year, or for a single region that failed.
 - **Read the audit log** — who changed or deleted what, kept after the thing itself is gone.
 
-The People page and the audit log have the calendar's search box, **Ctrl K** included.
+The People page and the audit log have the calendar's search box, **Ctrl K** included. The People page shows each person's tags and filters by one, beside its region filter.
 
 Ask whoever administers your identity provider if you need one of these.
 

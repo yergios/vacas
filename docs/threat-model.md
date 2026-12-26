@@ -119,7 +119,7 @@ sync and the sweep also emit spans and metrics of their own, carrying codes and 
 
 | Threat | Mitigation |
 | --- | --- |
-| An unbounded list response | The audit log and the admin people list are paged, at most 200 rows a page. `GET /api/absences` and `GET /api/bank-holidays/catalog` refuse a range over 366 days (`ReadRange`). `GET /api/people` returns the whole team, which is bounded by the team's size |
+| An unbounded list response | The audit log and the admin people list are paged, at most 200 rows a page. `GET /api/absences` and `GET /api/bank-holidays/catalog` refuse a range over 366 days (`ReadRange`). `GET /api/people` returns the whole team, which is bounded by the team's size, with the tags it carries: at most 20 a profile, each at most 40 characters (`TagNames`) |
 | A pathological regex input | The one hand-checked pattern is source-generated with a match timeout |
 | A huge request body (the CSV import reads it whole) | Kestrel's default 30 MB body limit applies; the endpoint needs `PeopleManage` |
 | A holiday source that is down | Failures are per country, reported and retried; a profile save never fails on it |

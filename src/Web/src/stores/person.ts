@@ -9,8 +9,8 @@ import type { PersonDto, UpdatePersonRequest } from "@/types/person";
 // browser's copy simply misses and refetches instead of being trusted with fields it
 // predates. v3 dropped `email` and the EmailOn* preferences along with outbound email
 // entirely; a v2 copy still carrying them is harmless since nothing reads those fields
-// anymore, but there's no reason to keep serving it either.
-const PERSON_CACHE_KEY = "person.v3";
+// anymore, but there's no reason to keep serving it either. v4 added `tagIds`.
+const PERSON_CACHE_KEY = "person.v4";
 
 export const usePersonStore = defineStore("person", () => {
   // Evicts copies written under older schema versions, including the unversioned "person"

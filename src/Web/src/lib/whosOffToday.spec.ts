@@ -10,7 +10,7 @@ import { whosOffToday } from "./whosOffToday";
 const TODAY = "2026-08-12";
 
 function person(id: number, displayName: string, homeCity: string | null = "CH-ZH"): PersonDto {
-  return { id, username: displayName.toLowerCase(), displayName, homeCity };
+  return { id, username: displayName.toLowerCase(), displayName, homeCity, tagIds: [] };
 }
 
 let nextId = 1;

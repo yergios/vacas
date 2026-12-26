@@ -31,6 +31,7 @@ export function getPeoplePage(
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   if (query.search) params.set("search", query.search);
   for (const region of query.regions ?? []) params.append("regions", region);
+  if (query.tag !== undefined) params.set("tag", String(query.tag));
   if (query.sortBy) params.set("sortBy", query.sortBy);
   // Sent explicitly either way, not just when true: the API's own default only happens to
   // match "omitted" for this endpoint, and leaving that unstated is exactly what made the

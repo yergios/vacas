@@ -10,8 +10,9 @@ import type { PeopleResponse } from "@/types/person";
 
 // Bump the version suffix whenever PeopleResponse's shape changes: the key carries it,
 // so an old browser's copy simply misses and refetches instead of being trusted with
-// fields it predates (see stores/config.ts for how that once went wrong).
-const PEOPLE_CACHE_KEY = "people.v1";
+// fields it predates (see stores/config.ts for how that once went wrong). v2 added the tags
+// and each person's tag ids.
+const PEOPLE_CACHE_KEY = "people.v2";
 
 // Keeps the identity of whatever a refetch didn't change - the calendar grid's row
 // v-memo and segment cache compare these identities, so a revalidate that confirms the
@@ -21,9 +22,12 @@ function reconcilePeople(previous: PeopleResponse, fresh: PeopleResponse): Peopl
   const regionLabels = shallowEqual(previous.regionLabels, fresh.regionLabels)
     ? previous.regionLabels
     : fresh.regionLabels;
-  return people === previous.people && regionLabels === previous.regionLabels
+  const tags = reconcileList(previous.tags, fresh.tags);
+  return people === previous.people &&
+    regionLabels === previous.regionLabels &&
+    tags === previous.tags
     ? previous
-    : { people, regionLabels };
+    : { people, regionLabels, tags };
 }
 
 export const usePeopleStore = defineStore("people", () => {
@@ -41,6 +45,9 @@ export const usePeopleStore = defineStore("people", () => {
   // labels can never describe a different set of regions than the one on screen.
   const regionLabels = computed(() => data.value?.regionLabels ?? {});
 
+  // From the same response, for the same reason: a tag on screen is one somebody carries.
+  const tags = computed(() => data.value?.tags ?? []);
+
   // Re-fetch whenever the signed-in user's own profile is created, edited, or deleted,
   // so any already-mounted consumer of `people` reflects it without a manual reload.
   const { version } = storeToRefs(usePersonStore());
@@ -55,5 +62,5 @@ export const usePeopleStore = defineStore("people", () => {
     return loadOnce();
   }
 
-  return { people, regionLabels, loadOnce, refresh };
+  return { people, regionLabels, tags, loadOnce, refresh };
 });

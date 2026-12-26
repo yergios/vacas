@@ -115,6 +115,7 @@ function synthetic(n) {
     username: `user${i}`,
     displayName: `${FIRST[i % 30]} ${LAST[Math.floor(i / 30) % 30]}${i >= 900 ? " " + i : ""}`,
     homeCity: REGIONS[i % 10],
+    tagIds: [],
   }));
   people.sort((a, b) => a.displayName.localeCompare(b.displayName));
   const regionLabels = Object.fromEntries(
@@ -127,7 +128,7 @@ function synthetic(n) {
   const ofYear = (year) => byYear.get(year) ?? byYear.set(year, absencesFor(people, year)).get(year);
   const byRange = new Map();
   return {
-    people: JSON.stringify({ people, regionLabels }),
+    people: JSON.stringify({ people, regionLabels, tags: [] }),
     absences: (from, to) => {
       const key = `${from}..${to}`;
       if (!byRange.has(key)) {

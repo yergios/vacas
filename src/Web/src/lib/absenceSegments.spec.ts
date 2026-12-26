@@ -523,7 +523,7 @@ describe("segmentAt", () => {
 });
 
 describe("absenceTooltip", () => {
-  const person = { id: 1, username: "jdoe", displayName: "Jane Doe", homeCity: null };
+  const person = { id: 1, username: "jdoe", displayName: "Jane Doe", homeCity: null, tagIds: [] };
 
   it("[UI-3] lists every absence on the cell, time ranges labelled with the team's zone", () => {
     const partOfDay = absence("2026-01-05", "2026-01-05", {

@@ -1,9 +1,16 @@
-/** Field-by-field comparison for flat DTOs: every field a primitive or null. Own keys
- * only, both directions covered by the length check. */
+/** Field-by-field comparison for flat DTOs: every field a primitive, null, or a list of
+ * primitives, such as a person's tag ids. A list is compared element by element, since a
+ * refetch parses a new one every time; comparing it by identity would make every person
+ * with a tag look changed on each revalidate. Own keys only, both directions covered by
+ * the length check. */
 export function shallowEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((key) => a[key] === b[key]);
+  return keys.every((key) => {
+    const left = a[key];
+    const right = b[key];
+    return left === right || (Array.isArray(left) && Array.isArray(right) && sameList(left, right));
+  });
 }
 
 /** Whether two lists hold the same elements, by identity, in the same order. */

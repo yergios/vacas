@@ -14,6 +14,8 @@
 
     <RegionPicker v-model="homeCity" />
 
+    <TagPicker v-model="tags" :initial-tag-ids="initialTagIds" />
+
     <AppAlert v-if="error">{{ error }}</AppAlert>
 
     <div class="form-actions">
@@ -40,17 +42,20 @@ import { computed, ref } from "vue";
 import { useAuthStore } from "@/auth";
 import AppAlert from "@/components/AppAlert.vue";
 import RegionPicker from "@/components/RegionPicker.vue";
+import TagPicker from "@/components/TagPicker.vue";
 import type { UpdatePersonRequest } from "@/types/person";
 
 const props = withDefaults(
   defineProps<{
     initialDisplayName?: string | null;
     initialHomeCity?: string | null;
+    initialTagIds?: number[];
     submitLabel?: string;
   }>(),
   {
     initialDisplayName: null,
     initialHomeCity: null,
+    initialTagIds: () => [],
     submitLabel: "Save",
   },
 );
@@ -66,6 +71,9 @@ const error = ref<string | null>(null);
 const submitting = ref(false);
 
 const homeCity = ref<string | null>(props.initialHomeCity);
+// Null until TagPicker knows every name the profile carries; sent as no tags at all then,
+// which leaves them as they are.
+const tags = ref<string[] | null>(null);
 
 const canSubmit = computed(() => displayName.value.trim().length > 0);
 
@@ -78,6 +86,7 @@ function submit() {
     {
       displayName: displayName.value.trim() || null,
       homeCity: homeCity.value,
+      ...(tags.value === null ? {} : { tags: tags.value }),
     },
     (failure?: string | null) => {
       submitting.value = false;

@@ -551,6 +551,12 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   next comes to rest
   ([0045](docs/decisions/0045-the-period-follows-the-scroll.md),
   [0047](docs/decisions/0047-after-the-review-of-change-spec-0020.md)). `[test]`
+- **UI-32** The profile form, at onboarding and on the profile page, and the person dialog
+  must show every tag, each one ticked or not, and a field to add a tag by name: a name equal
+  to an existing tag's (TAG-1) ticks that tag, any other adds a new one, ticked. A new tag
+  exists once the profile is saved. A name TAG-1 refuses, or a 21st tag, is refused in the
+  field, saying why. Until every tag the profile carries is known, a save must send no tags,
+  so it leaves them as they are (TAG-4). `[test]`
 
 ## OBS: Telemetry
 

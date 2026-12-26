@@ -27,6 +27,7 @@
             <ProfileForm
               :initial-display-name="person.displayName"
               :initial-home-city="person.homeCity"
+              :initial-tag-ids="person.tagIds"
               submit-label="Save changes"
               @submit="handleSave"
             />

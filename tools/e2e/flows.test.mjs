@@ -458,6 +458,89 @@ test(
   }),
 );
 
+/** The tags a profile form shows, each as its label reads and whether it is ticked. */
+const tagChoices = (scope) => `[...document.querySelectorAll(${JSON.stringify(`${scope} [data-tag-choice]`)})]
+  .map((label) => ({ name: label.dataset.tagChoice, ticked: label.querySelector("input").checked }))`;
+
+/** Types a name into a tag field and presses Enter, as the keyboard would. */
+async function addTag(field, name) {
+  await focusOn(field);
+  await page.send("Input.insertText", { text: name });
+  await press("Enter");
+}
+
+test(
+  "[UI-32] [TAG-3] the profile form ticks a tag by any spelling of its name, adds a new one, refuses a bad one in the field, and a tag nobody carries leaves the list",
+  flow(async () => {
+    await api(APP_URL, "api/people/me", { method: "DELETE" });
+    const other = await api(APP_URL, "api/admin/people", {
+      method: "POST",
+      body: JSON.stringify({ username: "e2e-tag-other", displayName: "E2E Tag Other", tags: ["E2E Ops"] }),
+    });
+    assert.equal(other.status, 201, "a colleague carrying E2E Ops");
+    try {
+      await page.navigate(APP_URL.href);
+      await page.click("header button", { text: "Set up profile" });
+      await page.waitFor(modalOpen, { what: "the onboarding dialog" });
+      await setValue("#displayName", "E2E Member");
+      await page.waitFor(`${tagChoices("[aria-modal=true]")}.some((c) => c.name === "E2E Ops")`, {
+        what: "the existing tags in the onboarding dialog",
+      });
+
+      await addTag("#homeNewTag", "  e2e   OPS ");
+      await addTag("#homeNewTag", "E2E Backend");
+      assert.deepEqual(
+        (await page.evaluate(tagChoices("[aria-modal=true]"))).filter((c) => c.name.startsWith("E2E")),
+        [
+          { name: "E2E Ops", ticked: true },
+          { name: "E2E Backend", ticked: true },
+        ],
+        "an existing tag ticked by another spelling, and a new one added ticked",
+      );
+
+      await addTag("#homeNewTag", "x".repeat(41));
+      assert.equal(await page.evaluate(`document.querySelector("#homeNewTag").getAttribute("aria-invalid")`), "true");
+      assert.match(
+        await page.evaluate(`document.querySelector("#homeNewTagRefusal").textContent`),
+        /at most 40 characters/,
+      );
+      await setValue("#homeNewTag", "");
+
+      await page.click("[aria-modal=true] button", { text: "Get started" });
+      await page.waitFor(modalClosed, { what: "the onboarding dialog to close" });
+      const people = (await api(APP_URL, "api/people")).body;
+      const named = (id) => people.tags.find((t) => t.id === id)?.name;
+      const me = (await api(APP_URL, "api/people/me")).body;
+      assert.deepEqual(me.tagIds.map(named).sort(), ["E2E Backend", "E2E Ops"]);
+
+      // On the profile page, the last carrier of E2E Backend drops it: it is gone from the
+      // list the next form shows.
+      await openProfile();
+      await page.waitFor(`${tagChoices("main")}.some((c) => c.name === "E2E Backend" && c.ticked)`, {
+        what: "your tags on the profile page",
+      });
+      await page.click("main [data-tag-choice='E2E Backend'] input");
+      await page.click("main button", { text: "Save changes" });
+      await page.waitFor(`document.querySelector("main")?.textContent.includes("Profile saved.")`, {
+        what: "the profile saved",
+      });
+      const after = (await api(APP_URL, "api/people")).body;
+      assert.deepEqual(after.tags.map((t) => t.name).filter((n) => n.startsWith("E2E")), ["E2E Ops"]);
+      await page.navigate(new URL("profile", APP_URL).href);
+      await page.waitFor(`${tagChoices("main")}.some((c) => c.name === "E2E Ops" && c.ticked)`, {
+        what: "the profile page after a reload",
+      });
+      assert.ok(
+        !(await page.evaluate(tagChoices("main"))).some((c) => c.name === "E2E Backend"),
+        "a tag nobody carries is not offered",
+      );
+    } finally {
+      await api(APP_URL, `api/admin/people/${other.body.id}`, { method: "DELETE" });
+      await api(APP_URL, "api/people/me", { method: "PUT", body: JSON.stringify({ displayName: "E2E Member", tags: [] }) });
+    }
+  }),
+);
+
 test(
   "[UI-4] add an absence from an empty day in your own row, edit it, delete it",
   flow(async () => {

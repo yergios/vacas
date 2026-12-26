@@ -93,6 +93,11 @@ internal static class Program
         "ZA-GP", // Gauteng
     ];
 
+    // A handful, never hundreds (docs/decisions/0050). tools/perf/harness.mjs mirrors these
+    // and SeedTagsOf below; keep the two in step.
+    private static readonly string[] SeedTags =
+        ["Backend", "Design", "Frontend", "Operations", "Sales", "Support"];
+
     private static readonly string[] FirstNames =
     [
         "Olivia", "Liam", "Emma", "Noah", "Ava", "Elijah", "Sophia", "Lucas", "Isabella", "Mason",
@@ -213,7 +218,10 @@ internal static class Program
         db.ChangeTracker.AutoDetectChangesEnabled = false;
 
         Console.WriteLine($"Seeding {peopleCount} people across {regionCount} regions ...");
-        var people = BuildPeople(peopleCount, regions, rng);
+        var tags = SeedTags
+            .Select(name => new Tag { Name = name, NormalizedName = TagNames.Normalize(name) })
+            .ToArray();
+        var people = BuildPeople(peopleCount, regions, tags, rng);
         db.People.AddRange(people);
         await db.SaveChangesAsync();
 
@@ -369,7 +377,11 @@ internal static class Program
             ?? throw new InvalidOperationException("Could not locate repo root (Vacas.slnx not found).");
     }
 
-    private static List<Person> BuildPeople(int count, IReadOnlyList<string> regions, Random rng)
+    private static List<Person> BuildPeople(
+        int count,
+        IReadOnlyList<string> regions,
+        IReadOnlyList<Tag> tags,
+        Random rng)
     {
         var shuffledLastNames = LastNames.OrderBy(_ => rng.Next()).ToArray();
         var people = new List<Person>(count);
@@ -385,7 +397,7 @@ internal static class Program
             var username = MakeUsername(firstName, lastName, usernames);
             var region = regions[i % regions.Count]; // evenly spread
 
-            people.Add(new Person
+            var person = new Person
             {
                 Username = username,
                 FirstName = firstName,
@@ -394,11 +406,19 @@ internal static class Program
                 HomeCity = region,
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = "seed-script",
-            });
+            };
+            foreach (var t in SeedTagsOf(i)) person.Tags.Add(tags[t]);
+            people.Add(person);
         }
 
         return people;
     }
+
+    // Zero to three tags by the person's index, not the random generator, so the perf
+    // harness can give its synthetic people the same ones. Steps of two around six tags
+    // never land on the same tag twice in three steps.
+    private static IEnumerable<int> SeedTagsOf(int index) =>
+        Enumerable.Range(0, index % 4).Select(k => (index + 2 * k) % SeedTags.Length);
 
     // First initial plus last name, which is unique across the default 50 but starts to
     // collide once the name pool wraps ("Olivia Smith" and "Owen Smith" both want "osmith"),

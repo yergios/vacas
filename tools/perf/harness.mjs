@@ -109,14 +109,20 @@ const REGIONS = [
 // segments to draw: the period it opens on is around today, and Find date moves it to the
 // year before. The same people and the same plan each year, from a seed per year, and a
 // range answers every year's absences that overlap it.
+// The seed's tags and who carries them: tools/Seed/Program.cs's SeedTags and SeedTagsOf.
+const SEED_TAGS = ["Backend", "Design", "Frontend", "Operations", "Sales", "Support"];
+const seedTagIdsOf = (i) =>
+  Array.from({ length: i % 4 }, (_, k) => ((i + 2 * k) % SEED_TAGS.length) + 1);
+
 function synthetic(n) {
   const people = Array.from({ length: n }, (_, i) => ({
     id: i + 1,
     username: `user${i}`,
     displayName: `${FIRST[i % 30]} ${LAST[Math.floor(i / 30) % 30]}${i >= 900 ? " " + i : ""}`,
     homeCity: REGIONS[i % 10],
-    tagIds: [],
+    tagIds: seedTagIdsOf(i),
   }));
+  const tags = SEED_TAGS.map((name, i) => ({ id: i + 1, name }));
   people.sort((a, b) => a.displayName.localeCompare(b.displayName));
   const regionLabels = Object.fromEntries(
     REGIONS.flatMap((r) => [
@@ -128,7 +134,7 @@ function synthetic(n) {
   const ofYear = (year) => byYear.get(year) ?? byYear.set(year, absencesFor(people, year)).get(year);
   const byRange = new Map();
   return {
-    people: JSON.stringify({ people, regionLabels, tags: [] }),
+    people: JSON.stringify({ people, regionLabels, tags }),
     absences: (from, to) => {
       const key = `${from}..${to}`;
       if (!byRange.has(key)) {
@@ -547,6 +553,19 @@ async function measureOnce(traceFile) {
     await measure("region-filter-off", async () => (filtered = await toggleFirstRegion()), 10);
     if (filtered !== false) problems.push("the region filter did not turn off");
 
+    // Tag filter: the first tag, then Everyone, each a click in the Filter panel that closes
+    // it. The first button of the Tag section is Everyone, the second the first tag.
+    async function chooseTagOption(nth) {
+      await togglePopover("filter");
+      await frames(2);
+      await clickFirst(`[data-perf="tag-section"] > button:nth-of-type(${nth})`);
+      return evaluate(`document.querySelector('[data-perf="filter"] > button').textContent.trim()`);
+    }
+    await measure("tag-filter-on", async () => (filtered = await chooseTagOption(2)), 10);
+    if (filtered === "Filter") problems.push("the tag filter did not turn on");
+    await measure("tag-filter-off", async () => (filtered = await chooseTagOption(1)), 10);
+    if (filtered !== "Filter") problems.push("the tag filter did not turn off");
+
     // Full grid rebuild: Find date takes the year before the one in view, and its Enter moves
     // the period around 1 January of that year (every row's cells rebuild, cache miss), then
     // the year after the one in view then. Not optional: a control that cannot be found fails
@@ -689,6 +708,8 @@ const EXPECTED = [
   "period-shift-later",
   "region-filter-on",
   "region-filter-off",
+  "tag-filter-on",
+  "tag-filter-off",
   "find-date-prev-year",
   "find-date-next-year",
 ];

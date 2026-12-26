@@ -4,7 +4,7 @@
 protocol, performs the calendar's interactions (typing a search, clearing it, each sort
 mode, hovering across columns and rows, wheel scrolling, sweeping across the months,
 growing the period at either end and shifting it at 36 months, toggling a region filter,
-finding the year before and after by Find date) and reports what the renderer's main
+choosing a tag in the filter and going back to everyone, finding the year before and after by Find date) and reports what the renderer's main
 thread did for each one. No dependencies beyond Node 22+: it runs on the DevTools driver in
 `tools/browser`, which the [end-to-end tests](../e2e/README.md) share.
 
@@ -28,11 +28,12 @@ node tools/perf/harness.mjs 500      # 500 people: /api/people and /api/absences
 node tools/perf/harness.mjs 1000     # with synthetic payloads of the seed's shape
 ```
 
-The synthetic absences are generated for whichever range the page asks for, every year's
+The synthetic people carry the seed's tags, zero to three of six each, as
+`tools/Seed/Program.cs` gives them. The synthetic absences are generated for whichever range the page asks for, every year's
 that overlap it, so the calendar has something to draw whatever the date: the period it
 opens on, the quarters it grows and shifts by, and the years Find date moves it to. The
 harness finds the controls it drives by their `data-perf` attributes (`sort`, `sort-<mode>`,
-`filter`, `region`, `find-date`, `view-year`), not by their tooltips or labels; keep those
+`filter`, `region`, `tag-section`, `find-date`, `view-year`), not by their tooltips or labels; keep those
 attributes when reworking the header or the grid. The period grows and shifts with the
 scroll the harness sets (docs/decisions/0045): `period-grow-later` and `period-grow-earlier`
 bring the view within two months of either end, and `period-shift-later` does it at the
@@ -75,7 +76,7 @@ missing from the trace, no absence segment drawn after the cold load, after a gr
 shift of the period or after finding the previous year, a growth that added no quarter, a
 shift that dropped none or a period not grown to 36 months before it, the hover overlays
 not shown after the hover sweep, the sweep across the months moving less than about four
-months, or the region filter not turning on and off. A control the harness cannot find stops the run with an
+months, or the region or tag filter not turning on and off. A control the harness cannot find stops the run with an
 error naming its `data-perf` hook. Without `--budget`, these are printed as warnings.
 
 A run whose only failures are timing breaches is measured once more, in a fresh browser,

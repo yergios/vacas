@@ -22,11 +22,31 @@
             v-model="regionFilter"
             :groups="regionGroups"
           />
+          <!-- One tag at a time, as on the calendar; a handful of them (docs/decisions/0050), so
+               a native list, as the Audit log's actions are. Shown once some tag exists. -->
+          <select
+            v-if="tags.length > 0"
+            id="peopleTagFilter"
+            v-model="tagFilter"
+            aria-label="Tag"
+            class="field"
+          >
+            <option :value="null">All tags</option>
+            <option v-for="tag in tags" :key="tag.id" :value="tag.id">{{ tag.name }}</option>
+          </select>
         </div>
         <div class="flex items-center gap-3">
           <YearPicker v-if="canReadReports" v-model="statsYear">
             <span class="text-sm text-secondary">Stats for {{ statsYear }}</span>
           </YearPicker>
+          <button
+            v-if="canManagePeople && tags.length > 0"
+            type="button"
+            class="btn"
+            @click="tagsDialogOpen = true"
+          >
+            Tags
+          </button>
           <button v-if="canManagePeople" type="button" class="btn" @click="openPersonDialog()">
             + Add person
           </button>
@@ -66,6 +86,8 @@
                   >Home city</SortButton
                 >
               </th>
+              <!-- Not sortable: the page is never ordered by tag (docs/decisions/0050). -->
+              <th>Tags</th>
               <th v-if="canReadReports" class="num">
                 <SortButton
                   :active="sortBy === 'vacation'"
@@ -92,6 +114,7 @@
               <td>{{ person.displayName ?? person.username }}</td>
               <td class="text-secondary">{{ person.username }}</td>
               <td class="text-secondary">{{ regionLabel(person.homeCity) }}</td>
+              <td class="text-secondary">{{ tagNames(person.tagIds) }}</td>
               <td v-if="canReadReports" class="num text-secondary">
                 {{ statsLoading ? "…" : (statsByPerson.get(person.id)?.vacationDays ?? 0) }}
               </td>
@@ -149,6 +172,8 @@
       @saved="handlePersonSaved"
     />
 
+    <TagsDialog v-if="tagsDialogOpen" @close="tagsDialogOpen = false" @renamed="loadPage" />
+
     <ConfirmDialog
       v-if="personToDelete"
       title="Delete person"
@@ -175,12 +200,13 @@ import PersonDialog from "@/components/PersonDialog.vue";
 import RegionFilterSelect from "@/components/RegionFilterSelect.vue";
 import SearchField from "@/components/SearchField.vue";
 import SortButton from "@/components/SortButton.vue";
+import TagsDialog from "@/components/TagsDialog.vue";
 import YearPicker from "@/components/YearPicker.vue";
 import { useStaleGuard } from "@/composables/useStaleGuard";
 import { groupRegions } from "@/lib/regionGroups";
 import { usePeopleStore } from "@/stores/people";
 import { Permission } from "@/types/permission";
-import type { PeopleSortColumn, PersonAbsenceStatsDto, PersonDto } from "@/types/person";
+import type { PeopleSortColumn, PersonAbsenceStatsDto, PersonDto, TagDto } from "@/types/person";
 
 // Reachable at all with either permission (see adminSections.ts); which pieces of the
 // page that actually unlocks - the stats columns, adding, editing and deleting - is still
@@ -202,6 +228,15 @@ const peopleStore = usePeopleStore();
 const { regionLabels } = storeToRefs(peopleStore);
 const regionGroups = computed(() => groupRegions(regionLabels.value));
 
+// In the order of `tags`, which is by name, whatever order they were added in.
+function tagNames(ids: number[]): string {
+  if (ids.length === 0) return "—";
+  return tags.value
+    .filter((tag) => ids.includes(tag.id))
+    .map((tag) => tag.name)
+    .join(", ");
+}
+
 // Falls back to the bare code so a region that isn't in the team's current catalog (yet,
 // or anymore) still shows something, same as HomeView's own regionLabel.
 function regionLabel(code: string | null): string {
@@ -218,6 +253,9 @@ const PEOPLE_PAGE_SIZE = 25;
 const page = ref(1);
 const total = ref(0);
 const people = ref<PersonDto[]>([]);
+// Every tag, as the page's own response names them, in name order: fresh with each page, so
+// a rename shows in the table and the filter on the next load.
+const tags = ref<TagDto[]>([]);
 const pageLoading = ref(true);
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PEOPLE_PAGE_SIZE)));
 
@@ -228,6 +266,7 @@ const isLatestPageLoad = useStaleGuard();
 // slicing whatever 25 rows happened to load. See PersonService.GetPageAsync.
 const search = ref("");
 const regionFilter = ref<string[]>([]);
+const tagFilter = ref<number | null>(null);
 // Held so the search shortcut can close its panel: one left open would float over the page
 // with the focus gone, as on the calendar.
 const regionFilterSelect = ref<InstanceType<typeof RegionFilterSelect> | null>(null);
@@ -251,6 +290,7 @@ async function loadPage() {
     const result = await getPeoplePage(page.value, PEOPLE_PAGE_SIZE, {
       search: search.value.trim() || undefined,
       regions: regionFilter.value.length > 0 ? regionFilter.value : undefined,
+      tag: tagFilter.value ?? undefined,
       sortBy: sortBy.value,
       descending: descending.value,
       statsYear: canReadReports.value ? statsYear.value : undefined,
@@ -258,6 +298,7 @@ async function loadPage() {
     if (!isCurrent()) return;
     people.value = result.people;
     total.value = result.total;
+    tags.value = result.tags;
   } catch (error: unknown) {
     console.error("ERROR => Failed to load people:", error);
   } finally {
@@ -276,7 +317,16 @@ function reloadFromStart() {
   else page.value = 1;
 }
 
-watch([sortBy, descending], reloadFromStart);
+// One discrete pick, as a sort is, so not debounced.
+watch([sortBy, descending, tagFilter], reloadFromStart);
+
+// A tag pruned while it was the filter (TAG-3) would leave the list naming nothing and the
+// page matching nobody; it is All tags instead.
+watch(tags, (all) => {
+  if (tagFilter.value !== null && !all.some((tag) => tag.id === tagFilter.value)) {
+    tagFilter.value = null;
+  }
+});
 
 // Debounced, unlike sort: region filter is a multi-select checkbox panel, so picking
 // several regions is often several rapid clicks rather than the single discrete click a
@@ -343,6 +393,7 @@ onMounted(() => {
 
 // Who the dialog is editing, or null while it adds someone.
 const personDialogOpen = ref(false);
+const tagsDialogOpen = ref(false);
 const personToEdit = ref<PersonDto | null>(null);
 
 function openPersonDialog(person: PersonDto | null = null) {

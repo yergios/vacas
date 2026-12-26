@@ -3240,6 +3240,123 @@ test(
   }),
 );
 
+/** The People page's rows that one flow made, by name, with each one's Tags cell. */
+const adminTagRows = (prefix) => `[...document.querySelectorAll("main tbody tr")]
+  .map((tr) => [...tr.children].map((td) => td.textContent.trim()))
+  .filter((cells) => cells[0].startsWith(${JSON.stringify(prefix)}))
+  .map((cells) => ({ name: cells[0], tags: cells[3] }))`;
+
+/** The Tags dialog's rows: each tag's name and how many carry it. */
+const tagDialogRows = `[...document.querySelectorAll("[aria-modal=true] [data-tag-row]")]
+  .map((row) => ({
+    name: row.querySelector("[data-tag-name]")?.textContent.trim() ?? null,
+    count: row.querySelector("[data-tag-count]").textContent.trim(),
+  }))`;
+
+test(
+  "[PPL-7] [TAG-5] the People page shows each person's tags and filters by one; its Tags dialog renames a tag, refusing another's name, and the calendar's filter follows",
+  flow(async () => {
+    const made = [];
+    const add = async (username, displayName, tags) => {
+      const { status, body } = await api(APP_URL, "api/admin/people", {
+        method: "POST",
+        body: JSON.stringify({ username, displayName, homeCity: null, tags }),
+      });
+      assert.equal(status, 201, `adding ${displayName}`);
+      made.push(body.id);
+    };
+    try {
+      await add("e2e-admin-ann", "E2E Admin Ann", ["E2E Alpha"]);
+      await add("e2e-admin-ben", "E2E Admin Ben", ["E2E Beta", "e2e alpha"]);
+      const { body: roster } = await api(APP_URL, "api/people");
+      const tagId = (name) => roster.tags.find((t) => t.name === name).id;
+
+      await page.navigate(new URL("admin/people", APP_URL).href);
+      await page.waitFor(`${adminTagRows("E2E Admin")}.length === 2`, { what: "the two people made" });
+      assert.deepEqual(await page.evaluate(adminTagRows("E2E Admin")), [
+        { name: "E2E Admin Ann", tags: "E2E Alpha" },
+        { name: "E2E Admin Ben", tags: "E2E Alpha, E2E Beta" },
+      ]);
+
+      // One tag narrows the page; All tags is everyone again.
+      await setValue("#peopleTagFilter", String(tagId("E2E Beta")));
+      await page.waitFor(`JSON.stringify(${adminTagRows("E2E Admin")}.map((r) => r.name)) === '["E2E Admin Ben"]'`, {
+        what: "the page filtered to E2E Beta",
+      });
+      await setValue("#peopleTagFilter", "");
+      await page.waitFor(`${adminTagRows("E2E Admin")}.length === 2`, { what: "the page unfiltered" });
+
+      // The dialog: every tag, how many carry it, and a rename.
+      const open = async () => {
+        await page.click("main button", { text: "Tags" });
+        await page.waitFor(`${tagDialogRows}.length > 0`, { what: "the Tags dialog" });
+      };
+      await open();
+      assert.deepEqual(await openDialogAsRead(), { role: "dialog", name: "Tags", title: "Tags", close: "Close" });
+      const rows = await page.evaluate(tagDialogRows);
+      assert.deepEqual(
+        rows.filter((r) => r.name.startsWith("E2E")),
+        [
+          { name: "E2E Alpha", count: "2 people" },
+          { name: "E2E Beta", count: "1 person" },
+        ],
+      );
+      await press("Escape");
+      await page.waitFor(modalClosed, { what: "the dialog to close" });
+      await closesEachWay(open, {
+        cancel: false,
+        unchanged: async (way) => {
+          const { body } = await api(APP_URL, "api/people");
+          assert.ok(body.tags.some((t) => t.name === "E2E Alpha"), `${way} renamed a tag`);
+        },
+      });
+
+      await open();
+      const alpha = `[aria-modal=true] [data-tag-row="${tagId("E2E Alpha")}"]`;
+      await page.click(`${alpha} button`, { text: "Rename" });
+      await page.waitFor(`document.activeElement?.id === "tagRename"`, { what: "the rename field, focused" });
+      assert.equal(await page.evaluate(`document.querySelector("#tagRename").value`), "E2E Alpha");
+      await assertFieldsNamed("[aria-modal=true]", "the Tags dialog");
+
+      // Another tag's name, by any spelling, is refused with the API's reason.
+      await setValue("#tagRename", "e2e beta");
+      await press("Enter");
+      await page.waitFor(`document.querySelector("[aria-modal=true] [role=alert]")`, { what: "the refusal" });
+      assert.equal(
+        await page.evaluate(`document.querySelector("[aria-modal=true] [role=alert]").textContent.trim()`),
+        'A tag named "e2e beta" already exists.',
+      );
+
+      await setValue("#tagRename", "E2E Gamma");
+      await press("Enter");
+      await page.waitFor(`!document.querySelector("#tagRename")`, { what: "the rename to finish" });
+      assert.deepEqual(
+        (await page.evaluate(tagDialogRows)).filter((r) => r.name.startsWith("E2E")),
+        [
+          { name: "E2E Beta", count: "1 person" },
+          { name: "E2E Gamma", count: "2 people" },
+        ],
+      );
+      await press("Escape");
+      await page.waitFor(`${adminTagRows("E2E Admin")}.some((r) => r.tags === "E2E Beta, E2E Gamma")`, {
+        what: "the new name in the table",
+      });
+
+      // The calendar's filter offers the new name.
+      await openCalendar();
+      await page.click('[data-perf="filter"] > button');
+      await page.waitFor(`document.querySelector('[data-perf="tag-section"]')`, { what: "the Tag section" });
+      const offered = await page.evaluate(
+        `[...document.querySelectorAll('[data-perf="tag-option"]')].map((b) => b.textContent.trim())`,
+      );
+      assert.ok(offered.includes("E2E Gamma") && !offered.includes("E2E Alpha"), `offered ${offered}`);
+      await press("Escape");
+    } finally {
+      for (const id of made) await api(APP_URL, `api/admin/people/${id}`, { method: "DELETE" });
+    }
+  }),
+);
+
 test(
   "[AUTH-8] [UI-9] signing out leaves nothing under the app's storage prefix",
   flow(async () => {

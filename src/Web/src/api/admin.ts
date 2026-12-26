@@ -6,6 +6,7 @@ import type {
   AllAbsenceStatsResponse,
   CreatePersonRequest,
   PersonDto,
+  TagDto,
   UpdatePersonRequest,
 } from "../types/person";
 
@@ -25,6 +26,14 @@ export function updatePerson(id: number, request: UpdatePersonRequest): Promise<
 
 export async function deletePerson(id: number): Promise<void> {
   await apiFetch(`/api/admin/people/${id}`, { method: "DELETE" });
+}
+
+/** A tag's new name, by TAG-1; another tag's name is refused, not merged into it (TAG-5). */
+export function renameTag(id: number, name: string): Promise<TagDto> {
+  return apiJson(`/api/admin/tags/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ name }),
+  });
 }
 
 export function getAllPeopleStats(year: number): Promise<AllAbsenceStatsResponse> {

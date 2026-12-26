@@ -43,6 +43,14 @@ public static class TagNames
         return (clean, null);
     }
 
+    /// <summary>Clean names, each tag once, the first spelling kept: what an import's rows
+    /// name between them, which no one profile's limit applies to.</summary>
+    public static IReadOnlyList<string> Distinct(IEnumerable<string> cleanNames)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        return [.. cleanNames.Where(name => seen.Add(Normalize(name)))];
+    }
+
     /// <summary>A profile's tags, each cleaned, the same tag given twice counted once (the
     /// first spelling kept), or the first reason the list cannot be saved.</summary>
     public static (IReadOnlyList<string> Names, string? Error) CleanAll(IEnumerable<string?> names)

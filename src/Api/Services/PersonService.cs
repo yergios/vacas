@@ -382,6 +382,11 @@ public sealed class PersonService(
     private const string LastNameColumn = "LASTNAME";
     private const string DisplayNameColumn = "DISPLAYNAME";
     private const string HomeCityColumn = "HOMECITY";
+    private const string TagsColumn = "TAGS";
+
+    // A cell's tags: names separated by ';', since ',' already separates the cells. An
+    // empty part, as "a;;b" or a trailing ';' leaves, is no tag rather than a bad one.
+    private const char TagSeparator = ';';
 
     private static string NormalizeColumn(string header) =>
         new string([.. header.Where(char.IsLetterOrDigit)]).ToUpperInvariant();
@@ -408,6 +413,7 @@ public sealed class PersonService(
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var created = new List<string>();
+        var newPeople = new List<(Person Person, IReadOnlyList<string> Tags)>();
         var skipped = new List<ImportPersonIssue>();
         var failed = new List<ImportPersonIssue>();
         // Deduplicated up front: an import of fifty people from three offices should cost
@@ -441,6 +447,14 @@ public sealed class PersonService(
             if (displayName.Length == 0)
                 displayName = username;
 
+            var (tags, tagError) = TagNames.CleanAll(
+                Field(row, columns, TagsColumn).Split(TagSeparator, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+            if (tagError is not null)
+            {
+                failed.Add(new ImportPersonIssue(line, username, tagError));
+                continue;
+            }
+
             // Blank optional columns become null: an empty string would fail the region
             // code pattern, where absent is perfectly valid.
             var request = new CreatePersonRequest(
@@ -448,7 +462,8 @@ public sealed class PersonService(
                 NullIfEmpty(firstName),
                 NullIfEmpty(lastName),
                 displayName,
-                NullIfEmpty(Field(row, columns, HomeCityColumn)));
+                NullIfEmpty(Field(row, columns, HomeCityColumn)),
+                tags);
 
             // The same annotations the API validates a single POST against, so an import
             // can't sneak in anything the endpoint would have rejected.
@@ -460,7 +475,7 @@ public sealed class PersonService(
                 continue;
             }
 
-            db.People.Add(new Person
+            newPeople.Add((new Person
             {
                 Username = request.Username,
                 FirstName = request.FirstName,
@@ -469,7 +484,7 @@ public sealed class PersonService(
                 HomeCity = request.HomeCity,
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = actorUsername,
-            });
+            }, tags));
 
             created.Add(username);
 
@@ -477,7 +492,24 @@ public sealed class PersonService(
                 arrivedIn.Add(request.HomeCity);
         }
 
-        await db.SaveChangesAsync(ct);
+        // Every row's tags resolved at once, so a new tag that several rows name, in any
+        // spelling, is made once (TAG-1, TAG-3).
+        await using (var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
+        {
+            var allNames = TagNames.Distinct(newPeople.SelectMany(p => p.Tags));
+            var byNormalized = (await ResolveTagsAsync(allNames, ct))
+                .ToDictionary(t => t.NormalizedName, StringComparer.Ordinal);
+
+            foreach (var (person, tags) in newPeople)
+            {
+                foreach (var name in tags)
+                    person.Tags.Add(byNormalized[TagNames.Normalize(name)]);
+                db.People.Add(person);
+            }
+
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
 
         // One entry for the file rather than one per row: the individual people are on the
         // people list, and what an import is worth knowing about later is that it happened,

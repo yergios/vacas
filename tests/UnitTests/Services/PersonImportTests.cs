@@ -1,6 +1,7 @@
 using Api.Data.Models;
 using Api.Services;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Shouldly;
@@ -221,5 +222,57 @@ public sealed class PersonImportTests : SqliteTestBase
             """, Actor);
 
         teamRegions.Synced.ShouldBeEmpty();
+    }
+    [Fact]
+    [Trait("Spec", "PPL-10")]
+    [Trait("Spec", "TAG-3")]
+    public async Task ImportAsync_GivesEachRowItsTags_MakingANewTagOnceInAnySpelling()
+    {
+        var result = await CreateService().ImportAsync(
+            """
+            username,Tags
+            jdoe,Équipe; Backend
+            asmith,"ÉQUIPE;;ops;"
+            bwayne,
+            """, Actor);
+
+        result.Created.ShouldBe(["jdoe", "asmith", "bwayne"]);
+        Db.Tags.AsNoTracking().Select(t => t.Name).ToList().ShouldBe(["Backend", "Équipe", "ops"], ignoreOrder: true);
+
+        List<string> TagsOf(string username) =>
+            [.. Db.People.AsNoTracking().Where(p => p.Username == username)
+                .SelectMany(p => p.Tags).Select(t => t.Name).Order()];
+        TagsOf("jdoe").ShouldBe(["Backend", "Équipe"], ignoreOrder: true);
+        TagsOf("asmith").ShouldBe(["Équipe", "ops"], ignoreOrder: true);
+        TagsOf("bwayne").ShouldBeEmpty();
+    }
+
+    [Fact]
+    [Trait("Spec", "PPL-11")]
+    [Trait("Spec", "TAG-1")]
+    public async Task ImportAsync_FailsARowWithAnInvalidTag_WithItsLine_AndImportsTheRest()
+    {
+        var result = await CreateService().ImportAsync(
+            $"username,tags\njdoe,Backend\nasmith,{new string('x', 41)}\n", Actor);
+
+        result.Created.ShouldBe(["jdoe"]);
+        var failed = result.Failed.ShouldHaveSingleItem();
+        (failed.Row, failed.Username).ShouldBe((3, "asmith"));
+        failed.Reason.ShouldContain("longer than 40 characters");
+        Db.Tags.Select(t => t.Name).ToList().ShouldBe(["Backend"]);
+    }
+
+    [Fact]
+    [Trait("Spec", "PPL-11")]
+    [Trait("Spec", "TAG-2")]
+    public async Task ImportAsync_FailsARowWithMoreThanTwentyTags()
+    {
+        var tags = string.Join(";", Enumerable.Range(1, 21).Select(i => $"Tag {i}"));
+
+        var result = await CreateService().ImportAsync($"username,tags\njdoe,{tags}\n", Actor);
+
+        result.Created.ShouldBeEmpty();
+        result.Failed.ShouldHaveSingleItem().Row.ShouldBe(2);
+        Db.Tags.Count().ShouldBe(0);
     }
 }

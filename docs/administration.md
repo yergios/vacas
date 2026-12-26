@@ -29,6 +29,7 @@ asmith,Alan,Smith,CH-ZH
 | `firstName`, `lastName` | Up to 100 characters each. |
 | `displayName` | Defaults to "First Last", or the username when neither is given. |
 | `homeCity` | ISO 3166-2, e.g. `ES-MD` or just `ES`. Blank is fine. Importing someone into a region new to the team pulls its holidays in. |
+| `tags` | Names separated by `;`, e.g. `Backend; Madrid office`, up to 20, each up to 40 characters. Case is ignored, so `backend` is the `Backend` tag; a name no tag has yet makes one. Quote the cell if a name holds a comma. |
 
 Header names are matched loosely — case, spaces and underscores are ignored, so `Home City`, `home_city` and `homeCity` are the same column — and column order doesn't matter. Quoted fields, embedded commas and a UTF-8 BOM are all handled, so a spreadsheet export works as-is.
 

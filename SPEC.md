@@ -139,8 +139,10 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 - **PPL-10** `POST /api/admin/people/import` (`PeopleManage`) must accept CSV whose first row
   is a header containing a `username` column. Header matching ignores case, spaces and
   underscores, and column order. Quoted fields, embedded commas and a UTF-8 BOM must be
-  handled. `[test]`
-- **PPL-11** Each row must be validated by the same rules as a single create (PPL-3). A row
+  handled. An optional `tags` column holds names separated by `;`, an empty part naming no
+  tag; a name no tag has makes the tag (TAG-3), once however many rows name it. `[test]`
+- **PPL-11** Each row must be validated by the same rules as a single create (PPL-3, and
+  TAG-1 and TAG-2 for its tags). A row
   with no username or invalid fields is reported as failed with its line number; a username
   that already exists, in the app or earlier in the file, is reported as skipped and never
   updated. Valid rows are imported even when others fail. `[test]`

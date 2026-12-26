@@ -158,4 +158,109 @@ public sealed class PeopleEndpointTests
 
         page.People.Select(p => p.Username).ShouldBe(expected);
     }
+
+    [Fact]
+    [Trait("Spec", "TAG-4")]
+    [Trait("Spec", "TAG-6")]
+    public async Task AMember_SetsTheirOwnTags_AndEveryoneReadsThem()
+    {
+        using var app = new TestApp(("Auth:DevUser:Username", "jdoe")) { Permissions = [] };
+        using var client = app.CreateClient();
+
+        using var created = await client.PostAsJsonAsync(People, new UpdatePersonRequest("JD", null, ["Backend"]));
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        using var updated = await client.PutAsJsonAsync(
+            Url("/api/people/me"), new UpdatePersonRequest("JD", null, ["backend", "Ops"]));
+        updated.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        var all = (await client.GetFromJsonAsync<PeopleResponse>(People)).ShouldNotBeNull();
+        all.Tags.Select(t => t.Name).ShouldBe(["Backend", "Ops"]);
+        all.People.Single().TagIds.ShouldBe([.. all.Tags.Select(t => t.Id).Order()]);
+
+        // The profile the app keeps for the signed-in member carries them too.
+        var me = (await client.GetFromJsonAsync<PersonDto>(Url("/api/people/me"))).ShouldNotBeNull();
+        me.TagIds.ShouldBe(all.People.Single().TagIds);
+    }
+
+    // Their own profile is all a member's update reaches: another's tags, and the tag
+    // they share, are untouched by it.
+    [Fact]
+    [Trait("Spec", "TAG-4")]
+    public async Task AMembersUpdate_LeavesAnotherMembersTagsAlone()
+    {
+        using var app = new TestApp(("Auth:DevUser:Username", "jdoe")) { Permissions = [] };
+        using var client = app.CreateClient();
+        using var created = await client.PostAsJsonAsync(People, new UpdatePersonRequest("JD", null, ["Backend"]));
+        var backend = app.Query(db => db.Tags.Single().Id);
+        app.Seed(db => db.People.Add(new() { Username = "other", DisplayName = "Other", CreatedBy = "admin" }));
+        app.Seed(db => db.PersonTags.Add(new()
+        {
+            PersonId = db.People.Single(p => p.Username == "other").Id,
+            TagId = backend,
+        }));
+
+        using var updated = await client.PutAsJsonAsync(Url("/api/people/me"), new UpdatePersonRequest("JD", null, []));
+        updated.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        app.Query(db => db.PersonTags.Select(pt => pt.PersonId).ToList())
+            .ShouldBe([app.Query(db => db.People.Single(p => p.Username == "other").Id)]);
+        app.Query(db => db.Tags.Select(t => t.Name).ToList()).ShouldBe(["Backend"]);
+
+        using var forbidden = await client.PutAsJsonAsync(
+            Url($"/api/admin/people/{app.Query(db => db.People.Single(p => p.Username == "other").Id)}"),
+            new UpdatePersonRequest("Other", null, []));
+        forbidden.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    [Trait("Spec", "TAG-1")]
+    public async Task AnInvalidTag_IsABadRequestNamingIt()
+    {
+        using var app = new TestApp(("Auth:DevUser:Username", "jdoe")) { Permissions = [] };
+        using var client = app.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            People, new UpdatePersonRequest("JD", null, [new string('x', 41)]));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("longer than 40 characters");
+        app.Query(db => db.People.Count()).ShouldBe(0);
+    }
+
+    [Fact]
+    [Trait("Spec", "PPL-5")]
+    [Trait("Spec", "TAG-4")]
+    public async Task APeopleManager_SetsSomeoneElsesTags()
+    {
+        using var app = new TestApp { Permissions = [Permissions.PeopleManage] };
+        using var client = app.CreateClient();
+
+        using var created = await client.PostAsJsonAsync(
+            Url("/api/admin/people"), new CreatePersonRequest("someone", null, null, "Someone", null, ["Ops"]));
+        var person = (await created.Content.ReadFromJsonAsync<PersonDto>()).ShouldNotBeNull();
+
+        using var updated = await client.PutAsJsonAsync(
+            Url($"/api/admin/people/{person.Id}"), new UpdatePersonRequest("Someone", null, ["Backend"]));
+
+        updated.StatusCode.ShouldBe(HttpStatusCode.OK);
+        app.Query(db => db.Tags.Select(t => t.Name).ToList()).ShouldBe(["Backend"]);
+    }
+
+    [Fact]
+    [Trait("Spec", "PPL-7")]
+    public async Task ThePagedList_FiltersByATag()
+    {
+        using var app = new TestApp { Permissions = [Permissions.PeopleManage] };
+        using var client = app.CreateClient();
+        foreach (var (username, tags) in new[] { ("alice", new[] { "Backend" }), ("bob", new[] { "Ops" }) })
+            (await client.PostAsJsonAsync(
+                Url("/api/admin/people"), new CreatePersonRequest(username, null, null, username, null, tags))).Dispose();
+        var backend = app.Query(db => db.Tags.Single(t => t.Name == "Backend").Id);
+
+        var page = (await client.GetFromJsonAsync<PeoplePageResponse>(Url($"/api/people/paged?tag={backend}"))).ShouldNotBeNull();
+
+        page.People.Select(p => p.Username).ShouldBe(["alice"]);
+        page.Tags.Select(t => t.Name).ShouldBe(["Backend", "Ops"]);
+    }
 }

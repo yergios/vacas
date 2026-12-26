@@ -49,6 +49,7 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
 | Manual holiday | A bank holiday a member added by hand |
 | Synced holiday | A bank holiday written by the holiday sync from the configured source |
 | Permission | One of `PeopleManage`, `ReportsRead`, `HolidaysSync`, `AuditRead` |
+| Tag | A name a person carries, any number of them; it exists while somebody does ([TAG-3](#tag-tags)) |
 
 ---
 
@@ -117,15 +118,17 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   conflict (409). `[test]`
 - **PPL-3** Display, first and last names must be at most 100 characters. A home region, when
   given, must be a valid region code ([REG-1](#reg-regions)). `[test]`
-- **PPL-4** A member must be able to update their own display name and home region, and to
-  delete their own profile. `[test]`
-- **PPL-5** A holder of `PeopleManage` must be able to create, update and delete any profile.
-  A profile created this way must name a username; a missing or blank one is a 400. `[test]`
+- **PPL-4** A member must be able to update their own display name, home region and tags
+  ([TAG-4](#tag-tags)), and to delete their own profile. `[test]`
+- **PPL-5** A holder of `PeopleManage` must be able to create, update and delete any profile,
+  its tags included. A profile created this way must name a username; a missing or blank one
+  is a 400. `[test]`
 - **PPL-6** Deleting a person must delete their absences with them, and must record one audit
   entry stating how many absences went. `[test]`
 - **PPL-7** Every member must be able to list all people. The paged list must support search
   by display name (falling back to username), filtering by regions where a country matches
-  its own subdivisions, and sorting; page size must be clamped to 1..200, default 25. `[test]`
+  its own subdivisions, filtering by one tag (an id no tag has matches nobody), and sorting;
+  page size must be clamped to 1..200, default 25. `[test]`
 - **PPL-8** Sorting the people list by an absence-total column must require `ReportsRead`.
   `[test]`
 - **PPL-9** A search term must match literally: `%`, `_` and the escape character in it are
@@ -241,10 +244,33 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   when a name is missing. The country code must be validated before it reaches the source.
   `[test]`
 
+## TAG: Tags
+
+- **TAG-1** A tag's name is trimmed and its runs of whitespace made one space; it must then be
+  1 to 40 characters with no control character. Two names are the same tag when they are
+  equal ignoring case (`ToUpperInvariant`, so `équipe` and `Équipe` are one tag); the name
+  as first saved is the one shown. A request with an invalid name is a 400 naming it.
+  `[test]`
+- **TAG-2** A profile carries at most 20 tags. The same tag twice in one request counts
+  once. More than 20 is a 400. `[test]`
+- **TAG-3** Tags must follow the people who carry them: saving a profile with a name no tag
+  has makes that tag, and a tag nobody carries any more, by an update, a deletion of a
+  person or a cascade, must be deleted in the same transaction. No route creates or deletes a
+  tag by itself ([0050](docs/decisions/0050-tags-carried-by-people.md)). `[test]`
+- **TAG-4** A member must be able to set their own tags when creating their profile and when
+  updating it (PPL-1, PPL-4), by name. An update that gives no tags leaves them as they are;
+  an empty list removes them all. A member must not be able to set another member's tags.
+  `[test]`
+- **TAG-6** Every member must be able to read every tag and who carries it: the people list
+  carries each person's tag ids and every tag's id and name. `[test]`
+- **TAG-7** A tag grants nothing: no permission, route or visibility depends on one.
+  `[review]`
+
 ## AUD: Audit log
 
 - **AUD-1** The audit log must record, with the acting username, time, action, target and a
-  description: profile create, update (only when something changed) and delete; imports;
+  description: profile create, update (only when something changed) and delete, naming the
+  profile's tags as they name its region; imports;
   absence create, update and delete; manual holiday add, edit and delete; hand-triggered
   syncs. `[test]`
 - **AUD-2** No audit entry may contain an absence note. `[test]`
@@ -252,7 +278,7 @@ when, and which public holidays apply to whom. It coordinates; it does not admin
   retention sweep. Entries must survive the deletion of the people they name. `[test]`
 - **AUD-4** Reading the log must require `AuditRead`, support search, action and time
   filters and sorting, and clamp the page size to 1..200, default 50. `[test]`
-- **AUD-5** Changes the system makes on its own (scheduled syncs, region pruning, the
+- **AUD-5** Changes the system makes on its own (scheduled syncs, region and tag pruning, the
   retention sweep, cascaded deletes) are not audited; they are logged to the application log
   instead. `[review]`
 

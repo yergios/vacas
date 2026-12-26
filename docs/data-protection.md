@@ -27,6 +27,7 @@ identity provider, your hosting.
 | `Username` | Identity. Comes from your identity provider's configured username claim. |
 | `FirstName`, `LastName`, `DisplayName` | Shown on the calendar row and anywhere a person is named. |
 | `HomeCity` | An ISO 3166-2 region code, e.g. `CH-ZH`. Decides which public holidays apply to them. Not an address. |
+| Tags (`Tag`, `PersonTag`) | Names for the groups a person is in, up to 20, set by the person or a `PeopleManage` holder. Every member sees every tag and who carries it, and a profile's audit entries name its tags. A tag is deleted when nobody carries it ([0050](decisions/0050-tags-carried-by-people.md)). |
 | `CreatedAt`, `UpdatedAt`, `CreatedBy`, `UpdatedBy` | Who set this record up and when. |
 
 ### Absences (`Absence`)
@@ -42,9 +43,11 @@ Part of the day (`PartOfDay`), and `Other`; illness is recorded as `Other`, or a
 the day for a few hours, and neither says why someone is away. Consequently **this app is
 not designed to store special-category data**, and you should keep it that way.
 
-The one place that guarantee can leak is the free-text **note**. It is the only field
-whose contents nobody can predict, and a person can type anything into it. Two things
-follow:
+Two fields take any text: a profile's **tags** and an absence's **note**. A tag is a
+name for a group, seen by the whole team and named in the audit log, as a display name is,
+so what a tag says is said to everyone. The **note** is the place that guarantee can leak:
+it is written for its author alone, its contents nobody can predict, and a person can type
+anything into it. Two things follow:
 
 - Notes are shown to their author only. The API leaves them out of every response to
   anyone else, admins included, rather than leaving the browser to hide them. Nothing

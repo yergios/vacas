@@ -30,7 +30,8 @@ public sealed class PersonServiceTests : SqliteTestBase
             teamRegions,
             new RegionLabels(NullLogger<RegionLabels>.Instance),
             audit,
-            absences);
+            absences,
+            NullLogger<PersonService>.Instance);
     }
 
     private static CreatePersonRequest CreateRequest(string username) =>
@@ -208,7 +209,7 @@ public sealed class PersonServiceTests : SqliteTestBase
         await sut.CreateAsync(CreateRequestNamed("asmith", "Alice Smith"), "admin");
         await sut.CreateAsync(CreateRequestNamed("bjones", "Bob Jones"), "admin");
 
-        var result = await sut.GetPageAsync(1, 25, "smith", null, PersonSortColumn.Name, false, null);
+        var result = await sut.GetPageAsync(1, 25, "smith", null, null, PersonSortColumn.Name, false, null);
 
         result.Total.ShouldBe(1);
         result.People.ShouldHaveSingleItem().DisplayName.ShouldBe("Alice Smith");
@@ -221,7 +222,7 @@ public sealed class PersonServiceTests : SqliteTestBase
         await sut.CreateAsync(CreateRequestNamed("jdoe1", "j_doe"), "admin");
         await sut.CreateAsync(CreateRequestNamed("jdoe2", "jxdoe"), "admin");
 
-        var result = await sut.GetPageAsync(1, 25, "j_doe", null, PersonSortColumn.Name, false, null);
+        var result = await sut.GetPageAsync(1, 25, "j_doe", null, null, PersonSortColumn.Name, false, null);
 
         result.Total.ShouldBe(1);
         result.People.ShouldHaveSingleItem().DisplayName.ShouldBe("j_doe");
@@ -235,8 +236,8 @@ public sealed class PersonServiceTests : SqliteTestBase
         await sut.CreateAsync(CreateRequestNamed("b", "Same Name"), "admin");
         await sut.CreateAsync(CreateRequestNamed("c", "Same Name"), "admin");
 
-        var firstPage = await sut.GetPageAsync(1, 2, null, null, PersonSortColumn.Name, false, null);
-        var secondPage = await sut.GetPageAsync(2, 2, null, null, PersonSortColumn.Name, false, null);
+        var firstPage = await sut.GetPageAsync(1, 2, null, null, null, PersonSortColumn.Name, false, null);
+        var secondPage = await sut.GetPageAsync(2, 2, null, null, null, PersonSortColumn.Name, false, null);
 
         firstPage.People.Select(p => p.Username).ShouldBe(["a", "b"]);
         secondPage.People.Select(p => p.Username).ShouldBe(["c"]);
@@ -250,7 +251,7 @@ public sealed class PersonServiceTests : SqliteTestBase
         await sut.CreateAsync(CreateRequestIn("asturias", "ES-AS"), "admin");
         await sut.CreateAsync(CreateRequestIn("california", "US-CA"), "admin");
 
-        var result = await sut.GetPageAsync(1, 25, null, ["ES"], PersonSortColumn.Name, false, null);
+        var result = await sut.GetPageAsync(1, 25, null, ["ES"], null, PersonSortColumn.Name, false, null);
 
         result.Total.ShouldBe(2);
         result.People.Select(p => p.Username).ShouldBe(["madrid", "asturias"], ignoreOrder: true);
@@ -264,7 +265,7 @@ public sealed class PersonServiceTests : SqliteTestBase
         await sut.CreateAsync(CreateRequest("bob"), "admin");
         await sut.CreateAsync(CreateRequest("carl"), "admin");
 
-        var result = await sut.GetPageAsync(1, 25, null, null, PersonSortColumn.Username, descending: true, null);
+        var result = await sut.GetPageAsync(1, 25, null, null, null, PersonSortColumn.Username, descending: true, null);
 
         result.People.Select(p => p.Username).ShouldBe(["carl", "bob", "alice"]);
     }
@@ -291,8 +292,8 @@ public sealed class PersonServiceTests : SqliteTestBase
             person,
             new CreateAbsenceRequest(new DateOnly(2026, 4, 6), new DateOnly(2026, 4, 17), AbsenceType.Vacation, null));
 
-        var firstPage = await sut.GetPageAsync(1, 2, null, null, PersonSortColumn.Vacation, false, 2026);
-        var secondPage = await sut.GetPageAsync(2, 2, null, null, PersonSortColumn.Vacation, false, 2026);
+        var firstPage = await sut.GetPageAsync(1, 2, null, null, null, PersonSortColumn.Vacation, false, 2026);
+        var secondPage = await sut.GetPageAsync(2, 2, null, null, null, PersonSortColumn.Vacation, false, 2026);
 
         firstPage.Total.ShouldBe(3);
         firstPage.People.Select(p => p.Username).ShouldBe(["noVacation", "oneWeek"]);

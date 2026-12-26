@@ -17,4 +17,7 @@ public sealed class Person
     public string? UpdatedBy { get; set; }
 
     public ICollection<Absence> Absences { get; } = [];
+
+    // Loaded only when a query includes it, as Absences is.
+    public ICollection<Tag> Tags { get; } = [];
 }

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Data;
 
 using Api.Data;
 using Api.Data.Models;
@@ -14,17 +15,114 @@ public sealed class PersonService(
     ITeamRegionService teamRegions,
     RegionLabels regionLabels,
     IAuditLog audit,
-    IAbsenceService absenceService) : IPersonService
+    IAbsenceService absenceService,
+    ILogger<PersonService> logger) : IPersonService
 {
     // What a person was, for a log entry that still reads sensibly once they are gone.
-    private static string Describe(Person person) =>
-        person.HomeCity is null ? person.Username : $"{person.Username}, {person.HomeCity}";
+    // Their tags are named as their region is (AUD-1).
+    private static string Describe(Person person)
+    {
+        var description = person.HomeCity is null ? person.Username : $"{person.Username}, {person.HomeCity}";
+        return person.Tags.Count == 0 ? description : $"{description}; tags {TagList(person.Tags)}";
+    }
+
+    private static string TagList(IEnumerable<Tag> tags)
+    {
+        var names = tags.Select(t => t.Name).Order(StringComparer.InvariantCultureIgnoreCase).ToList();
+        return names.Count == 0 ? "none" : string.Join(", ", names);
+    }
+
+    private static IReadOnlyList<int> TagIdsOf(Person person) => [.. person.Tags.Select(t => t.Id).Order()];
+
+    /// <summary>The names a request gave, cleaned, or a 400 saying what is wrong with them.
+    /// </summary>
+    private static IReadOnlyList<string> CleanTags(IReadOnlyList<string> names)
+    {
+        var (clean, error) = TagNames.CleanAll(names);
+        return error is null ? clean : throw new InvalidInputException(error);
+    }
+
+    // The tags for these clean names: the existing one for a name equal to its own
+    // (TAG-1), and a new one, added to the context, for any other. Run inside the write
+    // transaction, so two saves naming one new tag at once cannot both make it.
+    private async Task<List<Tag>> ResolveTagsAsync(IReadOnlyList<string> names, CancellationToken ct)
+    {
+        if (names.Count == 0) return [];
+
+        var normalized = names.Select(TagNames.Normalize).ToList();
+        var existing = await db.Tags.Where(t => normalized.Contains(t.NormalizedName)).ToListAsync(ct);
+        var byNormalized = existing.ToDictionary(t => t.NormalizedName, StringComparer.Ordinal);
+
+        var resolved = new List<Tag>(names.Count);
+        foreach (var name in names)
+        {
+            var key = TagNames.Normalize(name);
+            if (!byNormalized.TryGetValue(key, out var tag))
+            {
+                tag = new Tag { Name = name, NormalizedName = key };
+                db.Tags.Add(tag);
+                byNormalized[key] = tag;
+            }
+
+            resolved.Add(tag);
+        }
+
+        return resolved;
+    }
+
+    // Tags follow the people who carry them (TAG-3): one nobody carries any more is gone.
+    // Every such tag rather than only the ones this change touched, so a tag left behind
+    // by anything else is swept by the next save. Not audited, like region pruning (AUD-5).
+    private async Task PruneUncarriedTagsAsync(CancellationToken ct)
+    {
+        var pruned = await db.Tags
+            .Where(t => !db.PersonTags.Any(pt => pt.TagId == t.Id))
+            .ExecuteDeleteAsync(ct);
+
+        if (pruned > 0)
+            logger.LogInformation("Removed {Count} tag(s): no one carries them any more.", pruned);
+    }
+
+    // Each person's tag ids, ascending, for the people asked about or for everyone.
+    private async Task<Dictionary<int, IReadOnlyList<int>>> TagIdsByPersonAsync(
+        IReadOnlyCollection<int>? personIds, CancellationToken ct)
+    {
+        var pairs = personIds is null
+            ? db.PersonTags
+            : db.PersonTags.Where(pt => personIds.Contains(pt.PersonId));
+
+        var rows = await pairs.AsNoTracking().ToListAsync(ct);
+        return rows
+            .GroupBy(pt => pt.PersonId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<int>)[.. g.Select(pt => pt.TagId).Order()]);
+    }
+
+    private async Task<IReadOnlyList<TagDto>> AllTagsAsync(CancellationToken ct)
+    {
+        var tags = await db.Tags.AsNoTracking().ToListAsync(ct);
+        return [.. tags
+            .OrderBy(t => t.Name, StringComparer.InvariantCultureIgnoreCase)
+            .ThenBy(t => t.Id)
+            .Select(TagDto.FromEntity)];
+    }
+
+    private static IReadOnlyList<PersonDto> ToDtos(
+        IEnumerable<Person> people, Dictionary<int, IReadOnlyList<int>> tagIds) =>
+        [.. people.Select(p => PersonDto.FromEntity(p, tagIds.GetValueOrDefault(p.Id, [])))];
+
+    public async Task<PersonDto> ToDtoAsync(Person person, CancellationToken ct = default)
+    {
+        var tagIds = await TagIdsByPersonAsync([person.Id], ct);
+        return PersonDto.FromEntity(person, tagIds.GetValueOrDefault(person.Id, []));
+    }
 
     public async Task<PersonDto> CreateAsync(
         CreatePersonRequest request, string actorUsername, CancellationToken ct = default)
     {
         if (await db.People.AnyAsync(p => p.Username == request.Username, ct))
             throw new ConflictException("A person already exists for this account.");
+
+        var tagNames = CleanTags(request.Tags ?? []);
 
         var person = new Person
         {
@@ -37,15 +135,24 @@ public sealed class PersonService(
             CreatedBy = actorUsername,
         };
 
-        db.People.Add(person);
-        await db.SaveChangesAsync(ct);
+        // Serializable: SQLite takes the write lock the instant this transaction opens, so
+        // the tags resolved here are still the tags when the person is written with them.
+        await using (var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
+        {
+            foreach (var tag in await ResolveTagsAsync(tagNames, ct))
+                person.Tags.Add(tag);
+
+            db.People.Add(person);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
 
         await audit.RecordAsync(AuditActions.PersonCreated, person.DisplayName, Describe(person), ct);
 
         // Somewhere new to the team brings its holidays in with it.
         await teamRegions.EnsureSyncedAsync(person.HomeCity, ct);
 
-        return PersonDto.FromEntity(person);
+        return PersonDto.FromEntity(person, TagIdsOf(person));
     }
 
     public async Task<PeopleResponse> GetAllAsync(CancellationToken ct = default)
@@ -64,7 +171,8 @@ public sealed class PersonService(
             labels[country] = regionLabels.For(country);
         }
 
-        return new([.. people.Select(p => PersonDto.FromEntity(p))], labels);
+        var tagIds = await TagIdsByPersonAsync(null, ct);
+        return new(ToDtos(people, tagIds), labels, await AllTagsAsync(ct));
     }
 
     public async Task<PeoplePageResponse> GetPageAsync(
@@ -72,12 +180,17 @@ public sealed class PersonService(
         int pageSize,
         string? search,
         IReadOnlyList<string>? regions,
+        int? tag,
         string sortBy,
         bool descending,
         int? statsYear,
         CancellationToken ct = default)
     {
         var query = db.People.AsQueryable();
+
+        // An id no tag has matches nobody, as a region nobody is in does (PPL-7).
+        if (tag is not null)
+            query = query.Where(p => db.PersonTags.Any(pt => pt.PersonId == p.Id && pt.TagId == tag));
 
         // DisplayName ?? Username, matching how names are displayed and sorted everywhere
         // else: DisplayName can legitimately be null, and LIKE against NULL matches
@@ -124,7 +237,7 @@ public sealed class PersonService(
         var total = await query.CountAsync(ct);
         var people = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
-        return new([.. people.Select(p => PersonDto.FromEntity(p))], total);
+        return await PageResponseAsync(people, total, ct);
     }
 
     // Vacation/other totals aren't database columns - they're a per-year, day-by-day
@@ -164,14 +277,18 @@ public sealed class PersonService(
 
         var pageOfPeople = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
-        return new(
-            [.. pageOfPeople.Select(p => PersonDto.FromEntity(p))],
-            people.Count);
+        return await PageResponseAsync(pageOfPeople, people.Count, ct);
+    }
+
+    private async Task<PeoplePageResponse> PageResponseAsync(List<Person> page, int total, CancellationToken ct)
+    {
+        var tagIds = await TagIdsByPersonAsync([.. page.Select(p => p.Id)], ct);
+        return new(ToDtos(page, tagIds), total, await AllTagsAsync(ct));
     }
 
     public async Task DeleteAsync(int personId, CancellationToken ct = default)
     {
-        var person = await db.People.FindAsync([personId], ct)
+        var person = await db.People.Include(p => p.Tags).SingleOrDefaultAsync(p => p.Id == personId, ct)
             ?? throw new NotFoundException($"Person {personId} not found.");
 
         var vacated = person.HomeCity;
@@ -180,8 +297,13 @@ public sealed class PersonService(
         // that there is nothing left to count afterwards.
         var absences = await db.Absences.CountAsync(a => a.PersonId == personId, ct);
 
-        db.People.Remove(person);
-        await db.SaveChangesAsync(ct);
+        await using (var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
+        {
+            db.People.Remove(person);
+            await db.SaveChangesAsync(ct);
+            await PruneUncarriedTagsAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
 
         await audit.RecordAsync(
             AuditActions.PersonDeleted,
@@ -200,9 +322,10 @@ public sealed class PersonService(
         string actorUsername,
         CancellationToken ct = default)
     {
-        var person = await db.People.FindAsync([personId], ct)
+        var person = await db.People.Include(p => p.Tags).SingleOrDefaultAsync(p => p.Id == personId, ct)
             ?? throw new NotFoundException($"Person {personId} not found.");
 
+        var tagNames = request.Tags is null ? null : CleanTags(request.Tags);
         var vacated = person.HomeCity;
 
         // Captured before the assignments below overwrite them. Nothing is logged when
@@ -213,11 +336,29 @@ public sealed class PersonService(
         if (!string.Equals(person.HomeCity, request.HomeCity, StringComparison.Ordinal))
             changes.Add($"region {person.HomeCity ?? "none"} → {request.HomeCity ?? "none"}");
 
-        person.DisplayName = request.DisplayName;
-        person.HomeCity = request.HomeCity;
-        person.UpdatedAt = DateTime.UtcNow;
-        person.UpdatedBy = actorUsername;
-        await db.SaveChangesAsync(ct);
+        await using (var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct))
+        {
+            if (tagNames is not null)
+            {
+                var tags = await ResolveTagsAsync(tagNames, ct);
+                var before = TagList(person.Tags);
+                var after = TagList(tags);
+                if (before != after)
+                    changes.Add($"tags {before} → {after}");
+
+                person.Tags.Clear();
+                foreach (var tag in tags)
+                    person.Tags.Add(tag);
+            }
+
+            person.DisplayName = request.DisplayName;
+            person.HomeCity = request.HomeCity;
+            person.UpdatedAt = DateTime.UtcNow;
+            person.UpdatedBy = actorUsername;
+            await db.SaveChangesAsync(ct);
+            await PruneUncarriedTagsAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
 
         if (changes.Count > 0)
             await audit.RecordAsync(
@@ -231,7 +372,7 @@ public sealed class PersonService(
             await teamRegions.PruneIfUnusedAsync(vacated, ct);
         }
 
-        return PersonDto.FromEntity(person);
+        return PersonDto.FromEntity(person, TagIdsOf(person));
     }
 
     // Column headers, normalized to letters and digits only and upper-cased, so

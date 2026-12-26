@@ -1,4 +1,5 @@
 ﻿using Api.Data.Models;
+using Api.Services;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +11,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Absence> Absences => Set<Absence>();
     public DbSet<BankHoliday> BankHolidays => Set<BankHoliday>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<PersonTag> PersonTags => Set<PersonTag>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +34,23 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             .WithMany(p => p.Absences)
             .HasForeignKey(a => a.PersonId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Tag>()
+            .HasIndex(t => t.NormalizedName)
+            .IsUnique();
+
+        modelBuilder.Entity<Tag>().Property(t => t.Name).HasMaxLength(TagNames.MaxLength);
+        modelBuilder.Entity<Tag>().Property(t => t.NormalizedName).HasMaxLength(TagNames.MaxLength);
+
+        // Both sides cascade: deleting a person takes their tags off them, as with their
+        // absences, and the tag a pruning deletes takes its last pairs with it.
+        modelBuilder.Entity<Person>()
+            .HasMany(p => p.Tags)
+            .WithMany()
+            .UsingEntity<PersonTag>(
+                tag => tag.HasOne<Tag>().WithMany().HasForeignKey(pt => pt.TagId).OnDelete(DeleteBehavior.Cascade),
+                person => person.HasOne<Person>().WithMany().HasForeignKey(pt => pt.PersonId).OnDelete(DeleteBehavior.Cascade),
+                join => join.HasKey(pt => new { pt.PersonId, pt.TagId }));
 
         // AuditEntry deliberately has no relationship to Person at all: it names its actor
         // and target as free text captured at the time, so it survives the deletion above

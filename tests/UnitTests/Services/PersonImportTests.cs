@@ -22,7 +22,8 @@ public sealed class PersonImportTests : SqliteTestBase
         teamRegions,
         new RegionLabels(NullLogger<RegionLabels>.Instance),
         audit,
-        TestAbsenceService.Create(Db));
+        TestAbsenceService.Create(Db),
+        NullLogger<PersonService>.Instance);
 
     private void AddPerson(string username)
     {

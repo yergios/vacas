@@ -16,7 +16,7 @@
 
 ### What's stored
 
-- **Your profile** — the username your identity provider gives us, your name and display name, and the region you set, which is used only to decide which public holidays apply to you.
+- **Your profile** — the username your identity provider gives us, your name and display name, the region you set, which is used only to decide which public holidays apply to you, and the tags you or an admin give you, which the whole team sees.
 - **Your absences** — dates, a type (Vacation, Part of the day, or Other), and an optional note. There is deliberately no "sick" type: an absence's type is visible to the rest of the team, and illness is health data, so it is recorded as Other instead. Your note is private — nobody but you can ever read it, on the calendar, on the admin pages, or in the audit log.
 - **The audit log** — who changed or deleted a shared team record (a person, an absence, a bank holiday) and when, kept for a bounded period so changes can be accounted for, then deleted automatically. It never records the contents of an absence note.
 

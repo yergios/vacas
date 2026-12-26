@@ -18,8 +18,8 @@ where it lives so it can be checked rather than trusted.
 
 | Asset | Why it matters |
 | --- | --- |
-| Absence notes | The one free-text personal field; may contain things its author meant for nobody else |
-| The team's absences and regions | Personal data: who is away, when, and roughly where they live |
+| Absence notes | The one free-text personal field only its author sees; may contain things its author meant for nobody else |
+| The team's absences, regions and tags | Personal data: who is away, when, roughly where they live, and how the team groups them |
 | The audit log's integrity | The answer to "who changed this" after the fact |
 | Access tokens in the browser | Whoever holds one acts as that person until it expires |
 | Availability of the calendar | A team planning leave around it |

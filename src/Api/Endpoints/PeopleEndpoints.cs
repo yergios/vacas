@@ -39,7 +39,8 @@ public static class PeopleEndpoints
             user.FindFirstValue(claimTypes.FirstName),
             user.FindFirstValue(claimTypes.LastName),
             request.DisplayName,
-            request.HomeCity);
+            request.HomeCity,
+            request.Tags);
 
         var created = await people.CreateAsync(create, username, ct);
         return Results.Created("/api/people/me", created);
@@ -64,6 +65,7 @@ public static class PeopleEndpoints
         int? pageSize,
         string? search,
         string[]? regions,
+        int? tag,
         string? sortBy,
         string? sortDir,
         int? year,
@@ -91,6 +93,7 @@ public static class PeopleEndpoints
             Math.Clamp(pageSize ?? DefaultPeoplePageSize, 1, MaxPeoplePageSize),
             search,
             regions,
+            tag,
             sort,
             sortDir == "desc",
             year,
@@ -99,12 +102,15 @@ public static class PeopleEndpoints
         return Results.Ok(result);
     }
 
+    // The DTO, as every other route answers with, rather than the entity: the entity's
+    // tags are loaded only when a query includes them, so it would show none.
     private static async Task<IResult> GetMe(
         ICurrentPersonAccessor currentPerson,
+        IPersonService people,
         CancellationToken ct)
     {
         var person = await currentPerson.GetAsync(ct);
-        return Results.Ok(person);
+        return Results.Ok(await people.ToDtoAsync(person, ct));
     }
 
     private static async Task<IResult> UpdateMe(

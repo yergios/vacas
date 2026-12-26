@@ -1,4 +1,5 @@
-﻿using Api.Dtos;
+﻿using Api.Data.Models;
+using Api.Dtos;
 using Api.Services;
 
 namespace Api.Interfaces;
@@ -10,7 +11,8 @@ public interface IPersonService
     /// <summary>Same base ordering as GetAllAsync, one page of it, narrowed by
     /// <paramref name="search"/> (display name, substring) and <paramref name="regions"/>
     /// (a home city matching any of them, or one of their subdivisions - same rule as the
-    /// home page's region filter). <paramref name="sortBy"/> is one of the
+    /// home page's region filter) and <paramref name="tag"/> (people carrying it; an id no
+    /// tag has matches nobody). <paramref name="sortBy"/> is one of the
     /// <see cref="PersonSortColumn"/> constants; a stats column pulls the filtered set into
     /// memory to sort by <paramref name="statsYear"/>'s numbers rather than paging at the
     /// database, since those aren't columns the database has (see
@@ -22,6 +24,7 @@ public interface IPersonService
         int pageSize,
         string? search,
         IReadOnlyList<string>? regions,
+        int? tag,
         string sortBy,
         bool descending,
         int? statsYear,
@@ -32,6 +35,8 @@ public interface IPersonService
     /// updated, so re-running the same file is safe.</summary>
     Task<ImportPeopleResponse> ImportAsync(string csv, string actorUsername, CancellationToken ct = default);
     Task DeleteAsync(int personId, CancellationToken ct = default);
+    /// <summary>The person as the API shows them, their tag ids read alongside.</summary>
+    Task<PersonDto> ToDtoAsync(Person person, CancellationToken ct = default);
     Task<PersonDto> UpdateAsync(
         int personId, UpdatePersonRequest request, string actorUsername, CancellationToken ct = default);
 }

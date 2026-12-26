@@ -54,5 +54,6 @@ format and conventions are in [0001](0001-record-architecture-decisions.md).
 | [47](0047-after-the-review-of-change-spec-0020.md) | A pan like a hold, a year of quarters kept, a failed read retried and the growths budgeted, after the review of change spec 0020 | 2026-12-24 | Accepted |
 | [48](0048-end-to-end-files-run-at-once.md) | The end-to-end flows in three files that run at once, each against instances of its own | 2026-12-24 | Accepted |
 | [49](0049-no-screen-reader-only-features.md) | No features for screen readers alone | 2026-12-26 | Accepted |
+| [50](0050-tags-carried-by-people.md) | Tags: flat, carried by people, made by anyone, and the calendar filters by one | 2026-12-26 | Accepted |
 
 To add one, copy the shape of an existing record, take the next number, and add a row here.

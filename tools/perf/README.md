@@ -125,6 +125,7 @@ Longest main-thread block in ms, before and after the windowed grid rewrite.
 | clear search                |        458 |       4,559 |        17 |         16 |
 | sort                        |        369 |       3,112 |        14 |         17 |
 | region filter               |        448 |       4,845 |       n/a |       21 \* |
+| tag filter                  |        n/a |         n/a |       3.9 |      9.3 ‡ |
 | hover, one column crossing  |         28 |         170 |       1.3 |        1.7 |
 | scroll, one wheel tick      |         44 |         459 |        12 |         13 |
 | period grows at the end     |        n/a |         n/a |       n/a |       20 † |
@@ -144,6 +145,12 @@ re-measured.
 ([0047](../../docs/decisions/0047-after-the-review-of-change-spec-0020.md)). The period did
 not grow before change spec 0020, so there is no "before", and they were measured at 1000
 people only.
+
+‡ Measured on 2026-12-26, same machine and browser, at commit 405377d, as the typical
+`longest` of three runs each: `tag-filter-on` and `tag-filter-off` 9.2 to 9.3 ms at 1000
+people and 3.2 to 4.0 ms at 100 (change spec 0021). The region filter measured 8.9 to 9.3 ms
+at 1000 people in the same runs, against its 21 above, so the tag filter costs what the
+region filter does; that figure was not refreshed here. There was no tag filter before.
 
 `baseline.json` holds the "after 1000" column; it is what the budget above reads.
 
